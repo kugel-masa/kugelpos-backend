@@ -60,10 +60,18 @@ cd services
 docker compose -f docker-compose.yaml -f docker-compose.e2e-deadletter.yaml up -d
 cd ../tests/e2e
 pipenv run pytest test_dead_letter_journey.py
-# Back to the normal stack afterwards
+# Back to the normal stack afterwards: remove the sink, then recreate
+# report, journal, stock and their sidecars without the overlay
 cd ../../services
-docker compose -f docker-compose.yaml up -d --remove-orphans
+docker compose -f docker-compose.yaml -f docker-compose.e2e-deadletter.yaml rm -sf deadletter-slack-sink
+docker compose -f docker-compose.yaml up -d
 ```
+
+Do not leave the overlay with `--remove-orphans`. Compose names the project after
+the directory, so every checkout or worktree of this repository runs as project
+`services`, and `--remove-orphans` deletes the containers of any other checkout's
+stack, stopped or not, as orphans of this one. The sink is the only service the
+overlay adds, so removing it by name is enough.
 
 Without the overlay the sink is not there and the tests skip, so
 `./scripts/run_e2e_tests.sh` on the normal stack passes over them. The tests
