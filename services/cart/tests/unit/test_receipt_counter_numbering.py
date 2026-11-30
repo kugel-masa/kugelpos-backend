@@ -14,7 +14,13 @@ the numbering. What the client sends is a counter; what it gets is derived.
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from kugel_common.utils.misc import get_app_time
+
 from app.services.tran_service import TranService
+
+# Inside the context's accepted window whenever the tests run: a fixed date
+# falls out of it as the calendar moves on.
+NOW = get_app_time().replace(tzinfo=None, microsecond=0).isoformat()
 
 # Deliberately tiny range so a wrap is reachable.
 START, END = "111111", "111115"
@@ -114,13 +120,13 @@ class TestTheClientDoesNotNameTheNumber:
         from app.api.v1.schemas import FinalizeContext
 
         with pytest.raises(pydantic.ValidationError):
-            FinalizeContext(seq=1, receipt_no=999, transaction_datetime="2026-08-30T10:00:00")
+            FinalizeContext(seq=1, receipt_no=999, transaction_datetime=NOW)
 
     @pytest.mark.asyncio
     async def test_a_context_carrying_the_counter_is_accepted(self):
         from app.api.v1.schemas import FinalizeContext
 
-        context = FinalizeContext(seq=1, receipt_counter=2, transaction_datetime="2026-08-30T10:00:00")
+        context = FinalizeContext(seq=1, receipt_counter=2, transaction_datetime=NOW)
 
         assert context.receipt_counter == 2
 
