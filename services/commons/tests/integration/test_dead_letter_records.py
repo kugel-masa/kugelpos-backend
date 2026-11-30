@@ -17,6 +17,7 @@ from kugel_common.dead_letter.document import (
     ALERT_COLLECTION,
     COLLECTION,
     MAX_NOTIFY_ATTEMPTS,
+    REPLAY_LEASE,
     STATE_DISCARDED,
     STATE_FAILING,
     STATE_PENDING,
@@ -25,7 +26,7 @@ from kugel_common.dead_letter.document import (
 )
 from kugel_common.dead_letter.failure import FailureDecision, record_failure
 from kugel_common.dead_letter.outcome import HandlerOutcome
-from kugel_common.dead_letter.replay import ReplayConflict, replay_one
+from kugel_common.dead_letter.replay import ReplayConflict, replay_many, replay_one, start_bulk_replay
 from kugel_common.dead_letter.repository import DeadLetterRepository
 from kugel_common.dead_letter.unrecordable import reset_windows
 
@@ -257,6 +258,50 @@ async def test_a_late_replay_does_not_overwrite_the_new_claim(test_db, sent):
     late = await first
     assert late.outcome == "replayed" and "not written" in late.error
     assert (await stored(test_db))["state"] == STATE_PENDING
+
+
+async def test_a_bulk_replay_cut_short_is_finished_by_the_next_one_after_the_lease(test_db, sent):
+    ids = ["b-1", "b-2", "b-3"]
+    for event_id in ids:
+        await give_up(test_db, event_id=event_id)
+    reached_second = asyncio.Event()
+    calls = []
+
+    async def dies_on_the_second(message, topic):
+        calls.append(message["data"]["event_id"])
+        if len(calls) == 2:
+            reached_second.set()
+            await asyncio.Event().wait()  # the process goes away here
+        return HandlerOutcome.processed()
+
+    task = start_bulk_replay(db=test_db, event_ids=ids, user="a", core=dies_on_the_second)
+    await reached_second.wait()
+    # A crash runs nothing more; a cancellation leaves the records the same way
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+    assert [(await stored(test_db, i))["state"] for i in ids] == [STATE_REPLAYED, STATE_REPLAYING, STATE_PENDING]
+
+    rerun = []
+
+    async def works(message, topic):
+        rerun.append(message["data"]["event_id"])
+        return HandlerOutcome.processed()
+
+    # While the dead claim's lease lasts, it is left alone
+    results = await replay_many(db=test_db, event_ids=ids, user="b", core=works)
+    assert [r.outcome for r in results] == ["conflict", "conflict", "replayed"]
+    assert rerun == ["b-3"]
+
+    await test_db[COLLECTION].update_one(
+        {"_id": "b-2"},
+        {"$set": {"replay_claimed_at": datetime.now(timezone.utc) - REPLAY_LEASE - timedelta(seconds=1)}},
+    )
+    results = await replay_many(db=test_db, event_ids=ids, user="b", core=works)
+    assert [r.outcome for r in results] == ["conflict", "replayed", "conflict"]
+    assert rerun == ["b-3", "b-2"]
+    for event_id in ids:
+        assert (await stored(test_db, event_id))["state"] == STATE_REPLAYED
+    assert (await stored(test_db, "b-2"))["resolved_by"] == "b"
 
 
 async def test_a_failure_during_a_replay_is_acknowledged_and_leaves_the_state(test_db, sent):
