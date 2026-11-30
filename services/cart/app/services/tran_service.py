@@ -1649,7 +1649,8 @@ class TranService:
                     f"store_code->{status.store_code}, "
                     f"terminal_no->{status.terminal_no}, "
                     f"transaction_no->{status.transaction_no}, "
-                    f"status->{status.status}",
+                    f"status->{status.status}"
+                    f"{self._dead_letter_pointer(status)}",
                     service="cart",
                     context=status.model_dump(),
                 )
@@ -1675,6 +1676,24 @@ class TranService:
         except Exception as e:
             logger.error(f"Failed to claim the tranlog warning: event_id->{event_id}, error->{e}")
             return False
+
+    @staticmethod
+    def _dead_letter_pointer(status: TranlogDeliveryStatus) -> str:
+        """
+        Where to look when a consumer reported failure (issue #230).
+
+        A consumer that keeps failing gives up and records the event as a dead
+        letter, with a notice of its own. This warning still goes out, since a
+        reported failure does not prove a record was written; it only says where
+        the record would be.
+        """
+        failed = sorted({s.service_name for s in status.services if s.status == "failed"})
+        if not failed:
+            return ""
+        return (
+            f". Reported failed by {', '.join(failed)}: if it gave up on this tranlog, the record is in its "
+            f"dead letters (GET /api/v1/tenants/{status.tenant_id}/dead-letters on each of those services)"
+        )
 
     async def _republish_if_skipped_async(
         self, status: TranlogDeliveryStatus, now: datetime, read_up_to: dict[str, datetime | None]

@@ -96,6 +96,30 @@ async def test_an_old_undelivered_tranlog_is_warned_about_once(status):
 
 
 @pytest.mark.asyncio
+async def test_a_warning_for_a_tranlog_a_consumer_failed_on_points_to_its_dead_letters():
+    status = _status("partially_delivered", 180, handed_off_at=_utc_naive(180))
+    status.services = [
+        TranlogDeliveryStatus.ServiceStatus(service_name="report", status="failed"),
+        TranlogDeliveryStatus.ServiceStatus(service_name="journal", status="received"),
+        TranlogDeliveryStatus.ServiceStatus(service_name="stock", status="failed"),
+    ]
+
+    _, _, warn = await _run(status)
+
+    message = warn.await_args.kwargs["message"]
+    assert "Reported failed by report, stock" in message
+    assert "GET /api/v1/tenants/T1/dead-letters" in message
+    assert "journal" not in message.split("Reported failed by", 1)[1]
+
+
+@pytest.mark.asyncio
+async def test_a_warning_with_no_consumer_failure_does_not_mention_dead_letters():
+    _, _, warn = await _run(_status("published", 180))
+
+    assert "dead letters" not in warn.await_args.kwargs["message"]
+
+
+@pytest.mark.asyncio
 async def test_a_tranlog_already_warned_about_is_not_warned_about_again():
     _, repo, warn = await _run(_status("published", 180, warning_sent_at=datetime.now()))
 
