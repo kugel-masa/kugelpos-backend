@@ -107,7 +107,7 @@ services:
       - kugelpos-network
 
   account-dapr:
-    image: daprio/daprd:latest
+    image: daprio/daprd:1.18.10
     container_name: kugelpos-account-dapr-prod
     restart: always
     logging: *default-logging
@@ -168,7 +168,7 @@ services:
       - kugelpos-network
 
   terminal-dapr:
-    image: daprio/daprd:latest
+    image: daprio/daprd:1.18.10
     container_name: kugelpos-terminal-dapr-prod
     restart: always
     logging: *default-logging
@@ -227,7 +227,7 @@ services:
       - kugelpos-network
 
   master-data-dapr:
-    image: daprio/daprd:latest
+    image: daprio/daprd:1.18.10
     container_name: kugelpos-master-data-dapr-prod
     restart: always
     logging: *default-logging
@@ -295,7 +295,7 @@ services:
       - kugelpos-network
 
   cart-dapr:
-    image: daprio/daprd:latest
+    image: daprio/daprd:1.18.10
     container_name: kugelpos-cart-dapr-prod
     restart: always
     logging: *default-logging
@@ -357,7 +357,7 @@ services:
       - kugelpos-network
 
   report-dapr:
-    image: daprio/daprd:latest
+    image: daprio/daprd:1.18.10
     container_name: kugelpos-report-dapr-prod
     restart: always
     logging: *default-logging
@@ -420,7 +420,7 @@ services:
       - kugelpos-network
 
   journal-dapr:
-    image: daprio/daprd:latest
+    image: daprio/daprd:1.18.10
     container_name: kugelpos-journal-dapr-prod
     restart: always
     logging: *default-logging
@@ -484,7 +484,7 @@ services:
       - kugelpos-network
 
   stock-dapr:
-    image: daprio/daprd:latest
+    image: daprio/daprd:1.18.10
     container_name: kugelpos-stock-dapr-prod
     restart: always
     logging: *default-logging
