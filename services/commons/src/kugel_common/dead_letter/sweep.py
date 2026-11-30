@@ -17,6 +17,8 @@ The periodic sweep of the dead-letter records (R-14).
 Every DEAD_LETTER_SWEEP_INTERVAL_SECONDS, over every tenant database of the
 service:
 
+0. Failures this process could not record (the database was unreachable) are
+   noted on their failing records, so step 1 can tell why the counting stopped.
 1. A failing record whose last failure is older than
    DEAD_LETTER_STALE_FAILING_SECONDS is past every redelivery. If the event was
    processed after all (its id is in the state store), the record is deleted;
@@ -38,7 +40,7 @@ from typing import Optional
 from kugel_common.config.settings import settings
 from kugel_common.database import database as db_helper
 from kugel_common.database.index_startup import tenants_from_db_names
-from kugel_common.dead_letter import alerts
+from kugel_common.dead_letter import alerts, unrecordable
 from kugel_common.dead_letter.document import SWEEP_BATCH
 from kugel_common.dead_letter.repository import DeadLetterRepository, utc_now
 
@@ -84,7 +86,7 @@ class DeadLetterSweeper:
         for tenant_id in tenants:
             try:
                 db = await db_helper.get_db_async(f"{self.db_name_prefix}_{tenant_id}")
-                counts = await self.sweep_tenant(db)
+                counts = await self.sweep_tenant(db, tenant_id=tenant_id)
                 for key, value in counts.items():
                     totals[key] += value
             except asyncio.CancelledError:
@@ -95,9 +97,12 @@ class DeadLetterSweeper:
             logger.info(f"[{self.service}] Dead-letter sweep: {totals}")
         return totals
 
-    async def sweep_tenant(self, db) -> dict:
+    async def sweep_tenant(self, db, tenant_id: Optional[str] = None) -> dict:
         repo = DeadLetterRepository(db)
         counts = {"deleted": 0, "promoted": 0, "renotified": 0}
+        if tenant_id is None:
+            tenant_id = str(getattr(db, "name", "")).removeprefix(f"{self.db_name_prefix}_")
+        await self._write_back_unrecorded(repo, tenant_id)
 
         older_than = utc_now() - timedelta(seconds=self.stale_seconds)
         for record in await repo.find_stale_failing(older_than, SWEEP_BATCH):
@@ -114,9 +119,9 @@ class DeadLetterSweeper:
                 continue
             counts["promoted"] += 1
             logger.warning(
-                f"[{self.service}] Stranded failing record made pending (retries ran out before the subscriber "
-                f"gave up). event_id={event_id} failures={promoted.get('failure_count')}; "
-                f"{alerts.misconfigured_retries_hint()}"
+                f"[{self.service}] Stranded failing record made pending ({alerts.stranded_reason(promoted)}). "
+                f"event_id={event_id} failures={promoted.get('failure_count')}"
+                + ("" if promoted.get("unrecordable_reason") else f"; {alerts.misconfigured_retries_hint()}")
             )
             promoted.pop("message", None)
             if await alerts.notify_new_pending(db, self.service, promoted, via_sweep=True):
@@ -130,6 +135,21 @@ class DeadLetterSweeper:
                 await repo.set_notified(record["_id"])
                 counts["renotified"] += 1
         return counts
+
+    async def _write_back_unrecorded(self, repo: DeadLetterRepository, tenant_id: str) -> None:
+        """Step 0: note this process's unrecorded failures on their records. Kept for the next sweep on error."""
+        for entry in unrecordable.unrecorded_for(self.service, tenant_id):
+            try:
+                await repo.mark_unrecordable(entry.event_id, entry.reason, entry.at)
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:  # noqa: BLE001
+                logger.warning(
+                    f"[{self.service}] Unrecorded failure not written back for {entry.event_id} ({type(e).__name__})"
+                )
+                continue
+            # Written, or nothing to write onto (no record, or one no longer failing)
+            unrecordable.forget_unrecorded(self.service, tenant_id, entry)
 
     async def _is_processed(self, event_id: str) -> Optional[bool]:
         try:

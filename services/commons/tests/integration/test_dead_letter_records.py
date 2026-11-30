@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from kugel_common.dead_letter import alerts, failure, sweep
+from kugel_common.dead_letter import alerts, failure, sweep, unrecordable
 from kugel_common.dead_letter.document import (
     ALERT_COLLECTION,
     COLLECTION,
@@ -341,6 +341,85 @@ async def test_the_sweep_resolves_stranded_failing_records(test_db, sent, monkey
     assert any("retries ran out" in text for text in sent)
     # A second sweep finds nothing to do
     assert await sweeper.sweep_tenant(test_db) == {"deleted": 0, "promoted": 0, "renotified": 0}
+
+
+async def test_a_record_stranded_by_a_database_outage_says_so_instead_of_blaming_the_retries(test_db, sent):
+    from pymongo.errors import ServerSelectionTimeoutError
+
+    # One counted failure, then deliveries that could not be recorded (the database was down)
+    await fail(test_db, message=event("outage"))
+    for _ in range(2):
+        with pytest.raises(failure.DeadLetterUnrecordable):
+            await fail(test_db, message=event("outage"), error=ServerSelectionTimeoutError("down"))
+    # ... and a stranded record from before, which the retries alone left behind
+    await fail(test_db, message=event("plain"))
+    old = datetime.now(timezone.utc) - timedelta(hours=1)
+    await test_db[COLLECTION].update_many({}, {"$set": {"last_failed_at": old}})
+    sent.clear()
+
+    async def is_processed(event_id):
+        return False
+
+    sweeper = sweep.DeadLetterSweeper(service="report", db_name_prefix="x", is_processed=is_processed)
+    counts = await sweeper.sweep_tenant(test_db, tenant_id="T1")
+    assert counts["promoted"] == 2
+
+    outage = await stored(test_db, "outage")
+    assert outage["state"] == STATE_PENDING
+    assert outage["unrecordable_reason"] == "ServerSelectionTimeoutError"
+    assert outage["unrecordable_at"] is not None
+    assert (await stored(test_db, "plain")).get("unrecordable_reason") is None
+    outage_text = next(t for t in sent if "event_id: outage" in t)
+    plain_text = next(t for t in sent if "event_id: plain" in t)
+    assert "later failures could not be recorded (ServerSelectionTimeoutError)" in outage_text
+    assert "maxRetries" not in outage_text
+    assert "retries ran out before the subscriber gave up" in plain_text and "maxRetries" in plain_text
+    # Written back once: the next sweep has nothing left to write
+    assert unrecordable.unrecorded_for("report", "T1") == []
+
+
+async def test_an_unrecorded_failure_is_kept_until_it_can_be_written_back(test_db, sent, monkeypatch):
+    from pymongo.errors import ServerSelectionTimeoutError
+
+    await fail(test_db, message=event("outage"))
+    with pytest.raises(failure.DeadLetterUnrecordable):
+        await fail(test_db, message=event("outage"), error=ServerSelectionTimeoutError("down"))
+    sweeper = sweep.DeadLetterSweeper(service="report", db_name_prefix="x", is_processed=None)
+    repo_cls = sweep.DeadLetterRepository
+    original = repo_cls.mark_unrecordable
+
+    async def still_down(self, *args, **kwargs):
+        raise ServerSelectionTimeoutError("still down")
+
+    monkeypatch.setattr(repo_cls, "mark_unrecordable", still_down)
+    await sweeper._write_back_unrecorded(repo_cls(test_db), "T1")
+    assert len(unrecordable.unrecorded_for("report", "T1")) == 1
+    monkeypatch.setattr(repo_cls, "mark_unrecordable", original)
+    await sweeper._write_back_unrecorded(repo_cls(test_db), "T1")
+    assert unrecordable.unrecorded_for("report", "T1") == []
+    assert (await stored(test_db, "outage"))["unrecordable_reason"] == "ServerSelectionTimeoutError"
+
+
+@pytest.mark.parametrize("resolved", [STATE_REPLAYED, STATE_DISCARDED])
+async def test_a_new_episode_forgets_the_last_ones_unrecorded_failures(test_db, sent, resolved):
+    await fail(test_db, message=event("e-1"))
+    now = datetime.now(timezone.utc)
+    await DeadLetterRepository(test_db).mark_unrecordable("e-1", "ServerSelectionTimeoutError", now)
+    await test_db[COLLECTION].update_one({"_id": "e-1"}, {"$set": {"state": resolved, "episode_failure_count": 0}})
+    await fail(test_db, message=event("e-1"))
+    doc = await stored(test_db, "e-1")
+    # Counting again from a resolution: the state stays until it gives up, the note is gone
+    assert doc["state"] == resolved and doc["episode_failure_count"] == 1
+    assert doc["unrecordable_reason"] is None and doc["unrecordable_at"] is None
+
+
+async def test_only_a_failing_record_takes_the_unrecorded_note(test_db, sent):
+    repo = DeadLetterRepository(test_db)
+    now = datetime.now(timezone.utc)
+    assert await repo.mark_unrecordable("missing", "X", now) is False
+    await give_up(test_db, "given-up")
+    assert await repo.mark_unrecordable("given-up", "X", now) is False
+    assert (await stored(test_db, "given-up")).get("unrecordable_reason") is None
 
 
 async def test_the_sweep_sends_notifications_that_were_missed(test_db, sent, monkeypatch):

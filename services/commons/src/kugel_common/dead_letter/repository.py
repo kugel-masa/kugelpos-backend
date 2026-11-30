@@ -119,6 +119,13 @@ def failure_pipeline(
                 "last_error": _lit(last_error),
                 "last_failed_at": NOW,
                 "first_failed_at": {"$ifNull": ["$first_failed_at", NOW]},
+                # A new episode starts without the previous one's unrecorded failures
+                "unrecordable_reason": {
+                    "$cond": [{"$in": [prev, ["none", *_RESOLVED]]}, None, {"$ifNull": ["$unrecordable_reason", None]}]
+                },
+                "unrecordable_at": {
+                    "$cond": [{"$in": [prev, ["none", *_RESOLVED]]}, None, {"$ifNull": ["$unrecordable_at", None]}]
+                },
                 "failure_count": {"$add": [{"$ifNull": ["$failure_count", 0]}, 1]},
                 "dead_count": {"$ifNull": ["$dead_count", 0]},
                 "notify_attempts": {"$ifNull": ["$notify_attempts", 0]},
@@ -264,6 +271,20 @@ class DeadLetterRepository:
             promote_pipeline(),
             return_document=ReturnDocument.AFTER,
         )
+
+    async def mark_unrecordable(self, event_id: str, reason: str, at: datetime) -> bool:
+        """
+        Note on a failing record that later failures could not be recorded (#230).
+
+        Only a failing record takes it: a pending one was given up on by counting,
+        and a missing one never got its first failure written. ``last_failed_at``
+        is left alone, so the sweep's conditional promotion still matches.
+        """
+        result = await self.collection.update_one(
+            {"_id": event_id, "state": STATE_FAILING},
+            {"$set": {"unrecordable_reason": reason, "unrecordable_at": at, "updated_at": utc_now()}},
+        )
+        return result.modified_count == 1
 
     async def delete_failing(self, event_id: str, last_failed_at: datetime) -> bool:
         result = await self.collection.delete_one(

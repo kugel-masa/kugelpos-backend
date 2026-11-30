@@ -1,7 +1,7 @@
 {
     "_meta": {
         "hash": {
-            "sha256": "25d1363cfae7aae48e178a062ae9c68b31f7374420c782c6ed011ad65330e4d5"
+            "sha256": "c1d86674e345cd74ebaefe1f3fa9ae765d035729f71d9d9f8b7fcc85c82fce28"
         },
         "pipfile-spec": 6,
         "requires": {
@@ -738,9 +738,9 @@
             "version": "==3.20"
         },
         "kugel-common": {
-            "file": "commons/dist/kugel_common-0.1.124-py3-none-any.whl",
+            "file": "commons/dist/kugel_common-0.1.125-py3-none-any.whl",
             "hashes": [
-                "sha256:312c52641066de084427f653d1b7bdee4d52cdfe48d96f5e54b8d8ab6156a6bf"
+                "sha256:f4ff4a38f00da644649a05d6ab2623e000ca67dcd953587379213ade1bbfe86d"
             ]
         },
         "multidict": {
@@ -1383,7 +1383,7 @@
                 "sha256:4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274",
                 "sha256:ff70335d468e7eb6ec65b95b99d3a2836546063f63acc5171de367e834932a81"
             ],
-            "markers": "python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2'",
+            "markers": "python_version >= '2.7' and python_version != '3.0' and python_version != '3.1' and python_version != '3.2'",
             "version": "==1.17.0"
         },
         "starlette": {

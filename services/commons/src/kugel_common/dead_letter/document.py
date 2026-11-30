@@ -129,6 +129,11 @@ def describe_failure(error: Any) -> str:
         text = f"{type(error).__name__}: fields {fields}"
     elif isinstance(error, BaseException):
         text = describe_exception_for_response(error)
+        # A notice reads the type from before the first colon; a wrapper alone
+        # hides what failed underneath (the database being down, a validator)
+        name = type(error).__name__
+        if text.startswith(name):
+            text = failure_type(error) + text[len(name) :]
     else:
         text = str(error) if error is not None else "unknown"
     if len(text) > LAST_ERROR_MAX_LENGTH:
@@ -136,9 +141,29 @@ def describe_failure(error: Any) -> str:
     return text
 
 
+def root_cause(error: BaseException) -> BaseException:
+    """The innermost exception ``error`` wraps (``original_exception``, then the chain)."""
+    seen = {id(error)}
+    current = error
+    while True:
+        inner = getattr(current, "original_exception", None) or current.__cause__ or current.__context__
+        if not isinstance(inner, BaseException) or id(inner) in seen:
+            return current
+        seen.add(id(inner))
+        current = inner
+
+
 def failure_type(error: Any) -> str:
-    """The reason a notification carries: the exception type only."""
+    """
+    The reason a notification carries: exception types only.
+
+    A wrapper names what it wraps, e.g. ``CannotCreateException
+    (ServerSelectionTimeoutError)``: the repository's exception alone does not
+    say whether the database was down or a document was refused.
+    """
     if isinstance(error, BaseException):
-        return type(error).__name__
+        name = type(error).__name__
+        inner = root_cause(error)
+        return name if inner is error else f"{name} ({type(inner).__name__})"
     text = str(error) if error is not None else "unknown"
     return text.split(":", 1)[0][:80]

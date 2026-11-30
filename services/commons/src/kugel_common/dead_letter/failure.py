@@ -127,9 +127,9 @@ async def record_failure(
         raise
     except Exception as e:  # noqa: BLE001
         await notify_unrecordable(
-            service=service, topic=topic, tenant_id=tenant_id, event_id=event_id, reason=type(e).__name__
+            service=service, topic=topic, tenant_id=tenant_id, event_id=event_id, reason=failure_type(e)
         )
-        raise DeadLetterUnrecordable(type(e).__name__) from e
+        raise DeadLetterUnrecordable(failure_type(e)) from e
 
     decision = decide(before, give_up_after)
     logger.warning(

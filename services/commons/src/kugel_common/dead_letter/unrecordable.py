@@ -19,11 +19,17 @@ event without a tenant, has no record to carry a notification. It is announced
 instead through a window kept in the service process: the first one in five
 minutes is sent, the rest are counted and mentioned by the next window's first
 notice. Per replica, and never raising.
+
+The process also remembers which events it could not record. When the database
+is back, its sweep writes that onto the failing record, so a record the sweep
+later finds stranded says why its failures stopped being counted instead of
+blaming the pub/sub retries (#230).
 """
 
 import time
+from datetime import datetime, timedelta, timezone
 from logging import getLogger
-from typing import Optional
+from typing import NamedTuple, Optional
 
 from kugel_common.dead_letter import alerts
 
@@ -33,10 +39,50 @@ WINDOW_SECONDS = 300
 
 _windows: dict[str, dict] = {}
 
+UNRECORDED_MAX = 1000
+UNRECORDED_TTL = timedelta(hours=24)
+
+
+class Unrecorded(NamedTuple):
+    event_id: str
+    reason: str
+    at: datetime
+
+
+# (service, tenant_id, event_id) -> the latest failure that could not be recorded
+_unrecorded: dict[tuple[str, str, str], Unrecorded] = {}
+
 
 def reset_windows() -> None:
     """For the tests."""
     _windows.clear()
+    _unrecorded.clear()
+
+
+def remember_unrecorded(service: str, tenant_id: Optional[str], event_id: Optional[str], reason: str) -> None:
+    """Keep, for the sweep, that this event's failure could not be recorded."""
+    if not tenant_id or not event_id:
+        return
+    key = (service, tenant_id, event_id)
+    _unrecorded.pop(key, None)
+    _unrecorded[key] = Unrecorded(event_id, reason, datetime.now(timezone.utc))
+    while len(_unrecorded) > UNRECORDED_MAX:
+        del _unrecorded[next(iter(_unrecorded))]
+
+
+def unrecorded_for(service: str, tenant_id: str) -> list[Unrecorded]:
+    """The events of one tenant still to be written back, dropping the expired ones."""
+    expired_before = datetime.now(timezone.utc) - UNRECORDED_TTL
+    for key in [k for k, v in _unrecorded.items() if v.at < expired_before]:
+        del _unrecorded[key]
+    return [v for (s, t, _), v in _unrecorded.items() if s == service and t == tenant_id]
+
+
+def forget_unrecorded(service: str, tenant_id: str, entry: Unrecorded) -> None:
+    """Drop an entry once written back, unless a newer failure replaced it meanwhile."""
+    key = (service, tenant_id, entry.event_id)
+    if _unrecorded.get(key) == entry:
+        del _unrecorded[key]
 
 
 def _count(service: str, now: float) -> tuple[bool, int]:
@@ -79,6 +125,7 @@ async def notify_unrecordable(
             f"Dead letter could not be recorded. service={service} topic={topic} tenant={tenant_id} "
             f"event_id={event_id} reason={reason}"
         )
+        remember_unrecorded(service, tenant_id, event_id, reason)
         send_now, carried = _count(service, time.monotonic())
         if send_now:
             await alerts.send(format_unrecordable(service, topic, tenant_id, event_id, reason, carried), service)

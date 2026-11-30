@@ -118,7 +118,8 @@ secret reaches the apps without running the script again (within about 30
 minutes, or at once with a new revision).
 - If a dead-letter notice says the retries ran out before the subscriber gave
   up, and it keeps happening, the environment's retries are too few: run the
-  script again.
+  script again. A notice that says later failures could not be recorded
+  points at the database instead, not at the retries.
 
 ## Release Steps
 

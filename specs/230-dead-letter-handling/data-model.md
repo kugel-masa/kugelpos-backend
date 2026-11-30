@@ -25,6 +25,7 @@ report・journal・stock のそれぞれのテナントごとの DB（`db_report
 | `episode_failure_count` | int | 今回の一続きの失敗の回数。17（`DEAD_LETTER_GIVE_UP_AFTER_FAILURES`）に達したら「未対応」にする。`replayed`・`discarded` になったら 0 に戻す（R-4） |
 | `dead_count` | int | 「未対応」になった回数（正確。R-5b） |
 | `first_failed_at` / `last_failed_at` | datetime \| null | 最初と最後に処理が失敗した日時 |
+| `unrecordable_reason` / `unrecordable_at` | string \| null / datetime \| null | この一続きの失敗のうち、記録できなかった失敗の理由（例外の型）と日時。掃除が書き戻す（R-14 の 0.）。`failing` のときだけ書く。新しい一続きの失敗（新しい記録、`replayed`・`discarded` からの失敗）で消す。API では返さない |
 | `first_dead_at` / `last_dead_at` | datetime \| null | 最初と最後に「未対応」になった日時 |
 | `notified_at` | datetime \| null | 「未対応」になったことを通知した日時。「未対応」になるときに消し、送れたら書く（R-5） |
 | `notify_claimed_at` | datetime \| null | 掃除が通知の送り直しを引き受けた日時（10 分を過ぎたら引き受け直せる。R-14） |

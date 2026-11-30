@@ -71,7 +71,7 @@ report・journal・stock の購読の処理（`topic-tranlog`・`topic-cashlog`�
 
 ## 通知（Slack）
 
-`send_warning_notification` を使う。送信は 5 秒まで。本文に中身を載せない。失敗の理由は例外の型だけ（R-15）。
+`send_warning_notification` を使う。送信は 5 秒まで。本文に中身を載せない。失敗の理由は例外の型だけ（R-15）。ほかの例外を包んだ例外は、いちばん内側の型を括弧で添える（例 `last error: CannotCreateException (ServerSelectionTimeoutError)`）。
 
 ```text
 [report] Dead letter: topic-opencloselog
@@ -82,7 +82,7 @@ gave up after 17 failures
 GET /api/v1/tenants/T001/dead-letters/e-123
 ```
 
-掃除が取り残しを上げたときは、`gave up after 17 failures` の代わりに `retries ran out before the subscriber gave up (N failures recorded); the original is also in dlq-report-topic-opencloselog` と書く。
+掃除が取り残しを上げたときは、`gave up after 17 failures` の代わりに `retries ran out before the subscriber gave up (N failures recorded); the original is also in dlq-report-topic-opencloselog` と書き、受け直しの回数が足りないかもしれないというヒント（`if this keeps happening, the pub/sub retries are too few ... maxRetries >= 18`）を足す。その後の失敗が記録できなかった記録（`unrecordable_reason` がある。R-14）は、`later failures could not be recorded (CannotCreateException (ServerSelectionTimeoutError)), so the retries ran out before the subscriber gave up (N failures recorded); …` と書き、ヒントは付けない。
 
 前の窓で送らなかったものがあるとき（新しい窓の最初の通知）、末尾に足す:
 

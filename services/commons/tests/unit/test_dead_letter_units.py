@@ -1,6 +1,8 @@
 # Copyright 2026 masa@kugel
 """Unit tests of the dead-letter pieces that need no database (#230)."""
 
+from datetime import timedelta
+
 import pytest
 from pydantic import BaseModel, ValidationError
 from pymongo.errors import AutoReconnect, ServerSelectionTimeoutError
@@ -17,7 +19,7 @@ from kugel_common.dead_letter.document import (
 from kugel_common.dead_letter.failure import FailureDecision, decide, is_database_unreachable
 from kugel_common.dead_letter.outcome import HandlerOutcome, OutcomeKind
 from kugel_common.dead_letter.repository import DEAD_LETTER_INDEXES, failure_pipeline
-from kugel_common.exceptions import RepositoryException
+from kugel_common.exceptions import CannotCreateException, RepositoryException
 
 
 def test_a_subscriber_gives_up_on_the_17th_failure_by_default():
@@ -50,6 +52,37 @@ def test_a_failure_is_described_without_the_values_it_echoes():
 def test_a_notification_carries_the_failure_type_only():
     assert failure_type(RuntimeError("secret")) == "RuntimeError"
     assert failure_type("KeyError: secret") == "KeyError"
+
+
+def _wrapped_in_cannot_create(inner: BaseException) -> BaseException:
+    try:
+        try:
+            raise inner
+        except Exception as e:
+            raise CannotCreateException("save failed", "log_tran", {"api_key": "secret"}, None, e) from e
+    except CannotCreateException as wrapper:
+        return wrapper
+
+
+def test_a_wrapper_names_what_it_wraps():
+    # During a MongoDB outage the notice used to say only CannotCreateException
+    wrapper = _wrapped_in_cannot_create(ServerSelectionTimeoutError("host mongodb:27017"))
+    assert failure_type(wrapper) == "CannotCreateException (ServerSelectionTimeoutError)"
+    assert (
+        failure_type(RepositoryException("x", "c", None, AutoReconnect("y"))) == "RepositoryException (AutoReconnect)"
+    )
+    described = describe_failure(wrapper)
+    assert described.startswith("CannotCreateException (ServerSelectionTimeoutError): ")
+    assert "secret" not in described and "mongodb:27017" not in described
+    # The pending notice reads the type from the stored description
+    notice = alerts.format_record("report", {"tenant_id": "T", "event_id": "e", "last_error": described})
+    assert "last error: CannotCreateException (ServerSelectionTimeoutError)\n" in notice
+
+
+def test_a_wrapper_names_the_innermost_cause_and_survives_a_cycle():
+    a, b = RuntimeError("a"), ValueError("b")
+    a.__cause__, b.__cause__ = b, a
+    assert failure_type(a) == "RuntimeError (ValueError)"
 
 
 def test_handler_outcomes():
@@ -150,6 +183,51 @@ def test_a_record_notice_has_no_content_and_points_at_the_api():
     # A stranded record points at the sidecar's retries; a give-up does not
     assert "maxRetries >= 18" in swept
     assert "maxRetries" not in text
+
+
+def test_a_stranded_record_whose_failures_could_not_be_recorded_does_not_blame_the_retries():
+    record = {
+        "_id": "e-1",
+        "tenant_id": "T1",
+        "topic": "topic-tranlog",
+        "last_error": "CannotCreateException (WriteError): validation",
+        "failure_count": 1,
+        "unrecordable_reason": "CannotCreateException (ServerSelectionTimeoutError)",
+    }
+    swept = alerts.format_record("report", record, via_sweep=True)
+    assert "last error: CannotCreateException (WriteError)" in swept
+    assert "later failures could not be recorded (CannotCreateException (ServerSelectionTimeoutError))" in swept
+    assert "dlq-report-topic-tranlog" in swept
+    assert "maxRetries" not in swept and "too few" not in swept
+
+
+def test_unrecorded_events_are_remembered_per_service_and_tenant(monkeypatch):
+    unrecordable.reset_windows()
+    unrecordable.remember_unrecorded("report", "T1", "e-1", "A")
+    unrecordable.remember_unrecorded("report", "T2", "e-2", "B")
+    unrecordable.remember_unrecorded("journal", "T1", "e-3", "C")
+    unrecordable.remember_unrecorded("report", None, "e-4", "D")  # no tenant: nothing to write onto
+    unrecordable.remember_unrecorded("report", "T1", None, "E")
+    assert [e.event_id for e in unrecordable.unrecorded_for("report", "T1")] == ["e-1"]
+
+    # A newer failure replaces the entry; forgetting the older one keeps it
+    older = unrecordable.unrecorded_for("report", "T1")[0]
+    unrecordable.remember_unrecorded("report", "T1", "e-1", "A2")
+    unrecordable.forget_unrecorded("report", "T1", older)
+    newer = unrecordable.unrecorded_for("report", "T1")
+    assert [e.reason for e in newer] == ["A2"]
+    unrecordable.forget_unrecorded("report", "T1", newer[0])
+    assert unrecordable.unrecorded_for("report", "T1") == []
+
+
+def test_unrecorded_events_are_bounded_and_expire(monkeypatch):
+    unrecordable.reset_windows()
+    monkeypatch.setattr(unrecordable, "UNRECORDED_MAX", 3)
+    for i in range(5):
+        unrecordable.remember_unrecorded("report", "T1", f"e-{i}", "r")
+    assert [e.event_id for e in unrecordable.unrecorded_for("report", "T1")] == ["e-2", "e-3", "e-4"]
+    monkeypatch.setattr(unrecordable, "UNRECORDED_TTL", timedelta(seconds=-1))
+    assert unrecordable.unrecorded_for("report", "T1") == []
 
 
 def test_the_retries_hint_follows_the_give_up_setting(monkeypatch):

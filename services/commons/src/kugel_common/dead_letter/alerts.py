@@ -165,10 +165,11 @@ def format_record(service: str, record: dict, *, via_sweep: bool = False, carrie
     lines.append(f"last error: {error_type}")
     if via_sweep:
         lines.append(
-            f"retries ran out before the subscriber gave up ({record.get('failure_count', 0)} failures recorded); "
+            f"{stranded_reason(record)} ({record.get('failure_count', 0)} failures recorded); "
             f"the original is also in dlq-{service}-{record.get('topic')}"
         )
-        lines.append(misconfigured_retries_hint())
+        if not record.get("unrecordable_reason"):
+            lines.append(misconfigured_retries_hint())
     else:
         lines.append(f"gave up after {record.get('failure_count', 0)} failures")
     lines.append(_api_path(tenant_id, record.get("event_id") or record.get("_id")))
@@ -187,6 +188,14 @@ def format_summary(service: str, tenant_id: Any, window: dict) -> str:
         f"[{service}] Dead letters are piling up for tenant {tenant_id}: {window.get('count')} in 5 minutes "
         f"({breakdown}). Further ones in this window are not notified one by one; see {_api_path(tenant_id)}"
     )
+
+
+def stranded_reason(record: dict) -> str:
+    """Why a stranded record stopped counting: unrecordable failures, or else the sidecar's retries (#230)."""
+    reason = record.get("unrecordable_reason")
+    if reason:
+        return f"later failures could not be recorded ({reason}), so the retries ran out before the subscriber gave up"
+    return "retries ran out before the subscriber gave up"
 
 
 def misconfigured_retries_hint() -> str:
