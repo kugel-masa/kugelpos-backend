@@ -16,6 +16,7 @@ from kugel_common.dead_letter import alerts, failure, sweep
 from kugel_common.dead_letter.document import (
     ALERT_COLLECTION,
     COLLECTION,
+    MAX_NOTIFY_ATTEMPTS,
     STATE_DISCARDED,
     STATE_FAILING,
     STATE_PENDING,
@@ -320,6 +321,76 @@ async def test_the_sweep_sends_notifications_that_were_missed(test_db, sent, mon
     doc = await stored(test_db)
     assert doc["notified_at"] is not None and doc["notify_attempts"] == 1
     assert (await sweeper.sweep_tenant(test_db))["renotified"] == 0
+
+
+async def test_the_sweep_stops_renotifying_after_the_last_attempt(test_db, sent, monkeypatch):
+    attempts = []
+
+    async def never_sent(text, service):
+        attempts.append(text)
+        return False
+
+    monkeypatch.setattr(alerts, "send", never_sent)
+    await give_up(test_db)
+    attempts.clear()
+    sweeper = sweep.DeadLetterSweeper(service="report", db_name_prefix="x", is_processed=None)
+    long_ago = datetime.now(timezone.utc) - timedelta(hours=1)
+    for _ in range(MAX_NOTIFY_ATTEMPTS + 2):
+        # Past the retry delay and past the previous claim's lease
+        await test_db[COLLECTION].update_one(
+            {"_id": "e-1"}, {"$set": {"last_dead_at": long_ago, "notify_claimed_at": long_ago}}
+        )
+        assert (await sweeper.sweep_tenant(test_db))["renotified"] == 0
+    assert len(attempts) == MAX_NOTIFY_ATTEMPTS
+    doc = await stored(test_db)
+    assert doc["notify_attempts"] == MAX_NOTIFY_ATTEMPTS and doc["notified_at"] is None
+    assert doc["state"] == STATE_PENDING
+
+
+async def test_replicas_sweeping_at_once_act_on_each_record_once(test_db, sent, monkeypatch):
+    for event_id in ("done", "stranded"):
+        await fail(test_db, message=event(event_id))
+    await test_db[COLLECTION].update_many(
+        {"_id": {"$in": ["done", "stranded"]}},
+        {"$set": {"last_failed_at": datetime.now(timezone.utc) - timedelta(hours=1)}},
+    )
+
+    async def not_sent(text, service):
+        return False
+
+    monkeypatch.setattr(alerts, "send", not_sent)
+    await give_up(test_db, event_id="missed")
+    await test_db[COLLECTION].update_one(
+        {"_id": "missed"}, {"$set": {"last_dead_at": datetime.now(timezone.utc) - timedelta(minutes=5)}}
+    )
+    texts = []
+
+    async def slow_send(text, service):
+        await asyncio.sleep(0.01)
+        texts.append(text)
+        return True
+
+    monkeypatch.setattr(alerts, "send", slow_send)
+
+    async def is_processed(event_id):
+        # Yield so the replicas interleave between their read and their write
+        await asyncio.sleep(0.01)
+        return event_id == "done"
+
+    replicas = [
+        sweep.DeadLetterSweeper(service="report", db_name_prefix="x", is_processed=is_processed) for _ in range(4)
+    ]
+    results = await asyncio.gather(*[r.sweep_tenant(test_db) for r in replicas])
+
+    assert sum(r["deleted"] for r in results) == 1
+    assert sum(r["promoted"] for r in results) == 1
+    assert sum(r["renotified"] for r in results) == 1
+    assert await stored(test_db, "done") is None
+    for event_id in ("stranded", "missed"):
+        doc = await stored(test_db, event_id)
+        assert doc["state"] == STATE_PENDING and doc["notified_at"] is not None
+        assert sum(f"event_id: {event_id}" in text for text in texts) == 1
+    assert doc["notify_attempts"] == 1
 
 
 async def test_the_alert_window_counts_concurrent_records_once_each(test_db):
