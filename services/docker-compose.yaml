@@ -289,7 +289,7 @@ services:
       start_period: 40s
 
   dapr_account:
-    image: daprio/daprd:latest
+    image: daprio/daprd:1.18.10
     logging: *default-logging
     command: ["./daprd", "-app-id", "account", "-app-port", "8000", "-dapr-http-port", "3500", "-config", "/dapr/config.yaml", "-components-path", "./dapr/components"]
     depends_on:
@@ -305,7 +305,7 @@ services:
     network_mode: "service:account"
 
   dapr_terminal:
-    image: daprio/daprd:latest
+    image: daprio/daprd:1.18.10
     logging: *default-logging
     command: ["./daprd", "-app-id", "terminal", "-app-port", "8000", "-dapr-http-port", "3500", "-config", "/dapr/config.yaml", "-components-path", "./dapr/components"]
     depends_on:
@@ -321,7 +321,7 @@ services:
     network_mode: "service:terminal"
 
   dapr_master_data:
-    image: daprio/daprd:latest
+    image: daprio/daprd:1.18.10
     logging: *default-logging
     command: ["./daprd", "-app-id", "master-data", "-app-port", "8000", "-dapr-http-port", "3500", "-config", "/dapr/config.yaml", "-components-path", "./dapr/components"]
     depends_on:
@@ -337,7 +337,7 @@ services:
     network_mode: "service:master-data"
 
   dapr_cart:
-    image: daprio/daprd:latest
+    image: daprio/daprd:1.18.10
     logging: *default-logging
     command: ["./daprd", "-app-id", "cart", "-app-port", "8000", "-dapr-http-port", "3500", "-config", "/dapr/config.yaml", "-components-path", "./dapr/components"]
     depends_on:
@@ -355,7 +355,7 @@ services:
       - DAPR_PUBSUB_NAME=pubsub
 
   dapr_report:
-    image: daprio/daprd:latest
+    image: daprio/daprd:1.18.10
     logging: *default-logging
     command: ["./daprd", "-app-id", "report", "-app-port", "8000", "-dapr-http-port", "3500", "-config", "/dapr/config.yaml", "-components-path", "./dapr/components"]
     depends_on:
@@ -375,7 +375,7 @@ services:
       - APP_API_TOKEN=${APP_API_TOKEN:-dev-app-api-token-for-development-only}
 
   dapr_journal:
-    image: daprio/daprd:latest
+    image: daprio/daprd:1.18.10
     logging: *default-logging
     command: ["./daprd", "-app-id", "journal", "-app-port", "8000", "-dapr-http-port", "3500", "-config", "/dapr/config.yaml", "-components-path", "./dapr/components"]
     depends_on:
@@ -395,7 +395,7 @@ services:
       - APP_API_TOKEN=${APP_API_TOKEN:-dev-app-api-token-for-development-only}
 
   dapr_stock:
-    image: daprio/daprd:latest
+    image: daprio/daprd:1.18.10
     logging: *default-logging
     command: ["./daprd", "-app-id", "stock", "-app-port", "8000", "-dapr-http-port", "3500", "-config", "/dapr/config.yaml", "-components-path", "./dapr/components"]
     depends_on:

@@ -350,4 +350,4 @@ stock の購読の処理（`handle_transaction_log`）は Slack に通知して�
 
 - RabbitMQ のデータを残さない構成では、再起動やリビジョンの切り替えのたびに、受け手がまだ処理していないキューの中のメッセージと、`dlq-*` に落ちたものが消える。`dead_letter` の記録（MongoDB）は残る
 - データを残すなら、ノード名（`RABBITMQ_NODENAME`）を固定する。RabbitMQ はデータを `rabbit@<ホスト名>` の下に置き、レプリカのホスト名は変わる
-- compose は `daprio/daprd:latest` で版を固定していない。Azure は 1.16.4 なので、手元のテストを同じ版で回すには固定が要る（別に扱う）
+- compose の daprd は `daprio/daprd:1.18.10` に固定した（2026-11-30。それまでは `latest` で、1.17.20 になっていた）。1.18.5 より前の daprd は、購読を閉じるときに先読みしてアプリに渡していないメッセージを、受け直し無しで nack する。`requeueInFailure: "false"` ではそれが `dlq-*` に直行し、受け手に届かないので記録も通知も無い（dapr/dapr#9619、dapr/components-contrib#4450）。Azure Container Apps の Dapr はマネージドで版を選べない（1.16 系という報告がある）。配備のときに版を確かめ、1.18.5 より前なら `dlq-*` の件数の監視を必須にする（`.claude/commands/deploy.md` の「Dapr version and restarts」）。版に左右されない対策（`requeueInFailure: "true"` とアプリ側の数え）は #349 で扱う

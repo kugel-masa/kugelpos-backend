@@ -25,7 +25,7 @@ services:
       GRPC_PORT: 50051
 
   master-data-grpc-dapr:
-    image: daprio/daprd:latest
+    image: daprio/daprd:1.18.10
     restart: unless-stopped
     command:
       [
