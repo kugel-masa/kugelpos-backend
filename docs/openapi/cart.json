@@ -145,7 +145,7 @@
                   "success": false,
                   "code": 503,
                   "message": "Cannot sign the snapshot for carried cart_id=...; the cart is held by the client alone and cannot be returned unsigned",
-                  "user_error": {
+                  "userError": {
                     "code": "401507",
                     "message": "スナップショットの生成に失敗しました"
                   }
@@ -331,7 +331,7 @@
                   "success": false,
                   "code": 503,
                   "message": "Cannot sign the snapshot for carried cart_id=...; the cart is held by the client alone and cannot be returned unsigned",
-                  "user_error": {
+                  "userError": {
                     "code": "401507",
                     "message": "スナップショットの生成に失敗しました"
                   }
@@ -514,7 +514,7 @@
                   "success": false,
                   "code": 503,
                   "message": "Cannot sign the snapshot for carried cart_id=...; the cart is held by the client alone and cannot be returned unsigned",
-                  "user_error": {
+                  "userError": {
                     "code": "401507",
                     "message": "スナップショットの生成に失敗しました"
                   }
@@ -692,7 +692,7 @@
                   "success": false,
                   "code": 503,
                   "message": "Cannot sign the snapshot for carried cart_id=...; the cart is held by the client alone and cannot be returned unsigned",
-                  "user_error": {
+                  "userError": {
                     "code": "401507",
                     "message": "スナップショットの生成に失敗しました"
                   }
@@ -880,7 +880,7 @@
                   "success": false,
                   "code": 503,
                   "message": "Cannot sign the snapshot for carried cart_id=...; the cart is held by the client alone and cannot be returned unsigned",
-                  "user_error": {
+                  "userError": {
                     "code": "401507",
                     "message": "スナップショットの生成に失敗しました"
                   }
@@ -1068,7 +1068,7 @@
                   "success": false,
                   "code": 503,
                   "message": "Cannot sign the snapshot for carried cart_id=...; the cart is held by the client alone and cannot be returned unsigned",
-                  "user_error": {
+                  "userError": {
                     "code": "401507",
                     "message": "スナップショットの生成に失敗しました"
                   }
@@ -1260,7 +1260,7 @@
                   "success": false,
                   "code": 503,
                   "message": "Cannot sign the snapshot for carried cart_id=...; the cart is held by the client alone and cannot be returned unsigned",
-                  "user_error": {
+                  "userError": {
                     "code": "401507",
                     "message": "スナップショットの生成に失敗しました"
                   }
@@ -1429,7 +1429,7 @@
                   "success": false,
                   "code": 503,
                   "message": "Cannot sign the snapshot for carried cart_id=...; the cart is held by the client alone and cannot be returned unsigned",
-                  "user_error": {
+                  "userError": {
                     "code": "401507",
                     "message": "スナップショットの生成に失敗しました"
                   }
@@ -1612,7 +1612,7 @@
                   "success": false,
                   "code": 503,
                   "message": "Cannot sign the snapshot for carried cart_id=...; the cart is held by the client alone and cannot be returned unsigned",
-                  "user_error": {
+                  "userError": {
                     "code": "401507",
                     "message": "スナップショットの生成に失敗しました"
                   }
@@ -1795,7 +1795,7 @@
                   "success": false,
                   "code": 503,
                   "message": "Cannot sign the snapshot for carried cart_id=...; the cart is held by the client alone and cannot be returned unsigned",
-                  "user_error": {
+                  "userError": {
                     "code": "401507",
                     "message": "スナップショットの生成に失敗しました"
                   }
@@ -1981,7 +1981,7 @@
                   "success": false,
                   "code": 503,
                   "message": "Cannot sign the snapshot for carried cart_id=...; the cart is held by the client alone and cannot be returned unsigned",
-                  "user_error": {
+                  "userError": {
                     "code": "401507",
                     "message": "スナップショットの生成に失敗しました"
                   }
@@ -2150,7 +2150,7 @@
                   "success": false,
                   "code": 503,
                   "message": "Cannot sign the snapshot for carried cart_id=...; the cart is held by the client alone and cannot be returned unsigned",
-                  "user_error": {
+                  "userError": {
                     "code": "401507",
                     "message": "スナップショットの生成に失敗しました"
                   }
@@ -2552,6 +2552,152 @@
         }
       }
     },
+    "/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}/finalize-context": {
+      "post": {
+        "summary": "Issue Finalize Context",
+        "description": "Sign a finalize context for this terminal's next void or return.\n\nOn the client-carried path the terminal numbers its own transactions (the\nper-open seq, the running receipt counter, the time). A bill or cancel\ncarries those numbers with its cart snapshot; a void or return has no cart,\nand takes them from a signed finalize-context envelope instead (issue #156,\nB案). This is where the terminal gets one: it names its numbers, the server\nbinds them to the authenticated terminal and a fresh cart_id, and signs.\n\nPresent the returned envelope unchanged as ``signedSnapshot`` in the void or\nreturn body (``{\"signedSnapshot\": <envelope>, \"payload\": [<payments>]}``).\nResending that same request carries the same cart_id and numbers. Without an\nenvelope a void or return is numbered from the server's counters, a series\nthat collides with the terminal's own.\n\nThe path must name the authenticated terminal: an envelope is valid only for\nthe terminal it was issued to.",
+        "operationId": "issue_finalize_context_api_v1_tenants__tenant_id__stores__store_code__terminals__terminal_no__finalize_context_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Id"
+            }
+          },
+          {
+            "name": "store_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Store Code"
+            }
+          },
+          {
+            "name": "terminal_no",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terminal No"
+            }
+          },
+          {
+            "name": "terminal_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Terminal Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinalizeContextIssueRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_dict_"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "code": 400,
+                  "message": "Bad request",
+                  "data": "400:Bad request"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "code": 401,
+                  "message": "Unauthorized",
+                  "data": "401:Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "code": 403,
+                  "message": "Forbidden",
+                  "data": "403:Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable entity",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "code": 422,
+                  "message": "Unprocessable entity",
+                  "data": "[{'type': 'missing', 'loc': ('body', 'pin'), 'msg': 'Field required', 'input': {'id': '1234', 'name': 'someone'}}]"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}/transactions/{transaction_no}/void": {
       "post": {
         "summary": "Void Transaction By Transaction No",
@@ -2612,6 +2758,18 @@
               "title": "Business Counter"
             },
             "description": "Open epoch of the transaction (issue #156). transaction_no is the per-open seq and repeats every open session. A void is confined to this terminal's current session, so omitting this defaults to the current open epoch — the only one a void can reach."
+          },
+          {
+            "name": "carry_snapshot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "The terminal carries (client-carried cart, issue #352). It must then send the void/return's numbering as a signed finalize-context envelope; without one the request is refused (422, 401518) rather than numbered from the server's counters.",
+              "default": false,
+              "title": "Carry Snapshot"
+            },
+            "description": "The terminal carries (client-carried cart, issue #352). It must then send the void/return's numbering as a signed finalize-context envelope; without one the request is refused (422, 401518) rather than numbered from the server's counters."
           },
           {
             "name": "terminal_id",
@@ -2798,6 +2956,18 @@
               "title": "Business Counter"
             },
             "description": "Open epoch of the transaction (issue #156). transaction_no is the per-open seq and repeats every open session, so this pins down which one is meant. Omit only for transactions numbered by the server before phase 2; if the number then matches several sessions the request is rejected as ambiguous."
+          },
+          {
+            "name": "carry_snapshot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "The terminal carries (client-carried cart, issue #352). It must then send the void/return's numbering as a signed finalize-context envelope; without one the request is refused (422, 401518) rather than numbered from the server's counters.",
+              "default": false,
+              "title": "Carry Snapshot"
+            },
+            "description": "The terminal carries (client-carried cart, issue #352). It must then send the void/return's numbering as a signed finalize-context envelope; without one the request is refused (422, 401518) rather than numbered from the server's counters."
           },
           {
             "name": "terminal_id",
@@ -4562,6 +4732,30 @@
         "type": "object",
         "title": "FinalizeContext",
         "description": "Client-carried finalize context for the bill endpoint (issue #156).\n\nOn the stateless (snapshot-present) path the terminal stamps the\ntransaction's number, receipt counter, and time at bill and supplies them\nhere so a retried finalize on any backend yields the same values\n(deterministic finalize, FR-012). Absent on the cache-authoritative path,\nwhere the server assigns them. The context is all-or-nothing (a partial one\nwould write a null transaction_no or receipt_no); accepts camelCase\n(seq / receiptCounter / transactionDatetime) via the alias generator.\n\nThe PRINTED receipt number is not accepted (issue #208). It is derived from\nthe counter and the configured range, which is all `derive_receipt_no`\nneeds. Accepting it let a request body put any number on the transaction\nlog and on the receipt, whatever the terminal's configured range - a\nmismatch was a warning and the finalize succeeded.\n\nThe old behaviour was defensible while the terminal printed: the paper\nexisted before the request did, and renumbering it would contradict\nsomething the customer is holding. It stops being defensible the moment the\nSERVER builds the receipt, because `make_receipt_data` runs on the tranlog\nafter this number is decided - so the number the client named is the number\nthat gets printed, and there is no paper to contradict. Signing the\nenvelope so numbering cannot be forged, and then letting the printed number\nbe named in the request body, is not a coherent position."
+      },
+      "FinalizeContextIssueRequest": {
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "title": "Seq"
+          },
+          "receiptCounter": {
+            "type": "integer",
+            "title": "Receiptcounter"
+          },
+          "transactionDatetime": {
+            "type": "string",
+            "title": "Transactiondatetime"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seq",
+          "receiptCounter",
+          "transactionDatetime"
+        ],
+        "title": "FinalizeContextIssueRequest",
+        "description": "Request to sign a finalize context for a void or return (issue #156, B案).\n\nA void or return has no carried cart, so the numbering travels in a signed\nfinalize-context envelope instead. The terminal stamps the numbers here, as\nit does for a bill, and presents the returned envelope as the\n``signedSnapshot`` of the void/return request. Unlike a bill, the context is\nthe whole point of the request, so all three values are required. They are\nredeclared without a default so the OpenAPI schema says so too."
       },
       "HTTPValidationError": {
         "properties": {

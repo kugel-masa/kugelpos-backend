@@ -123,9 +123,88 @@
 }
 ```
 
+### 店舗
+
+### 4. Issue Finalize Context
+
+**POST** `/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}/finalize-context`
+
+Sign a finalize context for this terminal's next void or return.
+
+On the client-carried path the terminal numbers its own transactions (the
+per-open seq, the running receipt counter, the time). A bill or cancel
+carries those numbers with its cart snapshot; a void or return has no cart,
+and takes them from a signed finalize-context envelope instead (issue #156,
+B案). This is where the terminal gets one: it names its numbers, the server
+binds them to the authenticated terminal and a fresh cart_id, and signs.
+
+Present the returned envelope unchanged as ``signedSnapshot`` in the void or
+return body (``{"signedSnapshot": <envelope>, "payload": [<payments>]}``).
+Resending that same request carries the same cart_id and numbers. Without an
+envelope a void or return is numbered from the server's counters, a series
+that collides with the terminal's own.
+
+The path must name the authenticated terminal: an envelope is valid only for
+the terminal it was issued to.
+
+**パスパラメータ:**
+
+| パラメータ | 型 | 必須 | 説明 |
+|------------|------|------|------|
+| `tenant_id` | string | Yes | - |
+| `store_code` | string | Yes | - |
+| `terminal_no` | integer | Yes | - |
+
+**クエリパラメータ:**
+
+| パラメータ | 型 | 必須 | デフォルト | 説明 |
+|------------|------|------|------------|------|
+| `terminal_id` | string | No | - | - |
+
+**リクエストボディ:**
+
+| フィールド | 型 | 必須 | 説明 |
+|------------|------|------|------|
+| `seq` | integer | Yes | - |
+| `receiptCounter` | integer | Yes | - |
+| `transactionDatetime` | string | Yes | - |
+
+**リクエスト例:**
+```json
+{
+  "seq": 0,
+  "receiptCounter": 0,
+  "transactionDatetime": "string"
+}
+```
+
+**レスポンス:**
+
+**レスポンス例:**
+```json
+{
+  "success": true,
+  "code": 200,
+  "message": "string",
+  "userError": {
+    "code": "string",
+    "message": "string"
+  },
+  "data": {},
+  "metadata": {
+    "total": 0,
+    "page": 0,
+    "limit": 0,
+    "sort": "string",
+    "filter": {}
+  },
+  "operation": "string"
+}
+```
+
 ### カート
 
-### 4. カート作成
+### 5. カート作成
 
 **POST** `/api/v1/carts`
 
@@ -199,7 +278,7 @@
 }
 ```
 
-### 5. 会計完了
+### 6. 会計完了
 
 **POST** `/api/v1/carts/{cart_id}/bill`
 
@@ -297,7 +376,7 @@
 }
 ```
 
-### 6. 取引取消
+### 7. 取引取消
 
 **POST** `/api/v1/carts/{cart_id}/cancel`
 
@@ -395,7 +474,7 @@
 }
 ```
 
-### 7. カート値引追加
+### 8. カート値引追加
 
 **POST** `/api/v1/carts/{cart_id}/discounts`
 
@@ -497,7 +576,7 @@ Applies one or more discounts at the cart level, affecting the total price.
 }
 ```
 
-### 8. 商品追加
+### 9. 商品追加
 
 **POST** `/api/v1/carts/{cart_id}/lineItems`
 
@@ -597,7 +676,7 @@ Applies one or more discounts at the cart level, affecting the total price.
 }
 ```
 
-### 9. 明細取消
+### 10. 明細取消
 
 **POST** `/api/v1/carts/{cart_id}/lineItems/{lineNo}/cancel`
 
@@ -685,7 +764,7 @@ Applies one or more discounts at the cart level, affecting the total price.
 }
 ```
 
-### 10. 明細値引追加
+### 11. 明細値引追加
 
 **POST** `/api/v1/carts/{cart_id}/lineItems/{lineNo}/discounts`
 
@@ -786,7 +865,7 @@ Applies one or more discounts at the cart level, affecting the total price.
 }
 ```
 
-### 11. 数量変更
+### 12. 数量変更
 
 **PATCH** `/api/v1/carts/{cart_id}/lineItems/{lineNo}/quantity`
 
@@ -887,7 +966,7 @@ Applies one or more discounts at the cart level, affecting the total price.
 }
 ```
 
-### 12. 単価変更
+### 13. 単価変更
 
 **PATCH** `/api/v1/carts/{cart_id}/lineItems/{lineNo}/unitPrice`
 
@@ -988,7 +1067,7 @@ Applies one or more discounts at the cart level, affecting the total price.
 }
 ```
 
-### 13. 支払処理
+### 14. 支払処理
 
 **POST** `/api/v1/carts/{cart_id}/payments`
 
@@ -1091,7 +1170,7 @@ Processes one or more payment methods against the cart.
 }
 ```
 
-### 14. 商品入力再開
+### 15. 商品入力再開
 
 **POST** `/api/v1/carts/{cart_id}/resume-item-entry`
 
@@ -1178,7 +1257,7 @@ Processes one or more payment methods against the cart.
 }
 ```
 
-### 15. 小計
+### 16. 小計
 
 **POST** `/api/v1/carts/{cart_id}/subtotal`
 
@@ -1267,7 +1346,7 @@ Processes one or more payment methods against the cart.
 
 ### トランザクション
 
-### 16. 取引検索
+### 17. 取引検索
 
 **GET** `/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}/transactions`
 
@@ -1361,7 +1440,7 @@ Processes one or more payment methods against the cart.
 }
 ```
 
-### 17. 取引番号で取得
+### 18. 取引番号で取得
 
 **GET** `/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}/transactions/{transaction_no}`
 
@@ -1447,7 +1526,7 @@ Processes one or more payment methods against the cart.
 }
 ```
 
-### 18. 配信状態通知
+### 19. 配信状態通知
 
 **POST** `/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}/transactions/{transaction_no}/delivery-status`
 
@@ -1518,7 +1597,7 @@ Processes one or more payment methods against the cart.
 }
 ```
 
-### 19. 返品処理
+### 20. 返品処理
 
 **POST** `/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}/transactions/{transaction_no}/return`
 
@@ -1542,6 +1621,7 @@ the return itself is booked against the terminal performing it.
 | パラメータ | 型 | 必須 | デフォルト | 説明 |
 |------------|------|------|------------|------|
 | `business_counter` | integer | No | - | Open epoch of the transaction (issue #15 |
+| `carry_snapshot` | boolean | No | False | The terminal carries (client-carried car |
 | `terminal_id` | string | No | - | - |
 
 **リクエストボディ:**
@@ -1622,7 +1702,7 @@ the return itself is booked against the terminal performing it.
 }
 ```
 
-### 20. 取消処理
+### 21. 取消処理
 
 **POST** `/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}/transactions/{transaction_no}/void`
 
@@ -1642,6 +1722,7 @@ the return itself is booked against the terminal performing it.
 | パラメータ | 型 | 必須 | デフォルト | 説明 |
 |------------|------|------|------------|------|
 | `business_counter` | integer | No | - | Open epoch of the transaction (issue #15 |
+| `carry_snapshot` | boolean | No | False | The terminal carries (client-carried car |
 | `terminal_id` | string | No | - | - |
 
 **リクエストボディ:**
@@ -1724,7 +1805,7 @@ the return itself is booked against the terminal performing it.
 
 ### キャッシュ
 
-### 21. Invalidate master-data cache
+### 22. Invalidate master-data cache
 
 **DELETE** `/api/v1/cache/master-data`
 

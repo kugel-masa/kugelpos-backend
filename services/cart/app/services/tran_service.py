@@ -58,6 +58,7 @@ from app.exceptions import (
     RefundNotAllowedException,
     RefundLimitExceededException,
     FinalizeConflictException,
+    FinalizeNumberingRequiredException,
     SnapshotInvalidException,
     VoidOutOfSessionException,
 )
@@ -579,18 +580,7 @@ class TranService:
             # Server-side series: no carried counter to record (issue #168).
             return str(uuid.uuid4()), transaction_no, receipt_no, get_app_time_str(), None
 
-        context = snapshot_service.verify_finalize_context(finalize_envelope)
-        if (
-            finalize_envelope.get("tenant_id") != self.terminal_info.tenant_id
-            or finalize_envelope.get("store_code") != self.terminal_info.store_code
-            or finalize_envelope.get("terminal_no") != self.terminal_info.terminal_no
-        ):
-            raise SnapshotInvalidException(
-                f"Finalize-context scope mismatch: "
-                f"envelope={finalize_envelope.get('tenant_id')}/{finalize_envelope.get('store_code')}/"
-                f"{finalize_envelope.get('terminal_no')}",
-                logger,
-            )
+        context = self._verified_finalize_context(finalize_envelope)
         cart_id = context.get("cart_id")
         seq = context.get("seq")
         receipt_counter = context.get("receipt_counter")
@@ -609,11 +599,173 @@ class TranService:
             receipt_counter,
         )
 
+    def _verified_finalize_context(self, finalize_envelope: dict) -> dict:
+        """
+        Verify a finalize-context envelope and check it was issued to this terminal.
+
+        Returns:
+            dict: The envelope's ``finalize_context``
+
+        Raises:
+            SnapshotInvalidException: The envelope names another tenant, store or terminal
+            (and whatever :func:`snapshot_service.verify_finalize_context` raises)
+        """
+        context = snapshot_service.verify_finalize_context(finalize_envelope)
+        if (
+            finalize_envelope.get("tenant_id") != self.terminal_info.tenant_id
+            or finalize_envelope.get("store_code") != self.terminal_info.store_code
+            or finalize_envelope.get("terminal_no") != self.terminal_info.terminal_no
+        ):
+            raise SnapshotInvalidException(
+                f"Finalize-context scope mismatch: "
+                f"envelope={finalize_envelope.get('tenant_id')}/{finalize_envelope.get('store_code')}/"
+                f"{finalize_envelope.get('terminal_no')}",
+                logger,
+            )
+        return context
+
+    @staticmethod
+    def _require_carried_numbering(finalize_envelope: dict | None, carry_snapshot: bool, operation: str) -> None:
+        """
+        Refuse a carrying terminal's void or return that brings no numbering (issue #352).
+
+        Without an envelope a void or return is numbered from the server's
+        counters, a series that collides with the terminal's own on
+        ``(business_counter, transaction_no)``. A terminal that says it carries
+        (``carry_snapshot``) and still sends none has a defect, refused here as a
+        numbering-less carried bill is (401518). A degraded signing key is let
+        through, as at bill: the terminal cannot get an envelope then, and
+        refusing would stop the store over a server misconfiguration.
+
+        Raises:
+            FinalizeNumberingRequiredException: carry_snapshot without an envelope, signing healthy
+        """
+        if finalize_envelope is not None or not carry_snapshot:
+            return
+        if snapshot_service.get_snapshot_signer() is None:
+            logger.warning(f"Carried {operation} without numbering let through: snapshot signing is degraded")
+            return
+        raise FinalizeNumberingRequiredException(
+            f"A {operation} from a terminal that carries must carry its numbering in a signed "
+            "finalize-context envelope (POST .../finalize-context)",
+            logger,
+        )
+
+    async def _recorded_reversal_async(
+        self, finalize_envelope: dict | None, original: BaseTransaction, types: tuple[int, ...]
+    ) -> BaseTransaction | None:
+        """
+        The void or return a resend of this request already recorded, if any (issue #352).
+
+        A void or return that reached the database but whose answer was lost is
+        sent again with the same envelope, so the same cart_id. Answering it with
+        AlreadyVoided / AlreadyRefunded would leave the terminal unable to tell its
+        own success from someone else's, so the recorded transaction is returned
+        instead, as a repeated bill returns its recorded sale.
+
+        Args:
+            finalize_envelope: The request's envelope; None means not carried, nothing to find
+            original: The transaction being voided or returned, as stored
+            types: Transaction types this operation records
+
+        Returns:
+            BaseTransaction | None: The recorded void or return, or None if this cart_id is new
+
+        Raises:
+            FinalizeConflictException: The cart_id was already used for another transaction
+        """
+        if finalize_envelope is None:
+            return None
+        cart_id = self._verified_finalize_context(finalize_envelope).get("cart_id")
+        return await self._reversal_recorded_under_async(cart_id, self._transaction_key(original), types)
+
+    @staticmethod
+    def _transaction_key(tran) -> tuple:
+        """
+        What names one transaction: store, register, business counter and number.
+
+        ``transaction_no`` restarts at every open (issue #156), so the business
+        counter is part of the key. Takes a transaction or an ``origin``, which
+        carry these four under the same names.
+        """
+        return (tran.store_code, tran.terminal_no, tran.business_counter, tran.transaction_no)
+
+    async def _reversal_recorded_under_async(
+        self, cart_id: str | None, original_key: tuple, types: tuple[int, ...]
+    ) -> BaseTransaction | None:
+        """
+        The void or return recorded under ``cart_id``, if it reverses the same original.
+
+        Args:
+            cart_id: The finalize's cart_id
+            original_key: :meth:`_transaction_key` of the transaction being voided or returned
+            types: Transaction types this operation records
+
+        Returns:
+            BaseTransaction | None: The recorded void or return, or None if this cart_id is new
+
+        Raises:
+            FinalizeConflictException: The cart_id was already used for another transaction
+        """
+        if not cart_id:
+            return None
+        recorded = await self.tranlog_repository.get_tranlog_by_cart_id_async(self.terminal_info.store_code, cart_id)
+        if recorded is None:
+            return None
+        same_original = recorded.origin is not None and self._transaction_key(recorded.origin) == original_key
+        if recorded.transaction_type in types and same_original:
+            logger.warning(f"Idempotent reversal: cart_id={cart_id} already recorded as {recorded.transaction_no}")
+            return recorded
+        raise FinalizeConflictException(
+            f"cart_id={cart_id} already finalized as a different transaction "
+            f"(type={recorded.transaction_type}, transaction_no={recorded.transaction_no})",
+            logger,
+        )
+
+    async def _recover_concurrent_reversal_async(
+        self, submitted: BaseTransaction, types: tuple[int, ...]
+    ) -> BaseTransaction | None:
+        """
+        The void or return a concurrent request with the same envelope recorded, if any.
+
+        Two requests carrying the same finalize-context envelope (a resend that
+        overlaps the first attempt) can both pass the resend check before either
+        writes. The loser then fails on the unique cart_id index, at the insert or
+        at commit, which poisons its transaction. As at bill (issue #172), abort
+        it, drop the session, and look the winner up in a fresh one: returning it
+        keeps the resend idempotent (issue #352) instead of answering 500.
+
+        Args:
+            submitted: The void or return this attempt was writing
+            types: Transaction types this operation records
+
+        Returns:
+            BaseTransaction | None: The winner's transaction, or None when no
+            concurrent request wrote one (the failure was something else)
+
+        Raises:
+            FinalizeConflictException: The cart_id was used for another transaction
+        """
+        await self.tranlog_repository.abort_transaction()
+        self.tranlog_repository.set_session(session=None)
+        self.tranlog_delivery_status_repo.set_session(session=None)
+        if submitted.origin is None:
+            return None
+        existing = await self._reversal_recorded_under_async(
+            submitted.cart_id, self._transaction_key(submitted.origin), types
+        )
+        if existing is not None:
+            logger.warning(
+                f"Concurrent reversal race for cart_id={submitted.cart_id}; returning the winning transaction"
+            )
+        return existing
+
     async def void_async(
         self,
         tran: BaseTransaction,
         add_payment_list: list[dict[str, any]],
         finalize_envelope: dict | None = None,
+        carry_snapshot: bool = False,
     ) -> BaseTransaction:
         """
         Process a void transaction for an existing transaction.
@@ -624,9 +776,12 @@ class TranService:
         Args:
             tran: The original transaction to void
             add_payment_list: List of payments for the void transaction
+            finalize_envelope: Signed finalize context carrying the void's numbering, if any
+            carry_snapshot: The terminal carries, so it must send ``finalize_envelope`` (issue #352)
 
         Returns:
-            BaseTransaction: The created void transaction
+            BaseTransaction: The created void transaction, or the one a resend of
+            the same envelope already recorded
 
         Raises:
             BadRequestBodyException: If payment information is invalid
@@ -634,7 +789,18 @@ class TranService:
             InternalErrorException: If there's an error processing the void transaction
             ExternalServiceException: If there's an error publishing the transaction event
             AlreadyVoidedException: If the transaction has already been voided
+            FinalizeNumberingRequiredException: carry_snapshot without an envelope
+            FinalizeConflictException: The envelope's cart_id was used for another transaction
         """
+        self._require_carried_numbering(finalize_envelope, carry_snapshot, "void")
+        recorded = await self._recorded_reversal_async(
+            finalize_envelope,
+            tran,
+            (TransactionType.VoidSales.value, TransactionType.VoidReturn.value),
+        )
+        if recorded is not None:
+            return recorded
+
         # A void reverses a sale at the register while the drawer and the day's
         # totals are still open. Once the session is settled the correct instrument
         # is a return, which books its own transaction rather than retroactively
@@ -776,10 +942,10 @@ class TranService:
 
         # Save tranlog to database
         # Manual session mgmt (no `async with`): context manager re-aborts after commit ended session — issue #96.
+        submitted = tran
         session = await self.tranlog_repository.start_transaction()
         try:
             self.tranlog_delivery_status_repo.set_session(session)
-            submitted = tran
             tran = await self.tranlog_repository.create_tranlog_async(tran)
             repeat = tran is not submitted
             if not repeat:
@@ -792,10 +958,21 @@ class TranService:
                     services=event_distinations,
                 )
             await self.tranlog_repository.commit_transaction()
-        except Exception as e:
+        except FinalizeConflictException:
+            # The cart_id is already another transaction: a deliberate 409, not a 500.
             await self.tranlog_repository.abort_transaction()
-            message = "Error creating tranlog"
-            raise InternalErrorException(message, logger, e) from e
+            raise
+        except Exception as e:
+            # A concurrent request with the same envelope may have won the race
+            # on the unique cart_id index (issue #352).
+            existing = await self._recover_concurrent_reversal_async(
+                submitted, (TransactionType.VoidSales.value, TransactionType.VoidReturn.value)
+            )
+            if existing is None:
+                message = "Error creating tranlog"
+                raise InternalErrorException(message, logger, e) from e
+            tran = existing
+            repeat = True
         finally:
             # clear session
             self.tranlog_repository.set_session(session=None)
@@ -912,6 +1089,7 @@ class TranService:
         tran: BaseTransaction,
         add_payment_list: list[dict[str, any]],
         finalize_envelope: dict | None = None,
+        carry_snapshot: bool = False,
     ) -> BaseTransaction:
         """
         Process a return transaction for an existing transaction.
@@ -922,9 +1100,12 @@ class TranService:
         Args:
             tran: The original transaction to create a return for
             add_payment_list: List of payments for the return transaction
+            finalize_envelope: Signed finalize context carrying the return's numbering, if any
+            carry_snapshot: The terminal carries, so it must send ``finalize_envelope`` (issue #352)
 
         Returns:
-            BaseTransaction: The created return transaction
+            BaseTransaction: The created return transaction, or the one a resend
+            of the same envelope already recorded
 
         Raises:
             BadRequestBodyException: If payment information is invalid or transaction type is unsupported
@@ -934,7 +1115,14 @@ class TranService:
             AlreadyRefundedException: If the transaction has already been refunded
             RefundNotAllowedException: If a payment method's master has can_refund=false
             RefundLimitExceededException: If the refund by a method exceeds its master's limit_amount
+            FinalizeNumberingRequiredException: carry_snapshot without an envelope
+            FinalizeConflictException: The envelope's cart_id was used for another transaction
         """
+        self._require_carried_numbering(finalize_envelope, carry_snapshot, "return")
+        recorded = await self._recorded_reversal_async(finalize_envelope, tran, (TransactionType.ReturnSales.value,))
+        if recorded is not None:
+            return recorded
+
         # Check if the transaction has already been refunded or voided from history.
         # The epoch is part of the identity (issue #156) — see void_async.
         status = await self.transaction_status_repo.get_status_by_transaction_async(
@@ -1074,10 +1262,10 @@ class TranService:
 
         # Save tranlog to database
         # Manual session mgmt (no `async with`): context manager re-aborts after commit ended session — issue #96.
+        submitted = tran
         session = await self.tranlog_repository.start_transaction()
         try:
             self.tranlog_delivery_status_repo.set_session(session)
-            submitted = tran
             tran = await self.tranlog_repository.create_tranlog_async(tran)
             repeat = tran is not submitted
             if not repeat:
@@ -1090,10 +1278,19 @@ class TranService:
                     services=event_distinations,
                 )
             await self.tranlog_repository.commit_transaction()
-        except Exception as e:
+        except FinalizeConflictException:
+            # The cart_id is already another transaction: a deliberate 409, not a 500.
             await self.tranlog_repository.abort_transaction()
-            message = "Error creating tranlog"
-            raise InternalErrorException(message, logger, e) from e
+            raise
+        except Exception as e:
+            # A concurrent request with the same envelope may have won the race
+            # on the unique cart_id index (issue #352).
+            existing = await self._recover_concurrent_reversal_async(submitted, (TransactionType.ReturnSales.value,))
+            if existing is None:
+                message = "Error creating tranlog"
+                raise InternalErrorException(message, logger, e) from e
+            tran = existing
+            repeat = True
         finally:
             # clear session
             self.tranlog_repository.set_session(session=None)

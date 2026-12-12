@@ -15,6 +15,7 @@ mirrors "continue the transaction on a backend that no longer has the cart
 cached" without calling the restore API.
 """
 
+import asyncio
 import base64
 import os
 
@@ -450,6 +451,206 @@ async def test_carried_void_uses_signed_finalize_context(http_client, snapshot_k
     void_data = r.json()["data"]
     assert void_data["transactionNo"] == 6543, void_data
     assert void_data["receiptNo"] == 5543, void_data  # 5000 + (6544 - 1) % 1000
+
+
+@pytest.mark.asyncio
+async def test_terminal_issued_finalize_context_numbers_a_void(http_client, snapshot_keys):
+    """The terminal gets the void's signed finalize context from the server
+    (issue #156, B案): it names its numbers, and the void is recorded with them."""
+    tenant_id = os.environ.get("TENANT_ID")
+    store_code = os.environ.get("STORE_CODE", "5678")
+    terminal_no = 9
+    terminal_id = f"{tenant_id}-{store_code}-{terminal_no}"
+    headers = _api_headers()
+
+    transaction_no, paid = await _bill_a_sale(http_client, terminal_id, headers, 9143)
+
+    r = await http_client.post(
+        f"/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}/finalize-context?terminal_id={terminal_id}",
+        json={"seq": 6545, "receiptCounter": 6546, "transactionDatetime": f"{TODAY}T07:08:10"},
+        headers=headers,
+    )
+    assert r.status_code == status.HTTP_200_OK, r.text
+    envelope = r.json()["data"]
+    assert envelope["finalize_context"]["seq"] == 6545
+    assert envelope["finalize_context"]["cart_id"]
+
+    wrapped = {"signedSnapshot": envelope, "payload": [{"paymentCode": "01", "amount": paid}]}
+    r = await http_client.post(
+        f"/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}"
+        f"/transactions/{transaction_no}/void?terminal_id={terminal_id}",
+        json=wrapped,
+        headers=headers,
+    )
+    assert r.status_code == status.HTTP_200_OK, r.text
+    assert r.json()["data"]["transactionNo"] == 6545
+
+
+@pytest.mark.asyncio
+async def test_finalize_context_issue_requires_all_numbers(http_client, snapshot_keys):
+    """A finalize context without its numbers is refused, not signed half-empty."""
+    tenant_id = os.environ.get("TENANT_ID")
+    store_code = os.environ.get("STORE_CODE", "5678")
+    terminal_id = f"{tenant_id}-{store_code}-9"
+    r = await http_client.post(
+        f"/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/9/finalize-context?terminal_id={terminal_id}",
+        json={"seq": 1},
+        headers=_api_headers(),
+    )
+    assert r.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT, r.text
+
+
+@pytest.mark.asyncio
+async def test_finalize_context_is_issued_only_to_the_calling_terminal(http_client, snapshot_keys):
+    """An envelope binds the authenticated terminal: naming another terminal is refused."""
+    tenant_id = os.environ.get("TENANT_ID")
+    store_code = os.environ.get("STORE_CODE", "5678")
+    terminal_id = f"{tenant_id}-{store_code}-9"
+    r = await http_client.post(
+        f"/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/8/finalize-context?terminal_id={terminal_id}",
+        json={"seq": 1, "receiptCounter": 1, "transactionDatetime": f"{TODAY}T07:08:11"},
+        headers=_api_headers(),
+    )
+    assert r.status_code == status.HTTP_403_FORBIDDEN, r.text
+
+
+async def _issue_finalize_context(http_client, terminal_id, headers, seq):
+    tenant_id = os.environ.get("TENANT_ID")
+    store_code = os.environ.get("STORE_CODE", "5678")
+    r = await http_client.post(
+        f"/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/9/finalize-context?terminal_id={terminal_id}",
+        json={"seq": seq, "receiptCounter": seq + 1, "transactionDatetime": f"{TODAY}T07:08:12"},
+        headers=headers,
+    )
+    assert r.status_code == status.HTTP_200_OK, r.text
+    return r.json()["data"]
+
+
+@pytest.mark.asyncio
+async def test_resent_void_answers_the_recorded_void(http_client, snapshot_keys):
+    """A void resent with the same envelope, as after a lost answer, gets the void
+    it already recorded rather than AlreadyVoided (issue #352)."""
+    tenant_id = os.environ.get("TENANT_ID")
+    store_code = os.environ.get("STORE_CODE", "5678")
+    terminal_id = f"{tenant_id}-{store_code}-9"
+    headers = _api_headers()
+
+    transaction_no, paid = await _bill_a_sale(http_client, terminal_id, headers, 9144)
+    envelope = await _issue_finalize_context(http_client, terminal_id, headers, 6547)
+    url = (
+        f"/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/9"
+        f"/transactions/{transaction_no}/void?terminal_id={terminal_id}"
+    )
+    wrapped = {"signedSnapshot": envelope, "payload": [{"paymentCode": "01", "amount": paid}]}
+
+    first = await http_client.post(url, json=wrapped, headers=headers)
+    assert first.status_code == status.HTTP_200_OK, first.text
+    again = await http_client.post(url, json=wrapped, headers=headers)
+    assert again.status_code == status.HTTP_200_OK, again.text
+    assert again.json()["data"]["transactionNo"] == first.json()["data"]["transactionNo"] == 6547
+
+    # A new envelope is a new void: that one is refused as already voided.
+    other = await _issue_finalize_context(http_client, terminal_id, headers, 6548)
+    r = await http_client.post(url, json={**wrapped, "signedSnapshot": other}, headers=headers)
+    assert r.status_code != status.HTTP_200_OK
+    assert r.json()["userError"]["code"] == "403005", r.text
+
+
+@pytest.mark.asyncio
+async def test_concurrent_resends_of_a_void_answer_the_same_void(http_client, snapshot_keys):
+    """A resend that overlaps the first attempt races it to the unique cart_id: the
+    loser answers the winner's void rather than 500 (issue #352)."""
+    tenant_id = os.environ.get("TENANT_ID")
+    store_code = os.environ.get("STORE_CODE", "5678")
+    terminal_id = f"{tenant_id}-{store_code}-9"
+    headers = _api_headers()
+
+    transaction_no, paid = await _bill_a_sale(http_client, terminal_id, headers, 9148)
+    envelope = await _issue_finalize_context(http_client, terminal_id, headers, 6552)
+    url = (
+        f"/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/9"
+        f"/transactions/{transaction_no}/void?terminal_id={terminal_id}"
+    )
+    wrapped = {"signedSnapshot": envelope, "payload": [{"paymentCode": "01", "amount": paid}]}
+
+    responses = await asyncio.gather(*(http_client.post(url, json=wrapped, headers=headers) for _ in range(3)))
+    for r in responses:
+        assert r.status_code == status.HTTP_200_OK, r.text
+    assert {r.json()["data"]["transactionNo"] for r in responses} == {6552}
+
+
+@pytest.mark.asyncio
+async def test_concurrent_resends_of_a_return_answer_the_same_return(http_client, snapshot_keys):
+    """The same race for a return: every overlapping resend gets the one return (issue #352)."""
+    tenant_id = os.environ.get("TENANT_ID")
+    store_code = os.environ.get("STORE_CODE", "5678")
+    terminal_id = f"{tenant_id}-{store_code}-9"
+    headers = _api_headers()
+
+    transaction_no, paid = await _bill_a_sale(http_client, terminal_id, headers, 9149)
+    envelope = await _issue_finalize_context(http_client, terminal_id, headers, 6553)
+    url = (
+        f"/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/9"
+        f"/transactions/{transaction_no}/return?terminal_id={terminal_id}"
+    )
+    wrapped = {"signedSnapshot": envelope, "payload": [{"paymentCode": "01", "amount": paid}]}
+
+    responses = await asyncio.gather(*(http_client.post(url, json=wrapped, headers=headers) for _ in range(3)))
+    for r in responses:
+        assert r.status_code == status.HTTP_200_OK, r.text
+    assert {r.json()["data"]["transactionNo"] for r in responses} == {6553}
+
+
+@pytest.mark.asyncio
+async def test_envelope_reused_for_another_original_is_a_conflict(http_client, snapshot_keys):
+    """One envelope numbers one void or return: reusing it on another original is a 409."""
+    tenant_id = os.environ.get("TENANT_ID")
+    store_code = os.environ.get("STORE_CODE", "5678")
+    terminal_id = f"{tenant_id}-{store_code}-9"
+    headers = _api_headers()
+
+    first_no, first_paid = await _bill_a_sale(http_client, terminal_id, headers, 9145)
+    second_no, second_paid = await _bill_a_sale(http_client, terminal_id, headers, 9146)
+    envelope = await _issue_finalize_context(http_client, terminal_id, headers, 6549)
+    base = f"/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/9/transactions"
+
+    r = await http_client.post(
+        f"{base}/{first_no}/return?terminal_id={terminal_id}",
+        json={"signedSnapshot": envelope, "payload": [{"paymentCode": "01", "amount": first_paid}]},
+        headers=headers,
+    )
+    assert r.status_code == status.HTTP_200_OK, r.text
+    r = await http_client.post(
+        f"{base}/{second_no}/return?terminal_id={terminal_id}",
+        json={"signedSnapshot": envelope, "payload": [{"paymentCode": "01", "amount": second_paid}]},
+        headers=headers,
+    )
+    assert r.status_code == status.HTTP_409_CONFLICT, r.text
+    assert r.json()["userError"]["code"] == "401511"
+
+
+@pytest.mark.asyncio
+async def test_carrying_terminal_void_without_numbering_is_refused(http_client, snapshot_keys):
+    """carry_snapshot=true and no envelope: refused (401518), not numbered from the
+    server counters (issue #352). Without the flag the legacy path still works."""
+    tenant_id = os.environ.get("TENANT_ID")
+    store_code = os.environ.get("STORE_CODE", "5678")
+    terminal_id = f"{tenant_id}-{store_code}-9"
+    headers = _api_headers()
+
+    transaction_no, paid = await _bill_a_sale(http_client, terminal_id, headers, 9147)
+    url = (
+        f"/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/9"
+        f"/transactions/{transaction_no}/void?terminal_id={terminal_id}"
+    )
+    payments = [{"paymentCode": "01", "amount": paid}]
+
+    r = await http_client.post(f"{url}&carry_snapshot=true", json=payments, headers=headers)
+    assert r.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT, r.text
+    assert r.json()["userError"]["code"] == "401518"
+
+    r = await http_client.post(url, json=payments, headers=headers)
+    assert r.status_code == status.HTTP_200_OK, r.text
 
 
 @pytest.mark.asyncio

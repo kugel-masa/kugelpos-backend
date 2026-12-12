@@ -2,6 +2,7 @@
 from fastapi import APIRouter, status, Depends, Query, Path, HTTPException, Request
 from logging import getLogger
 import inspect
+import uuid
 
 from kugel_common.database import database as db_helper
 from kugel_common.schemas.api_response import ApiResponse
@@ -32,10 +33,12 @@ from app.api.v1.schemas import (
     Tran,
     DeliveryStatusUpdateRequest,
     DeliveryStatusUpdateResponse,
+    FinalizeContextIssueRequest,
 )
 from app.api.v1.schemas_transformer import SchemasTransformerV1
 from app.config.settings import settings
-from app.exceptions import InvalidRequestDataException, InternalErrorException
+from app.exceptions import InvalidRequestDataException, InternalErrorException, SnapshotGenerationFailedException
+from app.services import snapshot_service
 
 # create a router instance
 router = APIRouter()
@@ -390,6 +393,75 @@ async def get_transaction_by_tranasction_no(
 
 
 @router.post(
+    "/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}/finalize-context",
+    response_model=ApiResponse[dict],
+    status_code=status.HTTP_200_OK,
+    responses={
+        status.HTTP_400_BAD_REQUEST: StatusCodes.get(status.HTTP_400_BAD_REQUEST),
+        status.HTTP_401_UNAUTHORIZED: StatusCodes.get(status.HTTP_401_UNAUTHORIZED),
+        status.HTTP_403_FORBIDDEN: StatusCodes.get(status.HTTP_403_FORBIDDEN),
+        status.HTTP_422_UNPROCESSABLE_CONTENT: StatusCodes.get(status.HTTP_422_UNPROCESSABLE_CONTENT),
+    },
+)
+async def issue_finalize_context(
+    request: Request,
+    context: FinalizeContextIssueRequest,
+    tenant_id: str = Path(...),
+    store_code: str = Path(...),
+    terminal_no: int = Path(...),
+    tran_service: TranService = Depends(get_tran_service),
+):
+    """
+    Sign a finalize context for this terminal's next void or return.
+
+    On the client-carried path the terminal numbers its own transactions (the
+    per-open seq, the running receipt counter, the time). A bill or cancel
+    carries those numbers with its cart snapshot; a void or return has no cart,
+    and takes them from a signed finalize-context envelope instead (issue #156,
+    B案). This is where the terminal gets one: it names its numbers, the server
+    binds them to the authenticated terminal and a fresh cart_id, and signs.
+
+    Present the returned envelope unchanged as ``signedSnapshot`` in the void or
+    return body (``{"signedSnapshot": <envelope>, "payload": [<payments>]}``).
+    Resending that same request carries the same cart_id and numbers. Without an
+    envelope a void or return is numbered from the server's counters, a series
+    that collides with the terminal's own.
+
+    The path must name the authenticated terminal: an envelope is valid only for
+    the terminal it was issued to.
+    """
+    if tenant_id != tran_service.terminal_info.tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid tenant_id: {tenant_id}",
+        )
+    terminal_info = tran_service.terminal_info
+    verify_path_binding(
+        terminal_info.store_code,
+        terminal_info.terminal_no,
+        request.path_params,
+        request.method,
+        "terminal_jwt" if getattr(terminal_info, "jwt_token", None) else "api_key",
+    )
+    envelope = snapshot_service.build_finalize_context_envelope(
+        cart_id=str(uuid.uuid4()),
+        seq=context.seq,
+        receipt_counter=context.receipt_counter,
+        transaction_datetime=context.transaction_datetime,
+        terminal_info=terminal_info,
+    )
+    if envelope is None:
+        raise SnapshotGenerationFailedException("Cannot sign a finalize context: no snapshot signing keys", logger)
+    return ApiResponse(
+        success=True,
+        code=status.HTTP_200_OK,
+        message="Success to issue a finalize context",
+        data=envelope,
+        operation=f"{inspect.currentframe().f_code.co_name}",
+    )
+
+
+@router.post(
     "/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}/transactions/{transaction_no}/void",
     response_model=ApiResponse[Tran],
     status_code=status.HTTP_200_OK,
@@ -415,6 +487,14 @@ async def void_transaction_by_transaction_no(
             "seq and repeats every open session. A void is confined to this terminal's "
             "current session, so omitting this defaults to the current open epoch — the "
             "only one a void can reach."
+        ),
+    ),
+    carry_snapshot: bool = Query(
+        default=False,
+        description=(
+            "The terminal carries (client-carried cart, issue #352). It must then send the void/return's "
+            "numbering as a signed finalize-context envelope; without one the request is refused (422, 401518) "
+            "rather than numbered from the server's counters."
         ),
     ),
     tran_service: TranService = Depends(get_tran_service),
@@ -480,6 +560,7 @@ async def void_transaction_by_transaction_no(
             tranlog,
             add_payment_list=[payment.model_dump() for payment in payments],
             finalize_envelope=request.scope.get("cart_snapshot"),
+            carry_snapshot=carry_snapshot,
         )
         return_tranlog = SchemasTransformerV1().transform_tran(tranlog_voided).model_dump()
     except Exception as e:
@@ -521,6 +602,14 @@ async def return_transaction_by_transaction_no(
             "seq and repeats every open session, so this pins down which one is meant. "
             "Omit only for transactions numbered by the server before phase 2; if the "
             "number then matches several sessions the request is rejected as ambiguous."
+        ),
+    ),
+    carry_snapshot: bool = Query(
+        default=False,
+        description=(
+            "The terminal carries (client-carried cart, issue #352). It must then send the void/return's "
+            "numbering as a signed finalize-context envelope; without one the request is refused (422, 401518) "
+            "rather than numbered from the server's counters."
         ),
     ),
     tran_service: TranService = Depends(get_tran_service),
@@ -571,6 +660,7 @@ async def return_transaction_by_transaction_no(
             tranlog,
             add_payment_list=[payment.model_dump() for payment in payments],
             finalize_envelope=request.scope.get("cart_snapshot"),
+            carry_snapshot=carry_snapshot,
         )
         return_tranlog = SchemasTransformerV1().transform_tran(tranlog_returned).model_dump()
     except Exception as e:

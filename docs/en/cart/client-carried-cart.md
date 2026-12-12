@@ -97,6 +97,17 @@ Since `transaction_no` restarts every open, the transaction get / void / return 
 
 The receipt prints all four fields needed to identify the original (store code / register / business counter / transaction number).
 
+### Numbering a void or return
+
+A void or return is recorded as a new transaction of the terminal performing it, so like a bill it takes its numbers from the terminal's own series (`seq` / `receiptCounter` / time). With no cart to carry them, they travel in a **finalize-context envelope signed by the server**:
+
+1. `POST /api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}/finalize-context` with `{ "seq", "receiptCounter", "transactionDatetime" }`. The path must name the authenticated terminal itself (`403` otherwise), and all three values are required (`422` otherwise). The server binds them to a fresh `cart_id`, signs, and returns the envelope as `data`
+2. Send the void or return as `{ "signedSnapshot": <that envelope>, "payload": [<refund payments>] }`
+
+Resending with the same envelope carries the same `cart_id` and numbers. When the void or return was already recorded under that `cart_id` (the first answer was lost), the resend returns the recorded transaction instead of `403` (`403005` already voided / `403006` already refunded), so the terminal can tell its own success apart from someone else's. The same holds when the resend arrives while the first attempt is still in flight: the one that loses the race to record returns the transaction the other recorded. The recorded transaction is returned only for the same original (store code / register / business counter / transaction number) and the same kind of operation; the envelope used for a different transaction gets `409` (`401511`).
+
+A void or return without an envelope is numbered from the server's counters, which can collide with the terminal's series on `(business_counter, transaction_no)` (the next bill then fails as a duplicate). A carrying terminal must always send one, and says it carries with the `carry_snapshot=true` query parameter on the void / return request: a request with `carry_snapshot=true` and no envelope is refused with `422` (`401518`) rather than numbered from the server's counters. This is decided by the flag, not by the mode: without the flag a request with no envelope is accepted as before, under `REQUIRED` too. When the server cannot sign (no signing keys), the terminal cannot get an envelope, so the request is let through, as a bill is.
+
 ## Error codes
 
 | Code | HTTP | Meaning |
@@ -116,13 +127,13 @@ The receipt prints all four fields needed to identify the original (store code /
 | `401513` | 409 | `transaction_no` matches more than one open session (`business_counter` required) |
 | `401514` | 400 | Void is limited to the current business date and open session |
 | `401517` | 403 | A cached cart used by a terminal of another store of the same tenant. The cart store key carries the tenant (#332), so another tenant's cart is not found (404, `401002`) |
-| `401518` | 422 | A bill or cancel carried a snapshot but not its numbering (refused in every mode) |
+| `401518` | 422 | A bill or cancel carried a snapshot but not its numbering, or a void / return with `carry_snapshot=true` carried no finalize-context envelope (refused in every mode) |
 
 ## Idempotency
 
 Duplicate finalizes converge on `cart_id`.
 
-- **cart**: before inserting, an existing tranlog is looked up by `cart_id`; a genuine retry of the same finalize returns it. A different operation reusing the id gets `409` (`401511`)
+- **cart**: before inserting, an existing tranlog is looked up by `cart_id`; a genuine retry of the same finalize returns it. A void or return resent with the same finalize-context envelope likewise returns the recorded transaction. A different operation reusing the id gets `409` (`401511`)
 - **report / journal / stock**: first-wins skip on `cart_id`, so redelivery converges to one record
 - **Database**: partial unique index on `cart_id` for `tran` and `stock_updates`
 
