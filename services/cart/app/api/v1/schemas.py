@@ -255,6 +255,23 @@ class FinalizeContext(BaseSchemmaModel):
         return self
 
 
+class FinalizeContextIssueRequest(FinalizeContext):
+    """
+    Request to sign a finalize context for a void or return (issue #156, B案).
+
+    A void or return has no carried cart, so the numbering travels in a signed
+    finalize-context envelope instead. The terminal stamps the numbers here, as
+    it does for a bill, and presents the returned envelope as the
+    ``signedSnapshot`` of the void/return request. Unlike a bill, the context is
+    the whole point of the request, so all three values are required. They are
+    redeclared without a default so the OpenAPI schema says so too.
+    """
+
+    seq: int
+    receipt_counter: int
+    transaction_datetime: str
+
+
 class CartDeleteResponse(BaseCartDeleteResponse):
     """
     API v1 model for cart deletion responses.
