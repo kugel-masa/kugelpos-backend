@@ -130,6 +130,25 @@ class TranlogRepository(AbstractRepository[BaseTransaction]):
             )
             raise CannotCreateException(message, logger, e) from e
 
+    async def get_tranlog_by_cart_id_async(self, store_code: str, cart_id: str) -> BaseTransaction | None:
+        """
+        Retrieve the transaction log a finalize recorded under ``cart_id``.
+
+        A void or return carries the cart_id of its finalize-context envelope
+        (issue #352): finding it tells a resend of a recorded void or return
+        apart from a new one.
+
+        Args:
+            store_code: Store the transaction was booked against (the performing terminal's)
+            cart_id: The finalize's cart_id
+
+        Returns:
+            BaseTransaction: The recorded transaction log, or None if there is none
+        """
+        return await self.get_one_async(
+            {"tenant_id": self.terminal_info.tenant_id, "store_code": store_code, "cart_id": cart_id}
+        )
+
     async def get_tranlog_by_transaction_no_async(
         self, store_code: str, terminal_no: int, transaction_no: int, business_counter: int = None
     ) -> BaseTransaction:

@@ -126,9 +126,88 @@ The tenant ID in the request body must match the tenant ID extracted from the au
 }
 ```
 
+### Store
+
+### 4. Issue Finalize Context
+
+**POST** `/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}/finalize-context`
+
+Sign a finalize context for this terminal's next void or return.
+
+On the client-carried path the terminal numbers its own transactions (the
+per-open seq, the running receipt counter, the time). A bill or cancel
+carries those numbers with its cart snapshot; a void or return has no cart,
+and takes them from a signed finalize-context envelope instead (issue #156,
+B案). This is where the terminal gets one: it names its numbers, the server
+binds them to the authenticated terminal and a fresh cart_id, and signs.
+
+Present the returned envelope unchanged as ``signedSnapshot`` in the void or
+return body (``{"signedSnapshot": <envelope>, "payload": [<payments>]}``).
+Resending that same request carries the same cart_id and numbers. Without an
+envelope a void or return is numbered from the server's counters, a series
+that collides with the terminal's own.
+
+The path must name the authenticated terminal: an envelope is valid only for
+the terminal it was issued to.
+
+**Path Parameters:**
+
+| Parameter | Type | Required | Description |
+|------------|------|------|------|
+| `tenant_id` | string | Yes | - |
+| `store_code` | string | Yes | - |
+| `terminal_no` | integer | Yes | - |
+
+**Query Parameters:**
+
+| Parameter | Type | Required | Default | Description |
+|------------|------|------|------------|------|
+| `terminal_id` | string | No | - | - |
+
+**Request Body:**
+
+| Field | Type | Required | Description |
+|------------|------|------|------|
+| `seq` | integer | Yes | - |
+| `receiptCounter` | integer | Yes | - |
+| `transactionDatetime` | string | Yes | - |
+
+**Request Example:**
+```json
+{
+  "seq": 0,
+  "receiptCounter": 0,
+  "transactionDatetime": "string"
+}
+```
+
+**Response:**
+
+**Response Example:**
+```json
+{
+  "success": true,
+  "code": 200,
+  "message": "string",
+  "userError": {
+    "code": "string",
+    "message": "string"
+  },
+  "data": {},
+  "metadata": {
+    "total": 0,
+    "page": 0,
+    "limit": 0,
+    "sort": "string",
+    "filter": {}
+  },
+  "operation": "string"
+}
+```
+
 ### Cart
 
-### 4. Create Cart
+### 5. Create Cart
 
 **POST** `/api/v1/carts`
 
@@ -205,7 +284,7 @@ and transaction type.
 }
 ```
 
-### 5. Bill
+### 6. Bill
 
 **POST** `/api/v1/carts/{cart_id}/bill`
 
@@ -306,7 +385,7 @@ it for receipt generation and storage.
 }
 ```
 
-### 6. Cancel Transaction
+### 7. Cancel Transaction
 
 **POST** `/api/v1/carts/{cart_id}/cancel`
 
@@ -406,7 +485,7 @@ Marks the cart as cancelled, preventing further modifications or processing.
 }
 ```
 
-### 7. Discount To Cart
+### 8. Discount To Cart
 
 **POST** `/api/v1/carts/{cart_id}/discounts`
 
@@ -508,7 +587,7 @@ Applies one or more discounts at the cart level, affecting the total price.
 }
 ```
 
-### 8. Add Items
+### 9. Add Items
 
 **POST** `/api/v1/carts/{cart_id}/lineItems`
 
@@ -610,7 +689,7 @@ Adds one or more items to the specified cart.
 }
 ```
 
-### 9. Cancel Line Item
+### 10. Cancel Line Item
 
 **POST** `/api/v1/carts/{cart_id}/lineItems/{lineNo}/cancel`
 
@@ -700,7 +779,7 @@ Marks the specified line item as cancelled without removing it from the cart.
 }
 ```
 
-### 10. Add Discount To Line Item
+### 11. Add Discount To Line Item
 
 **POST** `/api/v1/carts/{cart_id}/lineItems/{lineNo}/discounts`
 
@@ -803,7 +882,7 @@ Applies one or more discounts to the specified item in the cart.
 }
 ```
 
-### 11. Update Item Quantity
+### 12. Update Item Quantity
 
 **PATCH** `/api/v1/carts/{cart_id}/lineItems/{lineNo}/quantity`
 
@@ -906,7 +985,7 @@ Changes the quantity of the specified item in the cart.
 }
 ```
 
-### 12. Update Item Unit Price
+### 13. Update Item Unit Price
 
 **PATCH** `/api/v1/carts/{cart_id}/lineItems/{lineNo}/unitPrice`
 
@@ -1009,7 +1088,7 @@ Changes the unit price of the specified item in the cart.
 }
 ```
 
-### 13. Payments
+### 14. Payments
 
 **POST** `/api/v1/carts/{cart_id}/payments`
 
@@ -1112,7 +1191,7 @@ Processes one or more payment methods against the cart.
 }
 ```
 
-### 14. Resume Item Entry
+### 15. Resume Item Entry
 
 **POST** `/api/v1/carts/{cart_id}/resume-item-entry`
 
@@ -1202,7 +1281,7 @@ clearing any payment information and allowing additional items to be added.
 }
 ```
 
-### 15. Subtotal
+### 16. Subtotal
 
 **POST** `/api/v1/carts/{cart_id}/subtotal`
 
@@ -1293,7 +1372,7 @@ Updates the cart with calculated subtotals and tax information.
 
 ### Transaction
 
-### 16. Get Transactions By Query
+### 17. Get Transactions By Query
 
 **GET** `/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}/transactions`
 
@@ -1390,7 +1469,7 @@ The tenant ID in the path must match the tenant ID from the authentication token
 }
 ```
 
-### 17. Get Transaction By Tranasction No
+### 18. Get Transaction By Tranasction No
 
 **GET** `/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}/transactions/{transaction_no}`
 
@@ -1479,7 +1558,7 @@ The tenant ID in the path must match the tenant ID from the authentication token
 }
 ```
 
-### 18. Notify Delivery Status
+### 19. Notify Delivery Status
 
 **POST** `/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}/transactions/{transaction_no}/delivery-status`
 
@@ -1553,7 +1632,7 @@ The terminal making this request must be in the same store as the original trans
 }
 ```
 
-### 19. Return Transaction By Transaction No
+### 20. Return Transaction By Transaction No
 
 **POST** `/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}/transactions/{transaction_no}/return`
 
@@ -1577,6 +1656,7 @@ the return itself is booked against the terminal performing it.
 | Parameter | Type | Required | Default | Description |
 |------------|------|------|------------|------|
 | `business_counter` | integer | No | - | Open epoch of the transaction (issue #15 |
+| `carry_snapshot` | boolean | No | False | The terminal carries (client-carried car |
 | `terminal_id` | string | No | - | - |
 
 **Request Body:**
@@ -1657,7 +1737,7 @@ the return itself is booked against the terminal performing it.
 }
 ```
 
-### 20. Void Transaction By Transaction No
+### 21. Void Transaction By Transaction No
 
 **POST** `/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}/transactions/{transaction_no}/void`
 
@@ -1680,6 +1760,7 @@ The terminal making this request must match the terminal that created the transa
 | Parameter | Type | Required | Default | Description |
 |------------|------|------|------------|------|
 | `business_counter` | integer | No | - | Open epoch of the transaction (issue #15 |
+| `carry_snapshot` | boolean | No | False | The terminal carries (client-carried car |
 | `terminal_id` | string | No | - | - |
 
 **Request Body:**
@@ -1762,7 +1843,7 @@ The terminal making this request must match the terminal that created the transa
 
 ### Cache
 
-### 21. Invalidate master-data cache
+### 22. Invalidate master-data cache
 
 **DELETE** `/api/v1/cache/master-data`
 

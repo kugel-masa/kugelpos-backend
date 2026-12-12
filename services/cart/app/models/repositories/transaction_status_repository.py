@@ -5,6 +5,7 @@ Repository for transaction status tracking
 from typing import Optional, List, Dict
 from logging import getLogger
 from pymongo.asynchronous.database import AsyncDatabase
+from kugel_common.exceptions import DuplicateKeyException
 from kugel_common.models.repositories.abstract_repository import AbstractRepository
 from kugel_common.models.documents.terminal_info_document import TerminalInfoDocument
 from app.models.documents.transaction_status_document import TransactionStatusDocument
@@ -150,7 +151,21 @@ class TransactionStatusRepository(AbstractRepository[TransactionStatusDocument])
                 void_staff_id=staff_id,
             )
 
-            await self.create_async(status_doc)
+            try:
+                await self.create_async(status_doc)
+            except DuplicateKeyException:
+                # A concurrent request created the document between the read
+                # above and this insert (two resends of one void or return,
+                # issue #352): it exists now, so take the update path.
+                return await self.mark_as_voided_async(
+                    tenant_id=tenant_id,
+                    store_code=store_code,
+                    terminal_no=terminal_no,
+                    transaction_no=transaction_no,
+                    void_transaction_no=void_transaction_no,
+                    staff_id=staff_id,
+                    business_counter=business_counter,
+                )
             return status_doc
 
     async def mark_as_refunded_async(
@@ -216,7 +231,21 @@ class TransactionStatusRepository(AbstractRepository[TransactionStatusDocument])
                 return_staff_id=staff_id,
             )
 
-            await self.create_async(status_doc)
+            try:
+                await self.create_async(status_doc)
+            except DuplicateKeyException:
+                # A concurrent request created the document between the read
+                # above and this insert (two resends of one void or return,
+                # issue #352): it exists now, so take the update path.
+                return await self.mark_as_refunded_async(
+                    tenant_id=tenant_id,
+                    store_code=store_code,
+                    terminal_no=terminal_no,
+                    transaction_no=transaction_no,
+                    return_transaction_no=return_transaction_no,
+                    staff_id=staff_id,
+                    business_counter=business_counter,
+                )
             return status_doc
 
     async def get_status_for_transactions_async(
