@@ -326,6 +326,10 @@ class ItemReportMaker(IReportPlugin):
                 "$project": {
                     "item_code": "$_id.item_code",
                     "category_code": "$_id.category_code",
+                    # The line's amount is unit_price x quantity less its line-item
+                    # discounts (cart's calc_line_item_logic), so add those back for the
+                    # gross. Allocated subtotal discounts are not in the amount; they are
+                    # only subtracted once, through discount_amount.
                     "gross_amount": {
                         "$sum": {
                             "$map": {
@@ -333,7 +337,7 @@ class ItemReportMaker(IReportPlugin):
                                 "as": "t",
                                 "in": {
                                     "$multiply": [
-                                        "$$t.amount",
+                                        {"$add": ["$$t.amount", "$$t.line_item_discounts"]},
                                         {"$cond": [
                                             {"$in": ["$$t.transaction_type", [TransactionType.NormalSales.value, TransactionType.VoidReturn.value]]},
                                             1,
