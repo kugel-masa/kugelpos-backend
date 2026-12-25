@@ -233,6 +233,10 @@ class PromotionReportMaker(IReportPlugin):
             # discounts stay in the tranlog, so without this the promotion report
             # counts discounts the customer never received.
             {"$match": {"line_items.is_cancelled": {"$ne": True}}},
+            # The line's amount is unit_price x quantity less all of its line-item
+            # discounts (cart's calc_line_item_logic). Total them before unwinding,
+            # so the gross can add them back.
+            {"$addFields": {"line_item_discounts": {"$ifNull": [{"$sum": "$line_items.discounts.discount_amount"}, 0]}}},
             # Unwind discounts on line items
             {"$unwind": {"path": "$line_items.discounts", "preserveNullAndEmptyArrays": False}},
             # Filter to only promotion discounts (those with promotion_code)
@@ -249,7 +253,7 @@ class PromotionReportMaker(IReportPlugin):
                     "promotion_code": "$line_items.discounts.promotion_code",
                     "promotion_type": "$line_items.discounts.promotion_type",
                     "quantity": "$line_items.quantity",
-                    "amount": "$line_items.amount",
+                    "amount": {"$add": ["$line_items.amount", "$line_item_discounts"]},
                     "discount_amount": "$line_items.discounts.discount_amount",
                 }
             },

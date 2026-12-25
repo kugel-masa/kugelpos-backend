@@ -761,7 +761,9 @@ async def test_promotion_report_excludes_cancelled_line_items(set_env_vars):
         f"PROMO_A discount must be the active line's 100. Got {promo_a.discount_amount}; "
         f"300 means the cancelled line's 200 leaked in."
     )
-    assert promo_a.gross_amount == 900.0, f"PROMO_A gross must be 900, got {promo_a.gross_amount}"
+    # gross is before the line discount: 1000 x 1, not the line's post-discount amount (900).
+    assert promo_a.gross_amount == 1000.0, f"PROMO_A gross must be 1000, got {promo_a.gross_amount}"
+    assert promo_a.net_amount == 900.0, f"PROMO_A net must be 900, got {promo_a.net_amount}"
     assert promo_a.quantity == 1, f"PROMO_A quantity must be 1, got {promo_a.quantity}"
     assert promo_a.transaction_count == 1
     assert promotion_report.total_discount_amount == 100.0, (
