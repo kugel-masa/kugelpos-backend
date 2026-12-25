@@ -117,9 +117,9 @@ class CategoryReportReceiptData(AbstractReceiptData[CategoryReportDocument]):
         # 合計            999点 99,999,999円
         #   値引          999点 -9,999,999円
         #
-        # 総売上: 99,999,999円
+        # 売上計: 99,999,999円
         # 値引計: 99,999,999円
-        # 純売上: 99,999,999円
+        # 差引計: 99,999,999円
         # --------------------------------
         page.lines.append(self.line_boarder())
         
@@ -144,9 +144,9 @@ class CategoryReportReceiptData(AbstractReceiptData[CategoryReportDocument]):
         page.lines.append(self.line_left(""))
         
         # Additional summary
-        page.lines.append(self.line_left(f"総売上: {self._format_amount(report.total_gross_amount)}円"))
+        page.lines.append(self.line_left(f"売上計: {self._format_amount(report.total_gross_amount)}円"))
         page.lines.append(self.line_left(f"値引計: {self._format_amount(report.total_discount_amount)}円"))
-        page.lines.append(self.line_left(f"純売上: {self._format_amount(report.total_net_amount)}円"))
+        page.lines.append(self.line_left(f"差引計: {self._format_amount(report.total_net_amount)}円"))
         
         # --------------------------------
         page.lines.append(self.line_boarder())
