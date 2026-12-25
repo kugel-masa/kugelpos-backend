@@ -249,7 +249,11 @@ class PromotionReportMaker(IReportPlugin):
                     "promotion_code": "$line_items.discounts.promotion_code",
                     "promotion_type": "$line_items.discounts.promotion_type",
                     "quantity": "$line_items.quantity",
-                    "amount": "$line_items.amount",
+                    # The line's amount is unit_price x quantity less all of its line-item
+                    # discounts (cart's calc_line_item_logic). Add back only this
+                    # promotion's discount, so gross - discount is what was paid for the
+                    # line: another discount on the same line stays out of the gross.
+                    "amount": {"$add": ["$line_items.amount", "$line_items.discounts.discount_amount"]},
                     "discount_amount": "$line_items.discounts.discount_amount",
                 }
             },
