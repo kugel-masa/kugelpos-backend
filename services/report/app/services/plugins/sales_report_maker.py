@@ -776,12 +776,19 @@ class SalesReportMaker(IReportPlugin):
             total["total_change_amount"] += result["total_change_amount"] * factor
             total["total_discount_amount"] += result["total_discount_amount"] * factor
             total["total_transaction_count"] += result["total_transaction_count"] * factor
-            total["total_line_items_discount_amount"] += result["total_line_items_discount_amount"] * factor
-            total["total_line_items_discount_count"] += result["total_line_items_discount_count"] * factor
-            total["total_line_items_discount_quantity"] += result["total_line_items_discount_quantity"] * factor
-            total["total_sub_total_discount_amount"] += result["total_sub_total_discount_amount"] * factor
-            total["total_sub_total_discount_count"] += result["total_sub_total_discount_count"] * factor
-            total["total_sub_total_discount_quantity"] += result["total_sub_total_discount_quantity"] * factor
+            # Discounts count on the sales side only:
+            # - NormalSales (101): add the discount (factor=+1)
+            # - VoidSales (201): subtract it (factor=-1, cancels the original sale's discount)
+            # - ReturnSales (102) and VoidReturn (202): leave it alone. The returned amount
+            #   is already net of the discount, so subtracting the discount again would
+            #   inflate sales_net by the returned transaction's discount.
+            if transaction_type not in [TransactionType.ReturnSales.value, TransactionType.VoidReturn.value]:
+                total["total_line_items_discount_amount"] += result["total_line_items_discount_amount"] * factor
+                total["total_line_items_discount_count"] += result["total_line_items_discount_count"] * factor
+                total["total_line_items_discount_quantity"] += result["total_line_items_discount_quantity"] * factor
+                total["total_sub_total_discount_amount"] += result["total_sub_total_discount_amount"] * factor
+                total["total_sub_total_discount_count"] += result["total_sub_total_discount_count"] * factor
+                total["total_sub_total_discount_quantity"] += result["total_sub_total_discount_quantity"] * factor
 
             # Aggregate tax amounts
             for tax in result["taxes"]:

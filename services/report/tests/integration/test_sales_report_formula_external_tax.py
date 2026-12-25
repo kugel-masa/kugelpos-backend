@@ -32,10 +32,10 @@ async def test_external_tax_with_discount_and_return(set_env_vars):
     Expected results:
     - 総売上 (sales_gross) = 3,300 + 500 = 3,800円
     - 返品 (returns) = 3,300円
-    - 明細値引 (discount_for_lineitems) = 500 (sale) - 500 (return) = 0円
+    - 明細値引 (discount_for_lineitems) = 500円 (sales only, not returns)
     - 小計値引 (discount_for_subtotal) = 0円
     - 税額 (tax) = 300 - 300 = 0円
-    - 純売上 (sales_net) = 3,800 - 3,300 - 0 - 0 = 500円
+    - 純売上 (sales_net) = 3,800 - 3,300 - 500 - 0 = 0円
     """
     from kugel_common.database import database as local_db_helper
 
@@ -234,9 +234,9 @@ async def test_external_tax_with_discount_and_return(set_env_vars):
     assert returns_amount == 3300.0, \
         f"Expected returns.amount = 3300.0, got {returns_amount}"
 
-    # 明細値引 = 0円 (sale discount 500 - return discount 500)
-    assert discount_for_lineitems_amount == 0.0, \
-        f"Expected discount_for_lineitems.amount = 0.0, got {discount_for_lineitems_amount}"
+    # 明細値引 = 500円 (sales only, not returns)
+    assert discount_for_lineitems_amount == 500.0, \
+        f"Expected discount_for_lineitems.amount = 500.0, got {discount_for_lineitems_amount}"
 
     # 小計値引 = 0円
     assert discount_for_subtotal_amount == 0.0, \
@@ -246,8 +246,8 @@ async def test_external_tax_with_discount_and_return(set_env_vars):
     # Note: The tax is shown in the taxes list, but net tax calculation is done in _make_net_tax()
     # For verification, we check that the formula holds
 
-    # 純売上 = 3,800 - 3,300 - 0 - 0 (net_tax) = 500円
-    expected_sales_net = 500.0
+    # 純売上 = 3,800 - 3,300 - 500 - 0 (net_tax) = 0円
+    expected_sales_net = 0.0
     assert sales_net_amount == expected_sales_net, \
         f"Expected sales_net.amount = {expected_sales_net}, got {sales_net_amount}"
 
