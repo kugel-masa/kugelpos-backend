@@ -193,7 +193,7 @@ async def test_an_open_terminal_cannot_be_deleted_until_closed(http_client, admi
 
 
 @pytest.mark.asyncio
-async def test_deleting_a_terminal_that_is_not_there_is_404(http_client, admin_header):
+async def test_deleting_a_terminal_that_is_not_there_is_404(http_client, admin_header, mock_outbound_services):
     terminal_id, _ = await _create_terminal(http_client, admin_header)
     assert (await http_client.delete(f"/api/v1/terminals/{terminal_id}", headers=admin_header)).status_code == 200
 
