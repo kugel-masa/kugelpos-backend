@@ -256,7 +256,7 @@ class ReceiptDataSample(AbstractReceiptData[BaseTransaction]):
                 tax_mark = "外"
             case "02":
                 tax_mark = "込"
-            case "11", "12":
+            case "11" | "12":
                 tax_mark = "軽"
             case _:  # default
                 tax_mark = "  "
