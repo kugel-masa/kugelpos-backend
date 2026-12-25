@@ -240,3 +240,39 @@ async def test_promotion_report_counts_a_line_discount_once(set_env_vars):
     reports = await _reports(84, sale_and_return, ["promotion"])
     promotions = {p.promotion_code: p for p in reports["promotion"].promotions}
     assert _amounts(promotions["LDG_PROMO"]) == (0.0, 0.0, 0.0), f"got {_amounts(promotions['LDG_PROMO'])}"
+
+
+@pytest.mark.asyncio
+async def test_promotion_report_adds_back_only_its_own_discount(set_env_vars):
+    """
+    A 1000-yen line with a 100-yen manual discount and a 90-yen promotion discount:
+    the customer pays 810. The promotion row adds back only its own 90, so it shows
+    gross 900, discount 90, net 810. The manual discount stays out of the gross.
+    The item and category reports still count both discounts: 1000 / 190 / 810.
+    """
+    def transactions(tenant_id):
+        line = _line(1, "LDG_M", "LDG_CAT", 1000, 1)
+        line["discounts"] = [_discount(100), _discount(90, "LDG_PROMO")]
+        line["discounts"][1]["seq_no"] = 2
+        line["amount"] = 1000 - 100 - 90
+        return [_transaction(tenant_id, 85, 1, TransactionType.NormalSales.value, [line])]
+
+    reports = await _reports(85, transactions, ["promotion", "item", "category"])
+
+    promotions = {p.promotion_code: p for p in reports["promotion"].promotions}
+    assert set(promotions) == {"LDG_PROMO"}, f"only the promotion discount is a promotion, got {sorted(promotions)}"
+    assert _amounts(promotions["LDG_PROMO"]) == (900.0, 90.0, 810.0), (
+        f"LDG_PROMO must be gross 900, discount 90, net 810, got {_amounts(promotions['LDG_PROMO'])}; "
+        f"(1000, 90, 910) means the manual discount was added back into the promotion's gross."
+    )
+    promotion_report = reports["promotion"]
+    assert (
+        promotion_report.total_gross_amount,
+        promotion_report.total_discount_amount,
+        promotion_report.total_net_amount,
+    ) == (900.0, 90.0, 810.0)
+
+    items = {item.item_code: item for cat in reports["item"].categories for item in cat.items}
+    assert _amounts(items["LDG_M"]) == (1000.0, 190.0, 810.0), f"got {_amounts(items['LDG_M'])}"
+    categories = {cat.category_code: cat for cat in reports["category"].categories}
+    assert _amounts(categories["LDG_CAT"]) == (1000.0, 190.0, 810.0), f"got {_amounts(categories['LDG_CAT'])}"
