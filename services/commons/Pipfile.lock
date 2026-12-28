@@ -210,11 +210,11 @@
         },
         "annotated-types": {
             "hashes": [
-                "sha256:13b2beaad985e05e2d6407ee4c4f35590b11f8d693a258a561055cac8f64cab7",
-                "sha256:f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0"
+                "sha256:11f17b0eb9a5cfd57c449c85cc6e642cd0f741ed77b0f9edd66b90d1b693aeb4",
+                "sha256:aaec44242fa1ca64010f6ee8b9f5c19108ad9d0ffed1bdf51a6676c639261ed0"
             ],
-            "markers": "python_version >= '3.10'",
-            "version": "==0.8.0"
+            "markers": "python_version >= '3.11'",
+            "version": "==0.9.0"
         },
         "anyio": {
             "hashes": [
@@ -226,12 +226,12 @@
         },
         "apscheduler": {
             "hashes": [
-                "sha256:bbeb2ec02d23d3c06a6c07ed7f0f3939ada6680eb121fae809a69bb42c537a30",
-                "sha256:cd2fcc9330039a81a5893472ad49facf23a6d5604cbe1d918c835c6de7834d5a"
+                "sha256:057fc1520780346156f980dfb74e67ac37a447f09ae0502d0acf814b2d157ed8",
+                "sha256:3f2382b3159137bd690363b816a44e8055f0a71b9365abe092d5883f9e1c9ab9"
             ],
             "index": "pypi",
             "markers": "python_version >= '3.8'",
-            "version": "==3.11.3"
+            "version": "==3.11.4"
         },
         "attrs": {
             "hashes": [
@@ -382,12 +382,12 @@
         },
         "fastapi": {
             "hashes": [
-                "sha256:8e53f25ff06f116f30b2478938bce798b8456b2c0ae0d3ef91939ae423226fcb",
-                "sha256:cf94ae7ed632d1aefcd67c57367eef87550e553be913298775648f731fcc6c02"
+                "sha256:20f79c987662b83fffef28c71b4893335f5019638e05ab99d9da7c836bed107a",
+                "sha256:93a769d406576581ac037d6f4b6a16f065b6a010f4749175a11a20506cafaf66"
             ],
             "index": "pypi",
             "markers": "python_version >= '3.11'",
-            "version": "==0.168.3"
+            "version": "==0.168.4"
         },
         "frozenlist": {
             "hashes": [
@@ -1355,11 +1355,11 @@
         },
         "tzlocal": {
             "hashes": [
-                "sha256:8dbb8660838688a7b6ba4fed31d18dedf842afb4d47ca050d6d891c2c15f3be4",
-                "sha256:aae09f0126a8a86fa736be266eb4a471380d26a0de3bc14844e7821fee3e2a15"
+                "sha256:ba976898bad27945178c9ca25c222c19e322b30c10342b9f40b46714f70d2d5f",
+                "sha256:ecab534f6d65d9deb4c4ea52c121ab6dd5958e9b878e71dcb102578269752454"
             ],
             "markers": "python_version >= '3.10'",
-            "version": "==5.4.4"
+            "version": "==5.4.5"
         },
         "wcwidth": {
             "hashes": [
