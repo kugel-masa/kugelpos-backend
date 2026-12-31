@@ -3101,9 +3101,6 @@
         "operationId": "notify_delivery_status_api_v1_tenants__tenant_id__stores__store_code__terminals__terminal_no__transactions__transaction_no__delivery_status_post",
         "security": [
           {
-            "APIKeyHeader": []
-          },
-          {
             "OAuth2PasswordBearer": []
           }
         ],

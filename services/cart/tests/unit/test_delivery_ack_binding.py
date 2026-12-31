@@ -27,6 +27,7 @@ from kugel_common.utils.service_auth import create_service_token
 
 from app.api.v1.tran import router as tran_router
 from app.config.settings import settings
+from app.exceptions.cart_error_codes import CartErrorCode
 
 TENANT_A = "TA391"
 TENANT_B = "TB391"
@@ -207,6 +208,7 @@ async def test_a_token_for_another_tenant_than_the_path_is_refused_before_the_te
     resp = await stack.post(path_tenant=TENANT_A, headers=_bearer(TENANT_B, "journal"))
 
     assert resp.status_code == 400, resp.text
+    assert resp.json()["userError"]["code"] == CartErrorCode.DELIVERY_ACK_TENANT_MISMATCH == "404005", resp.text
     assert stack.shared.docs == before
     stack.terminal_client.get.assert_not_awaited()
 
@@ -218,6 +220,7 @@ async def test_a_body_service_other_than_the_token_is_refused(stack):
     resp = await stack.post(service="report", headers=_bearer(TENANT_A, "journal"))
 
     assert resp.status_code == 403, resp.text
+    assert resp.json()["userError"]["code"] == CartErrorCode.DELIVERY_ACK_SERVICE_MISMATCH == "404006", resp.text
     assert stack.shared.docs == before
     stack.terminal_client.get.assert_not_awaited()
 
@@ -261,3 +264,16 @@ async def test_one_consumer_cannot_acknowledge_for_the_others(stack):
         "stock": "pending",
     }
     assert doc["status"] != "delivered"
+
+
+def test_the_openapi_security_of_the_endpoint_is_the_bearer_token_alone():
+    app = FastAPI()
+    app.include_router(tran_router, prefix="/api/v1")
+    path = (
+        "/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}"
+        "/transactions/{transaction_no}/delivery-status"
+    )
+
+    security = app.openapi()["paths"][path]["post"]["security"]
+
+    assert security == [{"OAuth2PasswordBearer": []}]

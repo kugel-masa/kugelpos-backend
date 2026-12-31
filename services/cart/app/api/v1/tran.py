@@ -3,11 +3,12 @@ from fastapi import APIRouter, status, Depends, Query, Path, HTTPException, Requ
 from logging import getLogger
 import inspect
 import uuid
+from typing import Optional
 
 from kugel_common.database import database as db_helper
 from kugel_common.schemas.api_response import ApiResponse
 from kugel_common.utils.log_utils import mask_sensitive_data
-from kugel_common.security import verify_path_binding, verify_pubsub_notification_auth
+from kugel_common.security import oauth2_scheme, verify_path_binding, verify_token
 from app.dependencies.terminal_info_dependency import get_terminal_info_with_jwt_or_apikey
 from kugel_common.status_codes import StatusCodes
 from kugel_common.models.documents.terminal_info_document import TerminalInfoDocument
@@ -51,7 +52,7 @@ logger = getLogger(__name__)
 async def verify_delivery_ack_auth(
     delivery_status: DeliveryStatusUpdateRequest,
     tenant_id: str = Path(...),
-    auth_info: dict = Depends(verify_pubsub_notification_auth),
+    token: Optional[str] = Depends(oauth2_scheme),
 ) -> dict:
     """
     Bind a delivery acknowledgement to the consumer and tenant of its service token (issue #391).
@@ -64,7 +65,8 @@ async def verify_delivery_ack_auth(
     Args:
         delivery_status: The acknowledgement in the request body
         tenant_id: The tenant ID from the path
-        auth_info: What verify_pubsub_notification_auth accepted
+        token: The bearer token. Only the bearer scheme is read, so the OpenAPI
+            security of the endpoint lists the token alone, not the API key
 
     Returns:
         The service token's claims: auth_type, service and tenant_id
@@ -75,11 +77,17 @@ async def verify_delivery_ack_auth(
         DeliveryAckTenantMismatchException: 400 when the path names another tenant than the token
         DeliveryAckServiceMismatchException: 403 when the body names another service than the token
     """
-    token_service = auth_info.get("service")
-    token_tenant_id = auth_info.get("tenant_id")
-    if auth_info.get("auth_type") != "jwt" or not token_service or not token_tenant_id:
+    user_info: dict = {}
+    if token:
+        try:
+            user_info = verify_token(token)
+        except HTTPException:
+            user_info = {}
+    token_service = user_info.get("service")
+    token_tenant_id = user_info.get("tenant_id")
+    if not user_info.get("is_service_account") or not token_service or not token_tenant_id:
         logger.warning(
-            f"Delivery acknowledgement without a service token refused: auth_type->{auth_info.get('auth_type')}, "
+            f"Delivery acknowledgement without a service token refused: bearer token->{'present' if token else 'absent'}, "
             f"tenant_id->{tenant_id}, event_id->{delivery_status.event_id}"
         )
         raise HTTPException(
@@ -99,7 +107,7 @@ async def verify_delivery_ack_auth(
             f"body service->{delivery_status.service}, tenant_id->{tenant_id}, event_id->{delivery_status.event_id}"
         )
         raise DeliveryAckServiceMismatchException(message, logger)
-    return auth_info
+    return {"auth_type": "jwt", "service": token_service, "tenant_id": token_tenant_id}
 
 
 async def get_tran_service_for_pubsub_notification(
