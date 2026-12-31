@@ -16,6 +16,9 @@ kugel_common = {file = "commons/dist/kugel_common-0.1.125-py3-none-any.whl"}
 httpx = "*"
 wcwidth = "*"
 debugpy = "*"
+# Staff PIN hashing; the same versions as account.
+passlib = {extras = ["bcrypt"], version = "*"}
+bcrypt = "==3.2.0"
 # Rotation that is safe across uvicorn workers sharing one log file.
 concurrent-log-handler = "*"
 

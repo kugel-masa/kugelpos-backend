@@ -1,8 +1,11 @@
 # Copyright 2025 masa@kugel  # # Licensed under the Apache License, Version 2.0 (the "License");  # you may not use this file except in compliance with the License.  # You may obtain a copy of the License at  # #     http://www.apache.org/licenses/LICENSE-2.0  # # Unless required by applicable law or agreed to in writing, software  # distributed under the License is distributed on an "AS IS" BASIS,  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  # See the License for the specific language governing permissions and  # limitations under the License.
+import asyncio
 import secrets
 from logging import getLogger
 from typing import Optional
 from typing import Any
+
+from passlib.context import CryptContext
 
 from kugel_common.exceptions import (
     DocumentNotFoundException,
@@ -18,6 +21,29 @@ from app.models.documents.staff_master_document import StaffMasterDocument
 from app.models.repositories.staff_master_repository import StaffMasterRepository
 
 logger = getLogger(__name__)
+
+_pin_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+
+async def _pin_fields(pin: str | None) -> dict[str, str | None]:
+    """
+    The fields that store a PIN: its hash, never the PIN itself (issue #357).
+
+    None or "" means the staff member has no PIN. See StaffMasterDocument for
+    what ``pin`` holds beside a hash.
+    """
+    if not pin:
+        return {"pin_hash": None, "pin": None}
+    # bcrypt is slow on purpose; off the event loop, so other requests go on
+    return {"pin_hash": await asyncio.to_thread(_pin_context.hash, pin), "pin": secrets.token_urlsafe(32)}
+
+
+async def _matches_hash(pin: str, pin_hash: str) -> bool:
+    """Whether a PIN is the hashed one. bcrypt refuses a NUL or an oversized value, which cannot match."""
+    try:
+        return await asyncio.to_thread(_pin_context.verify, pin, pin_hash)
+    except ValueError:
+        return False
 
 
 class StaffMasterService:
@@ -66,7 +92,8 @@ class StaffMasterService:
         staff_doc = StaffMasterDocument()
         staff_doc.id = staff_id
         staff_doc.name = staff_name
-        staff_doc.pin = pin
+        for field, value in (await _pin_fields(pin)).items():
+            setattr(staff_doc, field, value)
         staff_doc.roles = roles
         if staff is not None:
             if not await self.staff_master_repo.restore_staff_async(staff_doc):
@@ -79,9 +106,9 @@ class StaffMasterService:
         """
         Decide whether a staff member may be authenticated (issue #323).
 
-        This is the only place the staff PIN is compared. Hashing the stored PIN,
-        limiting attempts or locking out after failures belong here when they are
-        added; no other service compares PINs.
+        This is the only place the staff PIN is compared. Limiting attempts or
+        locking out after failures belong here when they are added; no other
+        service compares PINs.
 
         The PIN is required only when the staff record has one. Exactly two
         branches succeed::
@@ -92,7 +119,10 @@ class StaffMasterService:
             PIN does not match              -> StaffVerifyPinMismatchException   (405703)
             otherwise                       -> success
 
-        A stored PIN is compared as is: surrounding whitespace is not stripped.
+        A PIN is compared as is: surrounding whitespace is not stripped.
+
+        A record from before PINs were hashed is compared as stored, and hashed
+        once the PIN matched (issue #357).
 
         Args:
             staff_id: The staff member's ID
@@ -112,7 +142,7 @@ class StaffMasterService:
                 f"Staff verification failed: staff not found: staff_id->{staff_id}", logger
             )
 
-        if not staff.pin:
+        if not staff.pin_hash and not staff.pin:
             return staff
 
         if not pin:
@@ -120,12 +150,27 @@ class StaffMasterService:
                 f"Staff verification failed: PIN required: staff_id->{staff_id}", logger
             )
 
-        # Constant-time, on bytes: compare_digest refuses a str that is not ASCII.
-        if not secrets.compare_digest(staff.pin.encode("utf-8"), pin.encode("utf-8")):
+        if staff.pin_hash:
+            matches = await _matches_hash(pin, staff.pin_hash)
+        else:
+            # Constant-time, on bytes: compare_digest refuses a str that is not ASCII.
+            matches = secrets.compare_digest(staff.pin.encode("utf-8"), pin.encode("utf-8"))
+        if not matches:
             raise StaffVerifyPinMismatchException(
                 f"Staff verification failed: PIN mismatch: staff_id->{staff_id}", logger
             )
+        if not staff.pin_hash:
+            await self._seal_pin_async(staff_id, pin)
         return staff
+
+    async def _seal_pin_async(self, staff_id: str, pin: str) -> None:
+        """Hash a verified PIN that was stored as given. Best effort: the next sign-in tries again."""
+        try:
+            if await self.staff_master_repo.seal_pin_async(staff_id, pin, await _pin_fields(pin)):
+                logger.info(f"Hashed the stored PIN of staff_id->{staff_id}")
+        except Exception as e:  # noqa: BLE001 - the sign-in itself succeeded
+            # The type only: a database error can carry the document it failed on.
+            logger.warning(f"Could not hash the stored PIN of staff_id->{staff_id}: {type(e).__name__}")
 
     async def get_staff_by_id_async(self, staff_id: str, include_deleted: bool = False) -> StaffMasterDocument:
         """
@@ -211,6 +256,8 @@ class StaffMasterService:
         # remove staff_id from update_data
         if "id" in update_data:
             del update_data["id"]
+        if "pin" in update_data:
+            update_data.update(await _pin_fields(update_data["pin"]))
         updated = await self.staff_master_repo.update_staff_async(staff_id, update_data)
         if updated is None:
             # Deleted after the lookup above (issue #324)

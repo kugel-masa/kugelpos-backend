@@ -23,7 +23,8 @@ Document managing staff information and authentication data.
 | tenant_id | string | ✓ | Tenant identifier |
 | staff_id | string | ✓ | Staff ID |
 | name | string | ✓ | Staff name |
-| pin | string | ✓ | Authentication PIN (bcrypt hashed) |
+| pin_hash | string | - | bcrypt hash of the authentication PIN; empty when the staff member has none |
+| pin | string | - | Beside a `pin_hash`, a random filler that is never the PIN. In a record from before `pin_hash`, the PIN as given; the first successful verification hashes it (#357) |
 | roles | array[string] | - | Role list (default: []) |
 
 **Indexes:**
@@ -417,6 +418,6 @@ SettingsMasterDocument
 
 ## Security
 
-1. **PIN Management:** Staff PINs are hashed with bcrypt
+1. **PIN Management:** Staff PINs are hashed with bcrypt. One stored before that is hashed at its first successful verification
 2. **API Authentication:** JWT/API key authentication required
 3. **Audit Logging:** Change tracking via created_at/updated_at

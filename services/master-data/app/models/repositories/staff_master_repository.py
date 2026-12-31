@@ -110,6 +110,24 @@ class StaffMasterRepository(AbstractRepository[StaffMasterDocument]):
             return None
         return await self.get_staff_by_id_async(staff_id)
 
+    async def seal_pin_async(self, staff_id: str, plaintext_pin: str, sealed: dict) -> bool:
+        """
+        Replace a PIN stored as it was given with its hash (issue #357).
+
+        Conditional on the PIN being the one that was verified, so a PIN changed
+        meanwhile is not overwritten by the hash of the old one.
+
+        Args:
+            staff_id: Unique identifier for the staff member
+            plaintext_pin: The stored PIN that was verified
+            sealed: The fields to store instead
+
+        Returns:
+            bool: False when the record no longer holds that PIN unhashed
+        """
+        key = {**self.__make_query_filter(staff_id), "pin": plaintext_pin, "pin_hash": None}
+        return await self.update_one_async(alive(key), dict(sealed))
+
     async def replace_staff_async(self, staff_id: str, new_document: StaffMasterDocument) -> StaffMasterDocument:
         """
         Replace an existing staff member record with a new document.

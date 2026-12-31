@@ -23,7 +23,8 @@
 | tenant_id | string | - | テナント識別子 |
 | id | string | - | スタッフID（一意識別子） |
 | name | string | - | スタッフ名 |
-| pin | string | - | 認証PIN（bcryptハッシュ化） |
+| pin_hash | string | - | 認証PINのbcryptハッシュ。PINの無いスタッフでは空 |
+| pin | string | - | `pin_hash` がある場合は無作為な詰め物で、PINではない。`pin_hash` 導入前のレコードでは入力どおりのPINで、最初に照合が成功したときにハッシュ化する（#357） |
 | status | string | - | スタッフ状態（active/inactive） |
 | roles | array[string] | - | 役割リスト（デフォルト: []） |
 
@@ -403,6 +404,6 @@ SettingsMasterDocument
 
 ## セキュリティ
 
-1. **PIN管理:** スタッフPINはbcryptでハッシュ化
+1. **PIN管理:** スタッフPINはbcryptでハッシュ化。導入前に保存されたPINは、最初に照合が成功したときにハッシュ化する
 2. **API認証:** JWT/APIキーによる認証必須
 3. **監査ログ:** created_at/updated_atによる変更追跡
