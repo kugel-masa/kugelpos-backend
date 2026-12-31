@@ -348,3 +348,30 @@ async def test_the_publish_claim_ends_before_the_next_run():
 
     lasts = repo.claim_publish.await_args.kwargs["until"] - before
     assert timedelta(minutes=4) < lasts < timedelta(minutes=5)
+
+
+@pytest.mark.asyncio
+async def test_a_claim_taken_late_in_a_long_run_still_lasts():
+    # Counted from the start of the run, the second claim would have expired before
+    # it was taken, and another process would send the same tranlog (issue #297).
+    svc = _make_tran_service()
+    repo = svc.tranlog_delivery_status_repo
+    repo.find_pending_deliveries = AsyncMock(return_value=[_status("pending", 10), _status("publish_failed", 11)])
+    repo.mark_handed_off = AsyncMock(return_value=True)
+    clock = [get_app_time()]
+    claims = []
+
+    async def claim(event_id, until):
+        claims.append(until - clock[0])
+        return True
+
+    async def slow_publish(*args, **kwargs):
+        clock[0] += timedelta(minutes=6)
+        return True, None
+
+    repo.claim_publish = AsyncMock(side_effect=claim)
+    svc.pubsub_manager.publish_message_async = AsyncMock(side_effect=slow_publish)
+    with patch("app.services.tran_service.get_app_time", side_effect=lambda: clock[0]):
+        await svc.republish_undelivered_tranlog_async()
+
+    assert claims == [timedelta(minutes=4.5)] * 2

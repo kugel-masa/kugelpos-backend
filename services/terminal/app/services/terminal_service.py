@@ -1368,7 +1368,7 @@ class TerminalService:
         read_up_to: dict[str, datetime | None] = {}
         # A little short of the next run: an expiry of one whole interval falls on the
         # moment that run claims, and missing it would skip the run (issue #297).
-        claim_until = now + 0.9 * timedelta(minutes=settings.UNDELIVERED_CHECK_INTERVAL_IN_MINUTES)
+        claim_period = 0.9 * timedelta(minutes=settings.UNDELIVERED_CHECK_INTERVAL_IN_MINUTES)
         for status in undelivered_terminallog_status_list:
             # One bad record must not stop the others from being republished:
             # an exception here used to abort the whole run (#137).
@@ -1417,6 +1417,9 @@ class TerminalService:
                     # Only a log a consumer has read past is sent, once.
                     await self._republish_if_skipped_async(status, now=now, read_up_to=read_up_to)
                     continue
+                # Counted from the claim, not from the start of the run: late in a long run
+                # it would expire at once, and another process would send the same log.
+                claim_until = get_app_time() + claim_period
                 if not await self.terminal_log_delivery_status_repo.claim_publish(
                     event_id=status.event_id, until=claim_until
                 ):
