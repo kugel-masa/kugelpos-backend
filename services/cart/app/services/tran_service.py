@@ -959,9 +959,12 @@ class TranService:
                     services=event_distinations,
                 )
             await self.tranlog_repository.commit_transaction()
-        except FinalizeConflictException:
+        except FinalizeConflictException as e:
             # The cart_id is already another transaction: a deliberate 409, not a 500.
             await self.tranlog_repository.abort_transaction()
+            self.tranlog_repository.set_session(session=None)
+            self.tranlog_delivery_status_repo.set_session(session=None)
+            await self.__report_contents_conflict_async(submitted.cart_id, e)
             raise
         except Exception as e:
             # A concurrent request with the same envelope may have won the race
@@ -1279,9 +1282,12 @@ class TranService:
                     services=event_distinations,
                 )
             await self.tranlog_repository.commit_transaction()
-        except FinalizeConflictException:
+        except FinalizeConflictException as e:
             # The cart_id is already another transaction: a deliberate 409, not a 500.
             await self.tranlog_repository.abort_transaction()
+            self.tranlog_repository.set_session(session=None)
+            self.tranlog_delivery_status_repo.set_session(session=None)
+            await self.__report_contents_conflict_async(submitted.cart_id, e)
             raise
         except Exception as e:
             # A concurrent request with the same envelope may have won the race

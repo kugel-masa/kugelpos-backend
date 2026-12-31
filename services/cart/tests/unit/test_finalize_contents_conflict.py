@@ -9,12 +9,13 @@ answered with the first transaction, and written nowhere.
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from kugel_common.exceptions import DuplicateKeyException
+from kugel_common.models.documents.base_tranlog import BaseTransaction
 
 from app.exceptions import FinalizeConflictException
 from app.models.documents.cart_document import CartDocument
 from app.models.repositories.tranlog_repository import TranlogRepository
-from kugel_common.exceptions import DuplicateKeyException
-from kugel_common.models.documents.base_tranlog import BaseTransaction
+from tests.unit import test_tran_service
 from tests.unit.test_concurrent_finalize_recovery import _make_service
 
 pytestmark = pytest.mark.asyncio
@@ -27,20 +28,20 @@ def _line(no, code, quantity=1, price=100.0, **extra):
 
 
 def _tranlog(**overrides):
-    fields = dict(
-        tenant_id="T001",
-        store_code="S001",
-        terminal_no=1,
-        cart_id="C193",
-        transaction_no=7,
-        transaction_type=101,
-        generate_date_time="2026-12-31T10:00:00",
-        line_items=[_line(1, "A")],
-        payments=[BaseTransaction.Payment(payment_no=1, payment_code="01", amount=110.0, deposit_amount=200.0)],
-        sales=BaseTransaction.SalesInfo(
+    fields = {
+        "tenant_id": "T001",
+        "store_code": "S001",
+        "terminal_no": 1,
+        "cart_id": "C193",
+        "transaction_no": 7,
+        "transaction_type": 101,
+        "generate_date_time": "2026-12-31T10:00:00",
+        "line_items": [_line(1, "A")],
+        "payments": [BaseTransaction.Payment(payment_no=1, payment_code="01", amount=110.0, deposit_amount=200.0)],
+        "sales": BaseTransaction.SalesInfo(
             total_amount=100.0, total_amount_with_tax=110.0, tax_amount=10.0, total_quantity=1, change_amount=90.0
         ),
-    )
+    }
     fields.update(overrides)
     return BaseTransaction(**fields)
 
@@ -197,3 +198,25 @@ class TestARefusalIsWrittenDown:
             await svc.create_tranlog_async(_cart())
 
         audit.add_record_async.assert_not_awaited()
+
+    @pytest.mark.parametrize("operation", ["void_async", "return_async"])
+    async def test_a_refused_void_or_return_is_written_down_too(self, caplog, operation):
+        # The cart_id was recorded with other contents between the resend check
+        # and the write.
+        fixture = test_tran_service.TestVoidAndReturnCarryNoStamp()
+        svc, _ = fixture._armed()
+        svc.cart_restore_log_repo = MagicMock(add_record_async=AsyncMock())
+        svc.tranlog_repository.abort_transaction = AsyncMock()
+        svc.tranlog_repository.create_tranlog_async = AsyncMock(side_effect=_CONFLICT)
+
+        with caplog.at_level("ERROR"), pytest.raises(FinalizeConflictException):
+            await getattr(svc, operation)(
+                fixture._stamped_sale(), [{"payment_code": "01", "amount": 110_000, "detail": None}]
+            )
+
+        row = svc.cart_restore_log_repo.add_record_async.await_args.kwargs
+        assert row["result"] == "finalize_contents_conflict"
+        assert row["cart_id"] == "new-cart"
+        assert any("new-cart" in r.getMessage() and "#193" in r.getMessage() for r in caplog.records)
+        svc.tranlog_repository.abort_transaction.assert_awaited_once()
+        svc._publish_tranlog_async.assert_not_awaited()
