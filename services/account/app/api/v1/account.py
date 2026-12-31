@@ -17,6 +17,8 @@ from logging import getLogger
 from datetime import timedelta
 import inspect
 
+from pymongo.errors import DuplicateKeyError
+
 from kugel_common.status_codes import StatusCodes
 from kugel_common.utils.log_utils import mask_loggable
 from kugel_common.schemas.api_response import ApiResponse
@@ -24,6 +26,7 @@ from kugel_common.utils.misc import get_app_time
 from kugel_common.utils.slack_notifier import send_info_notification
 from app.database import database_setup
 from app.api.v1.schemas import LoginResponse, UserAccount, UserAccountInDB, UserAccountResponse
+from app.exceptions import UsernameAlreadyExistsException
 from app.dependencies.auth import (
     get_password_hash,
     create_access_token,
@@ -42,6 +45,45 @@ router = APIRouter()
 # Get a logger instance for this module
 logger = getLogger(__name__)
 audit_logger = getLogger("audit")
+
+# Response documentation for a user name the tenant already has (issue #355)
+USERNAME_TAKEN_RESPONSE = {
+    "description": "The user name is already taken in the tenant",
+    "model": ApiResponse,
+    "content": {
+        "application/json": {
+            "example": {
+                "success": False,
+                "code": 409,
+                "message": "User name is already taken",
+                "userError": {"code": "408001", "message": "このユーザー名はすでに使われています"},
+            }
+        }
+    },
+}
+
+
+async def insert_new_user(user_info: UserAccountInDB) -> None:
+    """
+    Store a new account
+
+    The unique index on (tenant_id, username) decides whether the name is free,
+    so two registrations at the same moment cannot both pass (issue #355).
+
+    Args:
+        user_info: The account to store
+
+    Raises:
+        UsernameAlreadyExistsException: If the tenant already has the user name
+    """
+    users_collection = await get_user_collection(user_info.tenant_id)
+    try:
+        await users_collection.insert_one(user_info.model_dump())
+    except DuplicateKeyError as e:
+        # The name stays out of the response, as for every refused value (#318);
+        # the endpoints log it before calling this.
+        raise UsernameAlreadyExistsException("User name is already taken", logger, e) from e
+
 
 # API endpoint to obtain a JWT access token
 
@@ -126,6 +168,7 @@ async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(
     responses={
         status.HTTP_400_BAD_REQUEST: StatusCodes.get(status.HTTP_400_BAD_REQUEST),
         status.HTTP_401_UNAUTHORIZED: StatusCodes.get(status.HTTP_401_UNAUTHORIZED),
+        status.HTTP_409_CONFLICT: USERNAME_TAKEN_RESPONSE,
         status.HTTP_422_UNPROCESSABLE_CONTENT: StatusCodes.get(status.HTTP_422_UNPROCESSABLE_CONTENT),
         status.HTTP_500_INTERNAL_SERVER_ERROR: StatusCodes.get(status.HTTP_500_INTERNAL_SERVER_ERROR),
     },
@@ -139,6 +182,8 @@ async def register_super_user(user: UserAccount, tenant_id: str = Depends(genera
     X-Provisioning-Key header (issue #138): it takes no user token, since the
     tenant does not exist yet, and was open to anyone.
 
+    A user name the tenant already has is refused with 409 and error code 408001.
+
     Args:
         user: User information (username, password, optional tenant_id)
         tenant_id: Generated or verified tenant ID from the dependency
@@ -146,6 +191,9 @@ async def register_super_user(user: UserAccount, tenant_id: str = Depends(genera
     Returns:
         ApiResponse[UserAccountResponse]: Response with the created user information,
         without the password hash
+
+    Raises:
+        UsernameAlreadyExistsException: If the tenant already has the user name
     """
     logger.info(f"register_super_user: user->{user.username} tenant_id->{tenant_id}")
 
@@ -171,8 +219,7 @@ async def register_super_user(user: UserAccount, tenant_id: str = Depends(genera
     # scan does not see this line - it plants a plaintext password.
     logger.debug(f"register_super_user: user_info->{mask_loggable(user_info)}")
 
-    users_collection = await get_user_collection(user_info.tenant_id)
-    await users_collection.insert_one(user_info.model_dump())
+    await insert_new_user(user_info)
 
     audit_logger.info(
         "Superuser registered (tenant_id=%s, username=%s)",
@@ -205,6 +252,7 @@ async def register_super_user(user: UserAccount, tenant_id: str = Depends(genera
     responses={
         status.HTTP_400_BAD_REQUEST: StatusCodes.get(status.HTTP_400_BAD_REQUEST),
         status.HTTP_401_UNAUTHORIZED: StatusCodes.get(status.HTTP_401_UNAUTHORIZED),
+        status.HTTP_409_CONFLICT: USERNAME_TAKEN_RESPONSE,
         status.HTTP_422_UNPROCESSABLE_CONTENT: StatusCodes.get(status.HTTP_422_UNPROCESSABLE_CONTENT),
         status.HTTP_500_INTERNAL_SERVER_ERROR: StatusCodes.get(status.HTTP_500_INTERNAL_SERVER_ERROR),
     },
@@ -214,6 +262,8 @@ async def register_user_by_superuser(user: UserAccount, current_user: UserAccoun
     Register a new regular user in the tenant by a superuser
 
     This endpoint is protected and can only be called by authenticated superusers
+
+    A user name the tenant already has is refused with 409 and error code 408001.
 
     Args:
         user: User information to create (username, password)
@@ -225,6 +275,7 @@ async def register_user_by_superuser(user: UserAccount, current_user: UserAccoun
 
     Raises:
         HTTPException: If the current user is not a superuser
+        UsernameAlreadyExistsException: If the tenant already has the user name
     """
     logger.info(
         f"register_user_by_superuser: user->{user.username} "
@@ -260,8 +311,7 @@ async def register_user_by_superuser(user: UserAccount, current_user: UserAccoun
         last_login=None,
     )
 
-    users_collection = await get_user_collection(user_info.tenant_id)
-    await users_collection.insert_one(user_info.model_dump())
+    await insert_new_user(user_info)
 
     audit_logger.info(
         "User registered by superuser (tenant_id=%s, caller=%s, new_username=%s)",
