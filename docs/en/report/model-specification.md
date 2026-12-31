@@ -436,6 +436,9 @@ The API answers them in camelCase (`transactionCount`, `salesTransactionCount`,
 - A daily report saved before these counts keeps the figures it was saved with.
   Its sales and return counts are null, and so are those of a merged report or
   a period that includes it (rows and totals alike), rather than 0.
+- `transaction_count` is still added up in such a merged report or period, so
+  it mixes the old count (lines, voids and returns added) of the saved daily
+  report with the new net count of the others.
 - Quantities and amounts are unchanged, and so are the printed item and
   category reports, which show no counts.
 
