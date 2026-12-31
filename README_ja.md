@@ -32,6 +32,11 @@ Kugelposは小売業向けの包括的なPOS（Point of Sale）バックエン�
 
 ## クイックスタート
 
+> **お知らせ（2026-12-31）:** この日に `main` の履歴を入れ替えました。
+> これより前に clone や fork をした方は、clone し直すか、fork を今の `main` に
+> 合わせ直してください。独自のコミットがある場合は、その分だけを今の `main` に
+> rebase してください。古い履歴をもとにしたブランチからのPRは出さないでください。
+
 ### 1. ローカルにコピー
 ```bash
 git clone https://github.com/kugel-masa/kugelpos-backend.git
