@@ -6,7 +6,9 @@ import pytest
 import pytest_asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from app.services import cart_service
 from app.services.cart_service import CartService
+from app.services.logics import calc_subtotal_logic
 from app.models.documents.cart_document import CartDocument
 from app.enums.cart_status import CartStatus
 from app.enums.terminal_status import TerminalStatus
@@ -76,8 +78,8 @@ def _make_cart_doc(status="Idle", cart_id="cart-001", balance=1000.0, line_items
 def _build_service(terminal_info=None, cart_doc=None):
     """
     Build a CartService with fully mocked dependencies.
-    Patches CartStrategyManager at construction time and installs a persistent
-    patch on calc_subtotal_logic so it stays active during test execution.
+    Patches CartStrategyManager at construction time, and calc_subtotal_logic
+    until the end of the test.
     """
     if terminal_info is None:
         terminal_info = _make_terminal_info()
@@ -121,7 +123,8 @@ def _build_service(terminal_info=None, cart_doc=None):
     tax_master_repo.load_all_taxes = AsyncMock(return_value=[])
     tran_service.create_tranlog_async = AsyncMock(return_value=MagicMock())
 
-    # Install persistent patch on calc_subtotal_logic (stays active for test execution)
+    # Stays active for the rest of the test; _stop_started_patches in the unit
+    # conftest stops it afterwards (issue #153).
     patcher = patch(
         "app.services.cart_service.calc_subtotal_logic"
     )
@@ -151,7 +154,7 @@ def _build_service(terminal_info=None, cart_doc=None):
             cart_id="cart-001",
         )
 
-    # Store the patcher so tests can stop it if needed; also auto-stop via finalizer
+    # Store the patcher so a test can stop it earlier and install its own
     svc._subtotal_patcher = patcher
 
     return svc
@@ -1001,3 +1004,14 @@ class TestCartServicePromotionCacheFlow:
 
         # Verify: promotion repo was called only once (at cart creation), not during subtotal
         svc.promotion_master_repo.get_active_promotions_by_store_async.assert_awaited_once()
+
+
+class TestBuildServiceDoesNotLeak:
+    """_build_service's patch must not outlive the test that called it (issue #153)."""
+
+    def test_1_the_subtotal_logic_is_mocked_during_a_test(self):
+        _build_service()
+        assert isinstance(cart_service.calc_subtotal_logic, MagicMock)
+
+    def test_2_the_subtotal_logic_is_real_again_in_the_next_test(self):
+        assert cart_service.calc_subtotal_logic is calc_subtotal_logic
