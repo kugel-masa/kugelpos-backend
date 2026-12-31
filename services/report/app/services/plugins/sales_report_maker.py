@@ -109,23 +109,33 @@ class SalesReportMaker(IReportPlugin):
                     f"is after business_date_to ({business_date_to})"
                 )
 
-        # Create pipeline for retrieving sales report data
-        pipeline = self._create_pipeline_for_sales_report(
+        # The totals, the taxes and the payments are three aggregations over the
+        # same transactions, so that none of them carries another's lines (#384).
+        selection = dict(
             store_code=store_code,
             terminal_no=terminal_no,
             business_date=business_date,
             open_counter=open_counter,
-            limit=limit,
-            page=page,
-            sort=sort,
             business_date_from=business_date_from,
             business_date_to=business_date_to,
         )
-        pipeline = scope_pipeline(pipeline, extra_match, unbounded)
+        pipeline = scope_pipeline(
+            self._create_pipeline_for_sales_report(limit=limit, page=page, sort=sort, **selection),
+            extra_match,
+            unbounded,
+        )
+        tax_pipeline = scope_pipeline(self._create_pipeline_for_sales_taxes(**selection), extra_match, unbounded)
+        payment_pipeline = scope_pipeline(self._create_pipeline_for_sales_payments(**selection), extra_match, unbounded)
         logger.info(f"Sales report pipeline: {pipeline}")
+        logger.info(f"Sales report tax pipeline: {tax_pipeline}")
+        logger.info(f"Sales report payment pipeline: {payment_pipeline}")
 
-        # Retrieve data from transaction log collection using the pipeline
-        tran_results = await self.tran_repository.execute_pipeline(pipeline)
+        # Retrieve data from transaction log collection using the pipelines
+        tran_results = self._join_taxes_and_payments(
+            await self.tran_repository.execute_pipeline(pipeline),
+            await self.tran_repository.execute_pipeline(tax_pipeline),
+            await self.tran_repository.execute_pipeline(payment_pipeline),
+        )
         logger.info(f"Sales report results: {tran_results}")
 
         # Aggregate sales report data
@@ -300,6 +310,150 @@ class SalesReportMaker(IReportPlugin):
         cash = cash_sales_of(payments)
         return {"cash": cash, "cashless": sum(p["amount"] for p in payments) - cash}
 
+    def _create_match_for_sales_report(
+        self,
+        store_code: str,
+        terminal_no: int,
+        business_date: str,
+        open_counter: int,
+        business_date_from: str = None,
+        business_date_to: str = None,
+    ) -> dict[str, Any]:
+        """
+        Create the $match condition shared by the sales report's pipelines
+
+        Args:
+            store_code: Store code
+            terminal_no: Terminal number
+            business_date: Business date (single date or None for date range)
+            open_counter: Open counter
+            business_date_from: Start date for date range reports
+            business_date_to: End date for date range reports
+
+        Returns:
+            MongoDB $match condition
+        """
+        match_dict = {
+            "tenant_id": self.tran_repository.tenant_id,
+            "store_code": store_code,
+            "sales.is_cancelled": False,
+        }
+
+        # Add date filter
+        if business_date_from and business_date_to:
+            # Date range filter
+            match_dict["business_date"] = {"$gte": business_date_from, "$lte": business_date_to}
+        elif business_date:
+            # Single date filter
+            match_dict["business_date"] = business_date
+
+        # Add optional keys
+        if terminal_no is not None:
+            match_dict["terminal_no"] = terminal_no
+
+        if open_counter is not None:
+            match_dict["open_counter"] = open_counter
+
+        return match_dict
+
+    @staticmethod
+    def _sales_row_id(terminal_no: int) -> dict[str, str]:
+        """
+        The key of a row of the report: one row per transaction type
+
+        business_date must NOT be in the key, otherwise period reports split
+        into multiple rows per transaction_type, and _get_result_by_transaction_type
+        only takes the first row. terminal_no is in it only when the report is
+        for one terminal.
+
+        Args:
+            terminal_no: Terminal number, or None for a store report
+
+        Returns:
+            The $group _id, over the fields of a transaction
+        """
+        row_id = {
+            "tenant_id": "$tenant_id",
+            "store_code": "$store_code",
+            "transaction_type": "$transaction_type",
+        }
+        if terminal_no is not None:
+            row_id["terminal_no"] = "$terminal_no"
+        return row_id
+
+    @staticmethod
+    def _regroup_id(row_id: dict[str, str]) -> dict[str, str]:
+        """The row key again, read from the _id of a finer $group."""
+        return {field: f"$_id.{field}" for field in row_id}
+
+    @staticmethod
+    def _transaction_taxes() -> dict[str, Any]:
+        """
+        A transaction's tax lines, each once
+
+        Identical lines of one transaction count once, as they always have.
+        A transaction without taxes gives an empty list.
+        """
+        return {
+            "$setUnion": [
+                {
+                    "$ifNull": [
+                        {
+                            "$map": {
+                                "input": "$taxes",
+                                "as": "tax",
+                                "in": {
+                                    "tax_no": "$$tax.tax_no",
+                                    "tax_code": "$$tax.tax_code",
+                                    "tax_type": "$$tax.tax_type",
+                                    "tax_name": "$$tax.tax_name",
+                                    "tax_amount": "$$tax.tax_amount",
+                                    "target_amount": "$$tax.target_amount",
+                                    "target_quantity": "$$tax.target_quantity",
+                                },
+                            }
+                        },
+                        [],
+                    ]
+                }
+            ]
+        }
+
+    @staticmethod
+    def _transaction_payments() -> dict[str, Any]:
+        """
+        A transaction's payment lines, each once
+
+        Identical lines of one transaction count once, as they always have.
+        A transaction without payments gives an empty list.
+        """
+        return {
+            "$setUnion": [
+                {
+                    "$ifNull": [
+                        {
+                            "$map": {
+                                "input": "$payments",
+                                "as": "payment",
+                                "in": {
+                                    "payment_no": "$$payment.payment_no",
+                                    "payment_code": "$$payment.payment_code",
+                                    "amount": "$$payment.amount",
+                                    "description": "$$payment.description",
+                                    # Issue #311: the variant, the method's name at the time of the
+                                    # sale, and when, so the newest name in the period is chosen
+                                    "variant_code": "$$payment.variant_code",
+                                    "builtin_description": "$$payment.builtin_description",
+                                    "generate_date_time": "$generate_date_time",
+                                },
+                            }
+                        },
+                        [],
+                    ]
+                }
+            ]
+        }
+
     def _create_pipeline_for_sales_report(
         self,
         store_code: str,
@@ -313,7 +467,11 @@ class SalesReportMaker(IReportPlugin):
         business_date_to: str = None,
     ) -> List[Dict[str, Any]]:
         """
-        Create MongoDB pipeline for retrieving sales report data
+        Create MongoDB pipeline for the sales report's totals, one row per transaction type
+
+        The rows carry no taxes and no payments: those come from
+        _create_pipeline_for_sales_taxes and _create_pipeline_for_sales_payments
+        and are joined to the rows by _join_taxes_and_payments (#384).
 
         Args:
             store_code: Store code
@@ -329,35 +487,26 @@ class SalesReportMaker(IReportPlugin):
         Returns:
             MongoDB pipeline
         """
-        # Create match stage conditions
-        match_dict = {
-            "tenant_id": self.tran_repository.tenant_id,
-            "store_code": store_code,
-            "sales.is_cancelled": False,
-        }
-        
-        # Add date filter
-        if business_date_from and business_date_to:
-            # Date range filter
-            match_dict["business_date"] = {
-                "$gte": business_date_from,
-                "$lte": business_date_to
-            }
-        elif business_date:
-            # Single date filter
-            match_dict["business_date"] = business_date
+        match_dict = self._create_match_for_sales_report(
+            store_code, terminal_no, business_date, open_counter, business_date_from, business_date_to
+        )
 
-        # Create project stage conditions
+        # Every stored document is one transaction (#230), and nothing is
+        # unwound here, so each transaction's amounts are taken once (#78).
+        not_cancelled_line_items = {
+            "$filter": {
+                "input": "$line_items",
+                "as": "li",
+                "cond": {"$ne": ["$$li.is_cancelled", True]},
+            }
+        }
         project_dict = {
             "tenant_id": 1,
             "store_code": 1,
             "terminal_no": 1,
-            "business_date": 1,
-            "transaction_no": 1,  # CRITICAL: Required for intermediate grouping to prevent transaction merge
             "transaction_type": 1,
             "sales.total_amount": 1,
             "sales.total_amount_with_tax": 1,
-            "sales.tax_amount": 1,
             "sales.total_quantity": 1,
             "sales.change_amount": 1,
             "sales.total_discount_amount": 1,
@@ -370,13 +519,7 @@ class SalesReportMaker(IReportPlugin):
             "line_items_discount_amount": {
                 "$sum": {
                     "$map": {
-                        "input": {
-                            "$filter": {
-                                "input": "$line_items",
-                                "as": "li",
-                                "cond": {"$ne": ["$$li.is_cancelled", True]},
-                            }
-                        },
+                        "input": not_cancelled_line_items,
                         "as": "item",
                         "in": {
                             "$sum": {
@@ -393,13 +536,7 @@ class SalesReportMaker(IReportPlugin):
             "line_items_discount_count": {
                 "$sum": {
                     "$map": {
-                        "input": {
-                            "$filter": {
-                                "input": "$line_items",
-                                "as": "li",
-                                "cond": {"$ne": ["$$li.is_cancelled", True]},
-                            }
-                        },
+                        "input": not_cancelled_line_items,
                         "as": "item",
                         "in": {"$size": {"$ifNull": ["$$item.discounts", []]}},
                     }
@@ -408,13 +545,7 @@ class SalesReportMaker(IReportPlugin):
             "line_items_discount_quantity": {
                 "$sum": {
                     "$map": {
-                        "input": {
-                            "$filter": {
-                                "input": "$line_items",
-                                "as": "li",
-                                "cond": {"$ne": ["$$li.is_cancelled", True]},
-                            }
-                        },
+                        "input": not_cancelled_line_items,
                         "as": "item",
                         "in": {
                             "$cond": {
@@ -433,13 +564,7 @@ class SalesReportMaker(IReportPlugin):
             "sub_total_discount_quantity": {
                 "$sum": {
                     "$map": {
-                        "input": {
-                            "$filter": {
-                                "input": "$line_items",
-                                "as": "li",
-                                "cond": {"$ne": ["$$li.is_cancelled", True]},
-                            }
-                        },
+                        "input": not_cancelled_line_items,
                         "as": "item",
                         "in": {
                             "$cond": {
@@ -451,125 +576,32 @@ class SalesReportMaker(IReportPlugin):
                     }
                 }
             },
-            "taxes": {
-                "$map": {
-                    "input": "$taxes",
-                    "as": "tax",
-                    "in": {
-                        "tax_no": "$$tax.tax_no",
-                        "tax_code": "$$tax.tax_code",
-                        "tax_type": "$$tax.tax_type",
-                        "tax_name": "$$tax.tax_name",
-                        "tax_amount": "$$tax.tax_amount",
-                        "target_amount": "$$tax.target_amount",
-                        "target_quantity": "$$tax.target_quantity",
-                    },
+            # ISSUE #90 FIX: the tax is the sum of the transaction's tax lines, which
+            # includes external + internal + exempt taxes (sales.tax_amount holds the
+            # external tax only)
+            "tax_amount": {
+                "$reduce": {
+                    "input": self._transaction_taxes(),
+                    "initialValue": 0,
+                    "in": {"$add": ["$$value", {"$ifNull": ["$$this.tax_amount", 0]}]},
                 }
             },
-            "payments": {
-                "$map": {
-                    "input": "$payments",
-                    "as": "payment",
-                    "in": {
-                        "payment_no": "$$payment.payment_no",
-                        "payment_code": "$$payment.payment_code",
-                        "amount": "$$payment.amount",
-                        "description": "$$payment.description",
-                        # Issue #311: the variant, the method's name at the time of the
-                        # sale, and when, so the newest name in the period is chosen
-                        "variant_code": "$$payment.variant_code",
-                        "builtin_description": "$$payment.builtin_description",
-                        "generate_date_time": "$generate_date_time",
-                    },
-                }
-            },
+            # A transaction type is reported only when at least one of its transactions
+            # has a payments entry that is not an empty list. The report has always
+            # worked this way (the payments were unwound without keeping empty lists),
+            # and #384 keeps it so that no figure changes.
+            "with_payment_lines": {"$cond": [{"$eq": [{"$size": {"$ifNull": ["$payments", [None]]}}, 0]}, 0, 1]},
         }
 
-        # Add optional keys
-        if terminal_no is not None:
-            match_dict["terminal_no"] = terminal_no
-
-        if open_counter is not None:
-            match_dict["open_counter"] = open_counter
-
-        # CRITICAL FIX for Cartesian product issue (Issue #78)
-        # Add intermediate grouping by transaction to deduplicate parent fields
-        # before final aggregation by business criteria
-        # One group per stored transaction, keyed by its document _id (issue #230).
-        # The numbering does not identify a transaction: transaction_no restarts
-        # at every open (#156), and two sales with different cart_ids can share a
-        # numbering. Keyed on the numbering, either case merged two sales into one
-        # and counted only the first.
-
-        intermediate_group_id = {
-            "transaction_id": "$_id",
-            "tenant_id": "$tenant_id",
-            "store_code": "$store_code",
-            "terminal_no": "$terminal_no",  # Always include terminal_no for unique identification
-            "business_date": "$business_date",
-            "transaction_no": "$transaction_no",
-            "transaction_type": "$transaction_type",
-        }
-
-        intermediate_group_dict = {
-            "_id": intermediate_group_id,
-            # Use $first to get parent-level fields only once per transaction
-            "total_amount": {"$first": "$sales.total_amount"},
-            "total_amount_with_tax": {"$first": "$sales.total_amount_with_tax"},
-            # Store sales.tax_amount temporarily (we'll recalculate from taxes array later)
-            "sales_tax_amount": {"$first": "$sales.tax_amount"},
-            "total_quantity": {"$first": "$sales.total_quantity"},
-            "total_change_amount": {"$first": "$sales.change_amount"},
-            "total_discount_amount": {"$first": "$sales.total_discount_amount"},
-            "line_items_discount_amount": {"$first": "$line_items_discount_amount"},
-            "line_items_discount_count": {"$first": "$line_items_discount_count"},
-            "line_items_discount_quantity": {"$first": "$line_items_discount_quantity"},
-            "sub_total_discount_amount": {"$first": "$sub_total_discount_amount"},
-            "sub_total_discount_count": {"$first": "$sub_total_discount_count"},
-            "sub_total_discount_quantity": {"$first": "$sub_total_discount_quantity"},
-            # CRITICAL FIX: Use $addToSet instead of $push to eliminate Cartesian product duplicates
-            # After $unwind taxes and $unwind payments, we get 4 docs (2 taxes × 2 payments)
-            # Using $push would collect: taxes=[tax1, tax1, tax2, tax2], payments=[pay1, pay2, pay1, pay2]
-            # Using $addToSet collects only unique values: taxes=[tax1, tax2], payments=[pay1, pay2]
-            "taxes": {"$addToSet": "$taxes"},
-            "payments": {"$addToSet": "$payments"},
-        }
-
-        # Create final group dict for business criteria aggregation
-        # business_date must NOT be in final_group_id, otherwise period
-        # reports split into multiple rows per transaction_type — and downstream
-        # _get_result_by_transaction_type only takes the first row, dropping all
-        # other days non-deterministically.
-        final_group_id = {
-            "tenant_id": "$_id.tenant_id",
-            "store_code": "$_id.store_code",
-            "transaction_type": "$_id.transaction_type",
-        }
-        # Include terminal_no in final grouping only if filtering by specific terminal
-        if terminal_no is not None:
-            final_group_id["terminal_no"] = "$_id.terminal_no"
-
-        final_group_dict = {
-            "_id": final_group_id,
-            # Sum parent fields (now each transaction counted once)
-            "total_amount": {"$sum": "$total_amount"},
-            "total_amount_with_tax": {"$sum": "$total_amount_with_tax"},
-            # ISSUE #90 FIX: Calculate total_tax_amount from taxes array (includes all tax types)
-            # We sum the tax amounts from each transaction's taxes array
-            # This correctly includes external + internal + exempt taxes
-            # Use $reduce to sum the tax_amount values within each taxes array
-            "total_tax_amount": {
-                "$sum": {
-                    "$reduce": {
-                        "input": {"$ifNull": ["$taxes", []]},
-                        "initialValue": 0,
-                        "in": {"$add": ["$$value", {"$ifNull": ["$$this.tax_amount", 0]}]}
-                    }
-                }
-            },
-            "total_quantity": {"$sum": "$total_quantity"},
-            "total_change_amount": {"$sum": "$total_change_amount"},
-            "total_discount_amount": {"$sum": "$total_discount_amount"},
+        row_id = self._sales_row_id(terminal_no)
+        group_dict = {
+            "_id": row_id,
+            "total_amount": {"$sum": "$sales.total_amount"},
+            "total_amount_with_tax": {"$sum": "$sales.total_amount_with_tax"},
+            "total_tax_amount": {"$sum": "$tax_amount"},
+            "total_quantity": {"$sum": "$sales.total_quantity"},
+            "total_change_amount": {"$sum": "$sales.change_amount"},
+            "total_discount_amount": {"$sum": "$sales.total_discount_amount"},
             "total_line_items_discount_amount": {"$sum": "$line_items_discount_amount"},
             "total_line_items_discount_count": {"$sum": "$line_items_discount_count"},
             "total_line_items_discount_quantity": {"$sum": "$line_items_discount_quantity"},
@@ -577,149 +609,15 @@ class SalesReportMaker(IReportPlugin):
             "total_sub_total_discount_count": {"$sum": "$sub_total_discount_count"},
             "total_sub_total_discount_quantity": {"$sum": "$sub_total_discount_quantity"},
             "total_transaction_count": {"$sum": 1},
-            # Flatten and collect taxes and payments arrays
-            "all_taxes": {"$push": "$taxes"},
-            "all_payments": {"$push": "$payments"},
+            "with_payment_lines": {"$max": "$with_payment_lines"},
         }
 
-        # Create pipeline with intermediate grouping to fix Cartesian product issue
         pipeline = [
             {"$match": match_dict},
             {"$project": project_dict},
-            # IMPORTANT: preserveNullAndEmptyArrays handles empty taxes/payments arrays (e.g., non-taxable items)
-            {"$unwind": {"path": "$taxes", "preserveNullAndEmptyArrays": True}},
-            {"$unwind": {"path": "$payments", "preserveNullAndEmptyArrays": True}},
-            # CRITICAL FIX: Group by transaction_no first
-            {"$group": intermediate_group_dict},
-            # Then group by business criteria
-            {"$group": final_group_dict},
-            # Process taxes - unwind twice because it's array of arrays
-            {"$unwind": {"path": "$all_taxes", "preserveNullAndEmptyArrays": True}},
-            {"$unwind": {"path": "$all_taxes", "preserveNullAndEmptyArrays": True}},
-            # Group by tax code
-            {
-                "$group": {
-                    "_id": dict(list(final_group_id.items()) + [("tax_code", "$all_taxes.tax_code"), ("tax_name", "$all_taxes.tax_name")]),
-                    "tax_amount": {"$sum": "$all_taxes.tax_amount"},
-                    "target_amount": {"$sum": "$all_taxes.target_amount"},
-                    "target_quantity": {"$sum": "$all_taxes.target_quantity"},
-                    # Preserve aggregated fields
-                    "total_amount": {"$first": "$total_amount"},
-                    "total_amount_with_tax": {"$first": "$total_amount_with_tax"},
-                    "total_tax_amount": {"$first": "$total_tax_amount"},
-                    "total_quantity": {"$first": "$total_quantity"},
-                    "total_change_amount": {"$first": "$total_change_amount"},
-                    "total_discount_amount": {"$first": "$total_discount_amount"},
-                    "total_line_items_discount_amount": {"$first": "$total_line_items_discount_amount"},
-                    "total_line_items_discount_count": {"$first": "$total_line_items_discount_count"},
-                    "total_line_items_discount_quantity": {"$first": "$total_line_items_discount_quantity"},
-                    "total_sub_total_discount_amount": {"$first": "$total_sub_total_discount_amount"},
-                    "total_sub_total_discount_count": {"$first": "$total_sub_total_discount_count"},
-                    "total_sub_total_discount_quantity": {"$first": "$total_sub_total_discount_quantity"},
-                    "total_transaction_count": {"$first": "$total_transaction_count"},
-                    "all_payments": {"$first": "$all_payments"},
-                }
-            },
-            # Regroup to collect taxes
-            {
-                "$group": {
-                    "_id": final_group_id,
-                    "total_amount": {"$first": "$total_amount"},
-                    "total_amount_with_tax": {"$first": "$total_amount_with_tax"},
-                    "total_tax_amount": {"$first": "$total_tax_amount"},
-                    "total_quantity": {"$first": "$total_quantity"},
-                    "total_change_amount": {"$first": "$total_change_amount"},
-                    "total_discount_amount": {"$first": "$total_discount_amount"},
-                    "total_line_items_discount_amount": {"$first": "$total_line_items_discount_amount"},
-                    "total_line_items_discount_count": {"$first": "$total_line_items_discount_count"},
-                    "total_line_items_discount_quantity": {"$first": "$total_line_items_discount_quantity"},
-                    "total_sub_total_discount_amount": {"$first": "$total_sub_total_discount_amount"},
-                    "total_sub_total_discount_count": {"$first": "$total_sub_total_discount_count"},
-                    "total_sub_total_discount_quantity": {"$first": "$total_sub_total_discount_quantity"},
-                    "total_transaction_count": {"$first": "$total_transaction_count"},
-                    "taxes": {
-                        "$push": {
-                            "tax_code": "$_id.tax_code",
-                            "tax_name": "$_id.tax_name",
-                            "tax_amount": "$tax_amount",
-                            "target_amount": "$target_amount",
-                            "target_quantity": "$target_quantity",
-                        }
-                    },
-                    "all_payments": {"$first": "$all_payments"},
-                }
-            },
-            # Process payments - unwind twice
-            {"$unwind": "$all_payments"},
-            {"$unwind": "$all_payments"},
-            # Newest sale first, so $first below takes the newest name in the period
-            # whatever order the groups come in (issue #311)
-            {"$sort": {"all_payments.generate_date_time": -1}},
-            # Group by payment code and variant (issue #311)
-            {
-                "$group": {
-                    "_id": dict(
-                        list(final_group_id.items())
-                        + [
-                            ("payment_code", "$all_payments.payment_code"),
-                            ("variant_code", "$all_payments.variant_code"),
-                        ]
-                    ),
-                    "payment_amount": {"$sum": "$all_payments.amount"},
-                    "payment_count": {"$sum": 1},
-                    "variant_name": {"$first": "$all_payments.description"},
-                    "builtin_name": {
-                        "$first": {"$ifNull": ["$all_payments.builtin_description", "$all_payments.description"]}
-                    },
-                    "latest_date_time": {"$first": "$all_payments.generate_date_time"},
-                    # Preserve fields
-                    "total_amount": {"$first": "$total_amount"},
-                    "total_amount_with_tax": {"$first": "$total_amount_with_tax"},
-                    "total_tax_amount": {"$first": "$total_tax_amount"},
-                    "total_quantity": {"$first": "$total_quantity"},
-                    "total_change_amount": {"$first": "$total_change_amount"},
-                    "total_discount_amount": {"$first": "$total_discount_amount"},
-                    "total_line_items_discount_amount": {"$first": "$total_line_items_discount_amount"},
-                    "total_line_items_discount_count": {"$first": "$total_line_items_discount_count"},
-                    "total_line_items_discount_quantity": {"$first": "$total_line_items_discount_quantity"},
-                    "total_sub_total_discount_amount": {"$first": "$total_sub_total_discount_amount"},
-                    "total_sub_total_discount_count": {"$first": "$total_sub_total_discount_count"},
-                    "total_sub_total_discount_quantity": {"$first": "$total_sub_total_discount_quantity"},
-                    "total_transaction_count": {"$first": "$total_transaction_count"},
-                    "taxes": {"$first": "$taxes"},
-                }
-            },
-            # Final regroup to collect payments
-            {
-                "$group": {
-                    "_id": final_group_id,
-                    "total_amount": {"$first": "$total_amount"},
-                    "total_amount_with_tax": {"$first": "$total_amount_with_tax"},
-                    "total_tax_amount": {"$first": "$total_tax_amount"},
-                    "total_quantity": {"$first": "$total_quantity"},
-                    "total_change_amount": {"$first": "$total_change_amount"},
-                    "total_discount_amount": {"$first": "$total_discount_amount"},
-                    "total_line_items_discount_amount": {"$first": "$total_line_items_discount_amount"},
-                    "total_line_items_discount_count": {"$first": "$total_line_items_discount_count"},
-                    "total_line_items_discount_quantity": {"$first": "$total_line_items_discount_quantity"},
-                    "total_sub_total_discount_amount": {"$first": "$total_sub_total_discount_amount"},
-                    "total_sub_total_discount_count": {"$first": "$total_sub_total_discount_count"},
-                    "total_sub_total_discount_quantity": {"$first": "$total_sub_total_discount_quantity"},
-                    "total_transaction_count": {"$first": "$total_transaction_count"},
-                    "taxes": {"$first": "$taxes"},
-                    "payments": {
-                        "$push": {
-                            "payment_code": "$_id.payment_code",
-                            "variant_code": "$_id.variant_code",
-                            "description": "$builtin_name",
-                            "variant_name": "$variant_name",
-                            "latest_date_time": "$latest_date_time",
-                            "amount": "$payment_amount",
-                            "count": "$payment_count",
-                        }
-                    },
-                }
-            },
+            {"$group": group_dict},
+            {"$match": {"with_payment_lines": 1}},
+            {"$project": {"with_payment_lines": 0}},
         ]
 
         # Add sort stage (if sort is specified)
@@ -733,6 +631,174 @@ class SalesReportMaker(IReportPlugin):
         pipeline.append({"$limit": limit})
 
         return pipeline
+
+    def _create_pipeline_for_sales_taxes(
+        self,
+        store_code: str,
+        terminal_no: int,
+        business_date: str,
+        open_counter: int,
+        business_date_from: str = None,
+        business_date_to: str = None,
+    ) -> List[Dict[str, Any]]:
+        """
+        Create MongoDB pipeline for the sales report's taxes, by tax code and name
+
+        Each transaction's own tax lines are unwound, and nothing else, so the
+        work grows with the number of tax lines (#384).
+
+        Args:
+            store_code: Store code
+            terminal_no: Terminal number
+            business_date: Business date (single date or None for date range)
+            open_counter: Open counter
+            business_date_from: Start date for date range reports
+            business_date_to: End date for date range reports
+
+        Returns:
+            MongoDB pipeline giving, per row key, ``{"_id": <row key>, "taxes": [...]}``
+        """
+        match_dict = self._create_match_for_sales_report(
+            store_code, terminal_no, business_date, open_counter, business_date_from, business_date_to
+        )
+        row_id = self._sales_row_id(terminal_no)
+        return [
+            {"$match": match_dict},
+            {
+                "$project": {
+                    "tenant_id": 1,
+                    "store_code": 1,
+                    "terminal_no": 1,
+                    "transaction_type": 1,
+                    "taxes": self._transaction_taxes(),
+                }
+            },
+            {"$unwind": "$taxes"},
+            {
+                "$group": {
+                    "_id": {**row_id, "tax_code": "$taxes.tax_code", "tax_name": "$taxes.tax_name"},
+                    "tax_amount": {"$sum": "$taxes.tax_amount"},
+                    "target_amount": {"$sum": "$taxes.target_amount"},
+                    "target_quantity": {"$sum": "$taxes.target_quantity"},
+                }
+            },
+            {
+                "$group": {
+                    "_id": self._regroup_id(row_id),
+                    "taxes": {
+                        "$push": {
+                            "tax_code": "$_id.tax_code",
+                            "tax_name": "$_id.tax_name",
+                            "tax_amount": "$tax_amount",
+                            "target_amount": "$target_amount",
+                            "target_quantity": "$target_quantity",
+                        }
+                    },
+                }
+            },
+        ]
+
+    def _create_pipeline_for_sales_payments(
+        self,
+        store_code: str,
+        terminal_no: int,
+        business_date: str,
+        open_counter: int,
+        business_date_from: str = None,
+        business_date_to: str = None,
+    ) -> List[Dict[str, Any]]:
+        """
+        Create MongoDB pipeline for the sales report's payments, by payment code and variant (#311)
+
+        Each transaction's own payment lines are unwound, and nothing else, so
+        the work grows with the number of payment lines (#384).
+
+        Args:
+            store_code: Store code
+            terminal_no: Terminal number
+            business_date: Business date (single date or None for date range)
+            open_counter: Open counter
+            business_date_from: Start date for date range reports
+            business_date_to: End date for date range reports
+
+        Returns:
+            MongoDB pipeline giving, per row key, ``{"_id": <row key>, "payments": [...]}``
+        """
+        match_dict = self._create_match_for_sales_report(
+            store_code, terminal_no, business_date, open_counter, business_date_from, business_date_to
+        )
+        row_id = self._sales_row_id(terminal_no)
+        return [
+            {"$match": match_dict},
+            {
+                "$project": {
+                    "tenant_id": 1,
+                    "store_code": 1,
+                    "terminal_no": 1,
+                    "transaction_type": 1,
+                    "payments": self._transaction_payments(),
+                }
+            },
+            {"$unwind": "$payments"},
+            # Newest sale first, so $first below takes the newest name in the period
+            # whatever order the groups come in (issue #311)
+            {"$sort": {"payments.generate_date_time": -1}},
+            {
+                "$group": {
+                    "_id": {
+                        **row_id,
+                        "payment_code": "$payments.payment_code",
+                        "variant_code": "$payments.variant_code",
+                    },
+                    "amount": {"$sum": "$payments.amount"},
+                    "count": {"$sum": 1},
+                    "variant_name": {"$first": "$payments.description"},
+                    "description": {"$first": {"$ifNull": ["$payments.builtin_description", "$payments.description"]}},
+                    "latest_date_time": {"$first": "$payments.generate_date_time"},
+                }
+            },
+            {
+                "$group": {
+                    "_id": self._regroup_id(row_id),
+                    "payments": {
+                        "$push": {
+                            "payment_code": "$_id.payment_code",
+                            "variant_code": "$_id.variant_code",
+                            "description": "$description",
+                            "variant_name": "$variant_name",
+                            "latest_date_time": "$latest_date_time",
+                            "amount": "$amount",
+                            "count": "$count",
+                        }
+                    },
+                }
+            },
+        ]
+
+    @staticmethod
+    def _join_taxes_and_payments(rows: list[dict], tax_rows: list[dict], payment_rows: list[dict]) -> list[dict]:
+        """
+        Give each row of totals its taxes and its payments (#384)
+
+        Args:
+            rows: Rows of _create_pipeline_for_sales_report, one per transaction type
+            tax_rows: Rows of _create_pipeline_for_sales_taxes
+            payment_rows: Rows of _create_pipeline_for_sales_payments
+
+        Returns:
+            The rows, in their order, each with ``taxes`` and ``payments`` (empty
+            lists when the row's transactions had none)
+        """
+
+        def key(row: dict) -> tuple:
+            return tuple(sorted(row["_id"].items()))
+
+        taxes = {key(row): row["taxes"] for row in tax_rows}
+        payments = {key(row): row["payments"] for row in payment_rows}
+        for row in rows:
+            row["taxes"] = taxes.get(key(row), [])
+            row["payments"] = payments.get(key(row), [])
+        return rows
 
     def _summarize_sales_report(self, results: list[dict]) -> dict[str, Any]:
         """
