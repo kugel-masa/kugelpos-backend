@@ -18,6 +18,7 @@ from app.models.repositories.cash_in_out_log_repository import CashInOutLogRepos
 from app.models.repositories.open_close_log_repository import OpenCloseLogRepository
 from app.models.repositories.settlement_record_repository import SettlementRecordRepository
 from app.exceptions.report_exceptions import SessionNotSettledException
+from app.services.plugins.report_scope import NOTHING_IN_SCOPE
 from app.services.report_merge import MERGERS
 from app.services.report_plugin_manager import ReportPluginManager
 from app.exceptions import (
@@ -460,7 +461,8 @@ class ReportService:
 
         maker = self.report_makers[report_type]
         if not records:
-            # Nothing in scope: the empty report, as before
+            # No settled session in scope: the empty report. The maker must not
+            # look at the logs, or it would answer live figures (#354).
             return await maker.generate_report(
                 store_code=store_code,
                 report_scope="daily",
@@ -469,6 +471,7 @@ class ReportService:
                 page=1,
                 sort=None,
                 **scope,
+                **NOTHING_IN_SCOPE,
             )
 
         records = sorted(records, key=lambda r: r.settled_at or "")

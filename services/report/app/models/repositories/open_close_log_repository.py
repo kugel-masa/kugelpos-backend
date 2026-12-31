@@ -86,6 +86,7 @@ class OpenCloseLogRepository(AbstractRepository[OpenCloseLog]):
         limit: int = 100,
         page: int = 1,
         sort: list[tuple[str, int]] = None,
+        extra_match: dict = None,
     ) -> PaginatedResult[OpenCloseLog]:
         """
         Retrieve open/close logs based on query parameters.
@@ -102,6 +103,7 @@ class OpenCloseLogRepository(AbstractRepository[OpenCloseLog]):
             limit: Maximum number of results per page (default: 100)
             page: Page number (default: 1)
             sort: List of field name and direction tuples for sorting
+            extra_match: Further conditions, e.g. one session's business_counter
 
         Returns:
             Paginated result containing matching open/close logs
@@ -113,6 +115,8 @@ class OpenCloseLogRepository(AbstractRepository[OpenCloseLog]):
             filters["open_counter"] = open_counter
         if operation:
             filters["operation"] = operation
+        if extra_match:
+            filters.update(extra_match)
 
         return await self.get_paginated_list_async(filters, limit, page, sort)
 
