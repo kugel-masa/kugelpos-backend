@@ -775,7 +775,7 @@
         "kugel-common": {
             "file": "commons/dist/kugel_common-0.1.125-py3-none-any.whl",
             "hashes": [
-                "sha256:f6da33a1c6604c49d269abcb317bffe68b4c5f3568d64808ddbb59c1205287dd"
+                "sha256:0cb5d93f7ff150cc5f397022b1abca7151bde77308b46b92654751221c4327b7"
             ]
         },
         "multidict": {
