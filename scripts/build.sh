@@ -91,6 +91,21 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
+# What the production build put into the service directory being built, if anything.
+# A directory that was already there is not ours to remove: run_copy_common.sh fills
+# it, and the service's Pipfile and development build read it (#341).
+COPIED_COMMONS=""
+
+remove_copied_commons() {
+    if [ -n "$COPIED_COMMONS" ]; then
+        rm -rf "$COPIED_COMMONS"
+        COPIED_COMMONS=""
+    fi
+}
+
+# Also when the build fails or is interrupted
+trap remove_copied_commons EXIT
+
 # Build services
 if [ "$PRODUCTION_MODE" = true ]; then
     # Production build using Dockerfile.prod
@@ -109,22 +124,21 @@ if [ "$PRODUCTION_MODE" = true ]; then
 
             # Copy commons/dist to service directory temporarily for build context
             if [ -d "$SERVICES_DIR/commons/dist" ]; then
+                if [ ! -e "$SERVICE_DIR/commons" ]; then
+                    COPIED_COMMONS="$SERVICE_DIR/commons"
+                elif [ ! -e "$SERVICE_DIR/commons/dist" ]; then
+                    COPIED_COMMONS="$SERVICE_DIR/commons/dist"
+                fi
                 mkdir -p "$SERVICE_DIR/commons"
                 cp -r "$SERVICES_DIR/commons/dist" "$SERVICE_DIR/commons/"
             fi
 
-            docker build $BUILD_ARGS -f "$SERVICE_DIR/Dockerfile.prod" -t "kugelpos-$SERVICE:prod" "$SERVICE_DIR"
-            BUILD_STATUS=$?
-
-            # Clean up temporary commons copy
-            if [ -d "$SERVICE_DIR/commons/dist" ]; then
-                rm -rf "$SERVICE_DIR/commons"
-            fi
-
-            if [ $BUILD_STATUS -ne 0 ]; then
+            if ! docker build $BUILD_ARGS -f "$SERVICE_DIR/Dockerfile.prod" -t "kugelpos-$SERVICE:prod" "$SERVICE_DIR"; then
                 print_error "Failed to build $SERVICE"
                 exit 1
             fi
+
+            remove_copied_commons
         else
             print_warning "Dockerfile.prod not found for $SERVICE, skipping..."
         fi
