@@ -32,6 +32,7 @@ from app.models.repositories.tranlog_delivery_status_repository import (
     TranlogDeliveryStatusRepository,
 )
 from app.models.documents.tranlog_delivery_status_document import (
+    UNDELIVERED_WARNING_FIELDS,
     TranlogDeliveryStatus,
     is_not_handed_to_broker,
 )
@@ -1849,7 +1850,7 @@ class TranService:
                     f"status->{status.status}"
                     f"{self._dead_letter_pointer(status)}",
                     service="cart",
-                    context=status.model_dump(),
+                    context=self._undelivered_warning_context(status),
                 )
 
             if not not_handed_to_broker:
@@ -1873,6 +1874,21 @@ class TranService:
         except Exception as e:
             logger.error(f"Failed to claim the tranlog warning: event_id->{event_id}, error->{e}")
             return False
+
+    @staticmethod
+    def _undelivered_warning_context(status: TranlogDeliveryStatus) -> dict[str, Any]:
+        """
+        The fields of the undelivered warning (issue #390).
+
+        Each key becomes a field of the Slack message, so only the fields in
+        ``UNDELIVERED_WARNING_FIELDS`` are sent, and of each consumer its name and
+        status. The tranlog itself can be looked up by event_id.
+        """
+        context: dict[str, Any] = {name: getattr(status, name) for name in UNDELIVERED_WARNING_FIELDS}
+        context["services"] = [
+            {"service_name": service.service_name, "status": service.status} for service in status.services
+        ]
+        return context
 
     @staticmethod
     def _dead_letter_pointer(status: TranlogDeliveryStatus) -> str:
