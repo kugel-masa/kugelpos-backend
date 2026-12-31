@@ -357,7 +357,7 @@ class TranService:
                 )
             await self.tranlog_repository.commit_transaction()
 
-        except FinalizeConflictException:
+        except FinalizeConflictException as e:
             # bug_008: the cart_id is already finalized as a DIFFERENT transaction
             # (e.g. a stale-snapshot cancel over a completed sale). Abort the (not
             # yet poisoned) transaction and surface the 409 as-is — do NOT mask it
@@ -365,6 +365,7 @@ class TranService:
             await self.tranlog_repository.abort_transaction()
             self.tranlog_repository.set_session(session=None)
             self.tranlog_delivery_status_repo.set_session(session=None)
+            await self.__report_contents_conflict_async(tranlog.cart_id, e)
             raise
         except DuplicateKeyException as e:
             # bug_001: a concurrent identical finalize won the race. Our insert lost
@@ -1428,6 +1429,38 @@ class TranService:
             # must not turn that into a failure.
             logger.error(f"Could not record the finalize divergence for cart_id={recorded.cart_id}: {e}")
 
+    async def __report_contents_conflict_async(self, cart_id: str, conflict: FinalizeConflictException) -> None:
+        """
+        Write down a finalize refused for its contents (issue #193).
+
+        The refused basket is in no transaction log, so without this only the
+        terminal would know it had been sent. Call it with no transaction open:
+        the row must outlive the finalize that is being aborted.
+
+        Args:
+            cart_id: The cart_id both finalizes carry
+            conflict: The refusal; one for a different operation is not reported here
+        """
+        if not conflict.differences:
+            return
+        logger.error(
+            "Finalize refused for cart_id=%s: already recorded with DIFFERENT contents (issue #193): %s",
+            cart_id,
+            conflict.differences,
+        )
+        if self.cart_restore_log_repo is None:
+            return
+        try:
+            await self.cart_restore_log_repo.add_record_async(
+                result="finalize_contents_conflict",
+                cart_id=cart_id,
+                diverged=True,
+                reject_reason=", ".join(f"{name}: {what}" for name, what in conflict.differences.items()),
+            )
+        except Exception as e:
+            # The refusal stands either way; a lost note must not turn it into a 500.
+            logger.error(f"Could not record the finalize conflict for cart_id={cart_id}: {e}")
+
     def __apply_tranlog_to_cart(self, cart: CartDocument, tranlog: BaseTransaction) -> BaseTransaction:
         """
         Copy the finalized transaction's identity onto the cart the caller holds.
@@ -1470,13 +1503,17 @@ class TranService:
 
         Raises:
             FinalizeConflictException: The cart_id belongs to a different
-                finalize, which must surface as a 409 rather than a 500.
+                finalize, or to one with different contents, which must surface as a 409 rather than a 500.
         """
         await self.tranlog_repository.abort_transaction()
         self.tranlog_repository.set_session(session=None)
         self.tranlog_delivery_status_repo.set_session(session=None)
 
-        existing = await self.tranlog_repository.get_existing_finalize_async(tranlog)
+        try:
+            existing = await self.tranlog_repository.get_existing_finalize_async(tranlog)
+        except FinalizeConflictException as e:
+            await self.__report_contents_conflict_async(tranlog.cart_id, e)
+            raise
         if existing is not None:
             logger.warning(
                 f"Concurrent finalize race for cart_id={tranlog.cart_id}; returning the winning tranlog idempotently"

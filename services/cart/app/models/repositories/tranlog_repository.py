@@ -9,6 +9,7 @@ from kugel_common.schemas.pagination import PaginatedResult
 from kugel_common.models.documents.base_tranlog import BaseTransaction
 from app.config.settings import settings
 from app.exceptions import FinalizeConflictException, TransactionAmbiguousException
+from app.utils.finalize_contents import finalize_differences
 
 logger = getLogger(__name__)
 
@@ -45,7 +46,8 @@ class TranlogRepository(AbstractRepository[BaseTransaction]):
         operation reusing this cart_id (e.g. a stale EnteringItem snapshot
         replayed as a Cancel over a Completed sale) must NOT borrow the existing
         record's result — that would silently swallow the new op while reporting
-        success (bug_008). Require the operation identity to match.
+        success (bug_008). Require the operation identity to match, and the
+        contents with it (issue #193).
 
         Args:
             tranlog: The transaction log being finalized
@@ -55,7 +57,7 @@ class TranlogRepository(AbstractRepository[BaseTransaction]):
 
         Raises:
             FinalizeConflictException: The cart_id is already finalized as a
-                different operation.
+                different operation, or with different contents.
         """
         if tranlog.cart_id is None:
             return None
@@ -70,7 +72,16 @@ class TranlogRepository(AbstractRepository[BaseTransaction]):
         if existing is None:
             return None
         if self.__is_same_finalize(existing, tranlog):
-            return existing
+            differences = finalize_differences(tranlog, existing)
+            if not differences:
+                return existing
+            # Answering with the recorded transaction would report success for
+            # contents that are written nowhere (issue #193).
+            raise FinalizeConflictException(
+                f"cart_id={tranlog.cart_id} already finalized with different contents: {differences}",
+                logger,
+                differences=differences,
+            )
 
         message = (
             f"cart_id={tranlog.cart_id} already finalized as a different transaction "
@@ -291,8 +302,8 @@ class TranlogRepository(AbstractRepository[BaseTransaction]):
     def __is_same_finalize(self, existing: BaseTransaction, incoming: BaseTransaction) -> bool:
         """
         Decide whether an already-persisted tranlog is the SAME finalize operation
-        as the incoming one (a true idempotent retry) versus a different operation
-        that happens to reuse the cart_id (issue #156 / bug_008).
+        as the incoming one versus a different operation that happens to reuse the
+        cart_id (issue #156 / bug_008). The contents are compared separately.
 
         The operation identity is (transaction_type, is_cancelled): a Cancel and a
         normal Sale of the same cart share transaction_type but differ on

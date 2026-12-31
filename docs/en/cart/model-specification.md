@@ -279,7 +279,7 @@ was holding, is recorded nowhere else.**
 | store_code | string | ✓ | Store code (same) |
 | terminal_no | integer | ✓ | Terminal number (same) |
 | cart_id | string | - | Target cart (from the presented snapshot) |
-| result | string | ✓ | `restored` / `existing_returned` / `rejected` / `finalize_repeat_diverged` |
+| result | string | ✓ | `restored` / `existing_returned` / `rejected` / `finalize_repeat_diverged` / `finalize_contents_conflict` |
 | api_path | string | - | Where it happened. None for the restore endpoint; the operation's path for a per-request rejection |
 | reject_reason | string | - | Cart error code on rejection (e.g. 401501); None on success |
 | diverged | boolean | - | True when the presented snapshot differs from an existing cart |

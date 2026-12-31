@@ -24,7 +24,8 @@ class CartRestoreLogDocument(AbstractDocument):
     # Target cart (from the presented snapshot)
     cart_id: Optional[str] = None
 
-    # Outcome: "restored" / "existing_returned" / "rejected"
+    # Outcome: "restored" / "existing_returned" / "rejected" /
+    # "finalize_repeat_diverged" / "finalize_contents_conflict"
     result: str
     # API path where the event occurred (issue #156). None for the restore
     # endpoint; the mutating endpoint path for per-request snapshot rejections,
