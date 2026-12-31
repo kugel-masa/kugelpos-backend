@@ -571,3 +571,231 @@ class TestPaymentVariantBreakdown:
         row = maker._make_payments(summary)[0]
         assert sum(v["amount"] for v in row["variants"]) == row["amount"]
         assert sum(v["count"] for v in row["variants"]) == row["count"]
+
+
+# ---------------------------------------------------------------------------
+# Totals, taxes and payments are aggregated apart, then joined (issue #384)
+# ---------------------------------------------------------------------------
+#
+# The pipeline used to push every transaction's taxes and payments into two
+# arrays and unwind one while carrying the other, so the data grew with the
+# square of the number of transactions. The parity of the figures with that
+# pipeline is checked against MongoDB in
+# tests/integration/test_sales_report_aggregation_parity.py.
+
+_SELECTION = dict(store_code="S001", terminal_no=1, business_date="20261201", open_counter=2)
+
+
+def _pipelines(maker: SalesReportMaker, **selection):
+    selection = {**_SELECTION, **selection}
+    return (
+        maker._create_pipeline_for_sales_report(limit=100, page=2, sort=[("store_code", 1)], **selection),
+        maker._create_pipeline_for_sales_taxes(**selection),
+        maker._create_pipeline_for_sales_payments(**selection),
+    )
+
+
+def _stage_values(pipeline: list[dict], name: str) -> list:
+    return [stage[name] for stage in pipeline if name in stage]
+
+
+class TestSalesPipelinesCarryNoOtherLines:
+    def _maker(self) -> SalesReportMaker:
+        from unittest.mock import MagicMock
+
+        return SalesReportMaker(MagicMock(tenant_id="T001"), MagicMock(), MagicMock())
+
+    def test_the_totals_unwind_and_collect_no_lines(self):
+        totals, _, _ = _pipelines(self._maker())
+
+        assert _stage_values(totals, "$unwind") == []
+        assert "$push" not in str(totals) and "$addToSet" not in str(totals)
+
+    def test_the_taxes_unwind_only_each_transactions_own_tax_lines(self):
+        _, taxes, _ = _pipelines(self._maker())
+
+        assert _stage_values(taxes, "$unwind") == ["$taxes"]
+        assert "payments" not in str(taxes)
+
+    def test_the_payments_unwind_only_each_transactions_own_payment_lines(self):
+        _, _, payments = _pipelines(self._maker())
+
+        assert _stage_values(payments, "$unwind") == ["$payments"]
+        assert "taxes" not in str(payments)
+
+    def test_the_three_select_the_same_transactions(self):
+        for selection in ({}, {"terminal_no": None, "open_counter": None}):
+            matches = [p[0]["$match"] for p in _pipelines(self._maker(), **selection)]
+            assert matches[0] == matches[1] == matches[2]
+
+        ranged = _pipelines(
+            self._maker(), business_date=None, business_date_from="20261201", business_date_to="20261231"
+        )
+        assert all(p[0]["$match"]["business_date"] == {"$gte": "20261201", "$lte": "20261231"} for p in ranged)
+
+    def test_only_the_totals_are_sorted_and_paged(self):
+        totals, taxes, payments = _pipelines(self._maker())
+
+        assert totals[-3:] == [{"$sort": {"store_code": 1}}, {"$skip": 100}, {"$limit": 100}]
+        for pipeline in (taxes, payments):
+            assert _stage_values(pipeline, "$skip") == [] and _stage_values(pipeline, "$limit") == []
+
+    def test_rows_are_keyed_by_terminal_only_for_a_terminal_report(self):
+        for terminal_no, keyed in ((1, True), (None, False)):
+            for pipeline in _pipelines(self._maker(), terminal_no=terminal_no):
+                row_ids = [g["_id"] for g in _stage_values(pipeline, "$group")]
+                assert all(("terminal_no" in row_id) == keyed for row_id in row_ids)
+                assert all("business_date" not in row_id for row_id in row_ids)
+
+
+class TestJoinTaxesAndPayments:
+    def test_each_row_gets_its_own_taxes_and_payments(self):
+        rows = [
+            {"_id": {"tenant_id": "T", "store_code": "S", "transaction_type": 101}, "total_amount": 1000},
+            {"_id": {"tenant_id": "T", "store_code": "S", "transaction_type": 102}, "total_amount": 300},
+        ]
+        tax_rows = [
+            # The same key with its fields in another order
+            {"_id": {"transaction_type": 102, "store_code": "S", "tenant_id": "T"}, "taxes": [{"tax_code": "01"}]},
+            {"_id": {"tenant_id": "T", "store_code": "S", "transaction_type": 101}, "taxes": [{"tax_code": "02"}]},
+        ]
+        payment_rows = [
+            {
+                "_id": {"tenant_id": "T", "store_code": "S", "transaction_type": 101},
+                "payments": [{"payment_code": "01"}],
+            },
+        ]
+
+        joined = SalesReportMaker._join_taxes_and_payments(rows, tax_rows, payment_rows)
+
+        assert [r["_id"]["transaction_type"] for r in joined] == [101, 102]
+        assert joined[0]["taxes"] == [{"tax_code": "02"}] and joined[1]["taxes"] == [{"tax_code": "01"}]
+        assert joined[0]["payments"] == [{"payment_code": "01"}]
+        assert joined[1]["payments"] == []
+        assert joined[0]["total_amount"] == 1000
+
+    def test_lines_of_a_row_not_in_the_page_are_left_out(self):
+        rows = [{"_id": {"transaction_type": 101}}]
+        tax_rows = [{"_id": {"transaction_type": 201}, "taxes": [{"tax_code": "01"}]}]
+
+        joined = SalesReportMaker._join_taxes_and_payments(rows, tax_rows, [])
+
+        assert joined == [{"_id": {"transaction_type": 101}, "taxes": [], "payments": []}]
+
+    def test_terminal_rows_are_told_apart(self):
+        rows = [
+            {"_id": {"transaction_type": 101, "terminal_no": 1}},
+            {"_id": {"transaction_type": 101, "terminal_no": 2}},
+        ]
+        payment_rows = [
+            {"_id": {"transaction_type": 101, "terminal_no": 2}, "payments": [{"payment_code": "11"}]},
+            {"_id": {"transaction_type": 101, "terminal_no": 1}, "payments": [{"payment_code": "01"}]},
+        ]
+
+        joined = SalesReportMaker._join_taxes_and_payments(rows, [], payment_rows)
+
+        assert [r["payments"][0]["payment_code"] for r in joined] == ["01", "11"]
+
+
+class TestGenerateReportJoinsTheThreeAggregations:
+    @staticmethod
+    def _maker_returning(*results):
+        from unittest.mock import MagicMock
+
+        tran = MagicMock(tenant_id="T001")
+        tran.execute_pipeline = AsyncMock(side_effect=list(results))
+        return SalesReportMaker(tran, MagicMock(tenant_id="T001"), MagicMock(tenant_id="T001")), tran
+
+    @pytest.mark.asyncio
+    async def test_the_report_shows_the_taxes_and_payments_of_their_rows(self):
+        row_id = {"tenant_id": "T001", "store_code": "S001", "transaction_type": TransactionType.NormalSales.value}
+        void_id = {**row_id, "transaction_type": TransactionType.VoidSales.value}
+        rows = [
+            _make_summable(
+                TransactionType.NormalSales.value,
+                total_amount_with_tax=3300.0,
+                total_amount=3000.0,
+                total_tax_amount=300.0,
+                total_quantity=3,
+                total_transaction_count=2,
+            ),
+            _make_summable(
+                TransactionType.VoidSales.value,
+                total_amount_with_tax=1100.0,
+                total_amount=1000.0,
+                total_tax_amount=100.0,
+                total_quantity=1,
+                total_transaction_count=1,
+            ),
+        ]
+        rows[0]["_id"], rows[1]["_id"] = row_id, void_id
+        for row in rows:
+            del row["taxes"], row["payments"]
+        def tax(amount, target, quantity):
+            return {
+                "tax_code": "01",
+                "tax_name": "10%",
+                "tax_amount": amount,
+                "target_amount": target,
+                "target_quantity": quantity,
+            }
+
+        tax_rows = [
+            {"_id": void_id, "taxes": [tax(100.0, 1000.0, 1)]},
+            {"_id": row_id, "taxes": [tax(300.0, 3000.0, 3)]},
+        ]
+        visa = _pay("11", "VISA", 1100.0, 1, "VISA", "Cards")
+        payment_rows = [
+            {"_id": row_id, "payments": [_pay("01", None, 2200.0, 1, "Cash", "Cash"), visa]},
+            {"_id": void_id, "payments": [visa]},
+        ]
+        maker, tran = self._maker_returning(rows, tax_rows, payment_rows)
+
+        report = await maker.generate_report(
+            store_code="S001",
+            terminal_no=None,
+            business_counter=None,
+            business_date=None,
+            open_counter=None,
+            report_scope="flash",
+            report_type="sales",
+            limit=100,
+            page=1,
+            sort=[("store_code", 1)],
+            business_date_from="20261201",
+            business_date_to="20261231",
+        )
+
+        assert tran.execute_pipeline.await_count == 3
+        assert (report.sales_gross.amount, report.sales_gross.count) == (2200.0, 1)
+        assert [(t.tax_name, t.tax_amount, t.target_amount, t.target_quantity) for t in report.taxes] == [
+            ("10%", 200.0, 2000.0, 2)
+        ]
+        assert {p.payment_code: (p.amount, p.count) for p in report.payments} == {"01": (2200.0, 1), "11": (0.0, 0)}
+        assert report.cash.logical_amount == 2200.0
+
+    @pytest.mark.asyncio
+    async def test_a_settlement_scope_reaches_all_three_and_pages_none(self):
+        maker, tran = self._maker_returning([], [], [])
+
+        await maker.generate_report(
+            store_code="S001",
+            terminal_no=1,
+            business_counter=7,
+            business_date=None,
+            open_counter=None,
+            report_scope="daily",
+            report_type="sales",
+            limit=100,
+            page=1,
+            sort=None,
+            business_date_from="20261201",
+            business_date_to="20261201",
+            extra_match={"business_counter": 7},
+            unbounded=True,
+        )
+
+        pipelines = [call.args[0] for call in tran.execute_pipeline.await_args_list]
+        assert len(pipelines) == 3
+        assert all(p[0]["$match"]["business_counter"] == 7 for p in pipelines)
+        assert all(_stage_values(p, "$limit") == [] and _stage_values(p, "$skip") == [] for p in pipelines)
