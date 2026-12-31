@@ -14,6 +14,15 @@ from app.enums.transaction_type import TransactionType
 from app.services.report_plugin_interface import IReportPlugin
 from app.services.plugins.category_report_receipt_data import CategoryReportReceiptData
 from app.services.plugins.report_scope import scope_of, scope_pipeline
+from app.services.plugins.transaction_counts import (
+    COUNT_FIELD_NAMES,
+    ROW_TRANSACTIONS,
+    TransactionCounts,
+    count_fields,
+    report_counts,
+    tally_stages,
+    whole_result,
+)
 from app.services.report_merge import merge_category, merged_document
 
 logger = logging.getLogger(__name__)
@@ -122,6 +131,13 @@ class CategoryReportMaker(IReportPlugin):
         category_results = await self.tran_repository.execute_pipeline(pipeline)
         logger.info(f"Category report results: {category_results}")
 
+        # Each transaction once in the total, over the rows this result holds (#388)
+        total_counts = await self._count_total(
+            match_stage=pipeline[0],
+            results=category_results,
+            whole=whole_result(category_results, limit, page, unbounded),
+        )
+
         # Fetch category names from master data
         try:
             # A settlement fetches the names once for all its reports (#343)
@@ -148,7 +164,6 @@ class CategoryReportMaker(IReportPlugin):
         total_net_amount = sum(cat.net_amount for cat in categories)
         total_quantity = sum(cat.quantity for cat in categories)
         total_discount_quantity = sum(cat.discount_quantity for cat in categories)
-        total_transaction_count = sum(cat.transaction_count for cat in categories)
         logger.debug("Totals calculated successfully")
 
         # Create category report document
@@ -174,7 +189,9 @@ class CategoryReportMaker(IReportPlugin):
                 total_net_amount=total_net_amount,
                 total_quantity=total_quantity,
                 total_discount_quantity=total_discount_quantity,
-                total_transaction_count=total_transaction_count,
+                total_transaction_count=total_counts.net,
+                total_sales_transaction_count=total_counts.sales,
+                total_return_transaction_count=total_counts.returns,
                 generate_date_time=get_app_time_str(),
                 staff=None,  # HACK: Staff information is not included in data model
             )
@@ -259,14 +276,7 @@ class CategoryReportMaker(IReportPlugin):
         # Create pipeline
         pipeline = [
             {"$match": match_dict},
-            # Unwind line items to process each item separately
-            {"$unwind": "$line_items"},
-            # Exclude cancelled line items.
-            # Cart sets line_items.is_cancelled=True on items removed before payment
-            # (calc_subtotal_logic.py / calc_tax_logic.py exclude these from sales totals),
-            # but they remain in the persisted line_items array. Without this filter,
-            # item/category reports over-count cancelled items vs the sales report.
-            {"$match": {"line_items.is_cancelled": {"$ne": True}}},
+            *self._line_stages(),
             # Project necessary fields
             {
                 "$project": {
@@ -304,6 +314,8 @@ class CategoryReportMaker(IReportPlugin):
             {
                 "$group": {
                     "_id": "$category_code",
+                    # Each transaction once, however many of its lines are in the category (#388)
+                    "row_transactions": ROW_TRANSACTIONS,
                     "transactions": {
                         "$push": {
                             "transaction_type": "$transaction_type",
@@ -396,7 +408,7 @@ class CategoryReportMaker(IReportPlugin):
                             }
                         }
                     },
-                    "transaction_count": {"$size": "$transactions"}
+                    **count_fields(),
                 }
             },
             # Calculate net amount
@@ -408,7 +420,7 @@ class CategoryReportMaker(IReportPlugin):
                     "net_amount": {"$subtract": ["$gross_amount", "$discount_amount"]},
                     "quantity": 1,
                     "discount_quantity": 1,
-                    "transaction_count": 1
+                    **{field: 1 for field in COUNT_FIELD_NAMES},
                 }
             }
         ]
@@ -427,6 +439,43 @@ class CategoryReportMaker(IReportPlugin):
         pipeline.append({"$limit": limit})
 
         return pipeline
+
+    @staticmethod
+    def _line_stages() -> List[Dict[str, Any]]:
+        """The stages after the $match that leave one document per line the report counts."""
+        return [
+            # Unwind line items to process each item separately
+            {"$unwind": "$line_items"},
+            # Exclude cancelled line items.
+            # Cart sets line_items.is_cancelled=True on items removed before payment
+            # (calc_subtotal_logic.py / calc_tax_logic.py exclude these from sales totals),
+            # but they remain in the persisted line_items array. Without this filter,
+            # item/category reports over-count cancelled items vs the sales report.
+            {"$match": {"line_items.is_cancelled": {"$ne": True}}},
+        ]
+
+    async def _count_total(self, match_stage: Dict[str, Any], results: list[dict], whole: bool) -> TransactionCounts:
+        """
+        The transaction counts of the report total (#388)
+
+        The total covers the rows the result holds, as the other totals do: a
+        page counts the transactions of its own categories.
+
+        Args:
+            match_stage: The report pipeline's $match, settlement scope included
+            results: The report pipeline's rows
+            whole: True when the rows are every category, so no narrowing is needed
+
+        Returns:
+            The total's counts
+        """
+        if not results:
+            return TransactionCounts()
+        pipeline = [match_stage, *self._line_stages()]
+        if not whole:
+            pipeline.append({"$match": {"line_items.category_code": {"$in": [r.get("category_code") for r in results]}}})
+        pipeline.extend(tally_stages())
+        return report_counts(await self.tran_repository.execute_pipeline(pipeline))
 
     def _create_category_items(self, results: list[dict], category_names: dict[str, str]) -> list[CategoryReportDocument.CategoryReportItem]:
         """
@@ -456,7 +505,9 @@ class CategoryReportMaker(IReportPlugin):
                     net_amount=result.get("net_amount", 0.0),
                     quantity=result.get("quantity", 0),
                     discount_quantity=result.get("discount_quantity", 0),
-                    transaction_count=result.get("transaction_count", 0)
+                    transaction_count=result.get("transaction_count", 0),
+                    sales_transaction_count=result.get("sales_transaction_count", 0),
+                    return_transaction_count=result.get("return_transaction_count", 0),
                 )
                 categories.append(category_item)
         except Exception as e:

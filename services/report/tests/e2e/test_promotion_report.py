@@ -33,6 +33,13 @@ def check_promotion_report_data(report_data: dict):
     assert "totalNetAmount" in report_data
     assert "totalQuantity" in report_data
     assert "totalTransactionCount" in report_data
+    assert "totalSalesTransactionCount" in report_data
+    assert "totalReturnTransactionCount" in report_data
+    # The net count is sales - returns (#388); both are null only in a daily
+    # report saved before they were counted
+    sales, returns = report_data["totalSalesTransactionCount"], report_data["totalReturnTransactionCount"]
+    if sales is not None:
+        assert report_data["totalTransactionCount"] == sales - returns
 
     print(f"*** Total Gross Amount: {report_data.get('totalGrossAmount')}")
     print(f"*** Total Discount Amount: {report_data.get('totalDiscountAmount')}")

@@ -186,6 +186,10 @@ class CategoryReportItem(BaseSchemaModel):
     quantity: int
     discount_quantity: int
     transaction_count: int
+    # Transaction counts (#388): transactionCount is the net count (sales - returns).
+    # Null in a daily report saved before these counts, or a period that includes one.
+    sales_transaction_count: Optional[int] = None
+    return_transaction_count: Optional[int] = None
 
 
 class BaseCategoryReportResponse(BaseSchemaModel):
@@ -208,6 +212,9 @@ class BaseCategoryReportResponse(BaseSchemaModel):
     total_quantity: int
     total_discount_quantity: int
     total_transaction_count: int
+    # Each transaction once (#388); null as the rows' counts are
+    total_sales_transaction_count: Optional[int] = None
+    total_return_transaction_count: Optional[int] = None
     receipt_text: Optional[str] = None
     journal_text: Optional[str] = None
     # Daily reports only: what had not arrived when the sessions were settled (#343)
@@ -225,6 +232,10 @@ class ItemReportItem(BaseSchemaModel):
     quantity: Optional[int] = 0
     discount_quantity: Optional[int] = 0
     transaction_count: Optional[int] = 0
+    # Transaction counts (#388): transactionCount is the net count (sales - returns).
+    # Null in a daily report saved before these counts, or a period that includes one.
+    sales_transaction_count: Optional[int] = None
+    return_transaction_count: Optional[int] = None
 
 
 class CategoryWithItems(BaseSchemaModel):
@@ -238,6 +249,8 @@ class CategoryWithItems(BaseSchemaModel):
     category_total_quantity: Optional[int] = 0
     category_total_discount_quantity: Optional[int] = 0
     category_total_transaction_count: Optional[int] = 0
+    category_total_sales_transaction_count: Optional[int] = None
+    category_total_return_transaction_count: Optional[int] = None
 
 
 class BaseItemReportResponse(BaseSchemaModel):
@@ -260,6 +273,9 @@ class BaseItemReportResponse(BaseSchemaModel):
     total_quantity: int
     total_discount_quantity: int
     total_transaction_count: int
+    # Each transaction once (#388); null as the rows' counts are
+    total_sales_transaction_count: Optional[int] = None
+    total_return_transaction_count: Optional[int] = None
     receipt_text: Optional[str] = None
     journal_text: Optional[str] = None
     # Daily reports only: what had not arrived when the sessions were settled (#343)
@@ -321,6 +337,10 @@ class PromotionReportItem(BaseSchemaModel):
     net_amount: Optional[float] = 0.0
     quantity: Optional[int] = 0
     transaction_count: Optional[int] = 0
+    # Transaction counts (#388): transactionCount is the net count (sales - returns).
+    # Null in a daily report saved before these counts, or a period that includes one.
+    sales_transaction_count: Optional[int] = None
+    return_transaction_count: Optional[int] = None
 
 
 class BasePromotionReportResponse(BaseSchemaModel):
@@ -348,6 +368,9 @@ class BasePromotionReportResponse(BaseSchemaModel):
     total_net_amount: Optional[float] = 0.0
     total_quantity: Optional[int] = 0
     total_transaction_count: Optional[int] = 0
+    # Each transaction once (#388); null as the rows' counts are
+    total_sales_transaction_count: Optional[int] = None
+    total_return_transaction_count: Optional[int] = None
     receipt_text: Optional[str] = None
     journal_text: Optional[str] = None
     # Daily reports only: what had not arrived when the sessions were settled (#343)

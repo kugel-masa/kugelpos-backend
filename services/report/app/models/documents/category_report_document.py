@@ -27,7 +27,11 @@ class CategoryReportDocument(AbstractDocument):
         net_amount: Optional[float] = 0.0  # 純売上
         quantity: Optional[int] = 0  # 点数
         discount_quantity: Optional[int] = 0  # 値引点数
-        transaction_count: Optional[int] = 0  # 売上件数
+        transaction_count: Optional[int] = 0  # Net transaction count
+        # Transaction counts (#388): transaction_count is the net count (sales - returns).
+        # The sales and return counts are None in a daily report saved before them.
+        sales_transaction_count: Optional[int] = None  # Sales (101) - voided sales (201)
+        return_transaction_count: Optional[int] = None  # Returns (102) - voided returns (202)
     
     # Report metadata
     tenant_id: Optional[str] = None
@@ -51,7 +55,9 @@ class CategoryReportDocument(AbstractDocument):
     total_net_amount: Optional[float] = 0.0
     total_quantity: Optional[int] = 0
     total_discount_quantity: Optional[int] = 0
-    total_transaction_count: Optional[int] = 0
+    total_transaction_count: Optional[int] = 0  # Each transaction once, net (#388)
+    total_sales_transaction_count: Optional[int] = None
+    total_return_transaction_count: Optional[int] = None
     
     # Output formats
     receipt_text: Optional[str] = None

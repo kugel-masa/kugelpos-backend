@@ -396,3 +396,61 @@ name at the time of the sale; `description` then holds the variant's name).
   the newest line's name.
 - Transaction types keep their sign in the breakdown (returns and voids subtract).
 - The printed receipts are unchanged.
+
+## Transaction Counts in the Item, Category and Promotion Reports (issue #388)
+
+The item, category and promotion reports count transactions the way the sales
+report does, with the same rules in all three:
+
+1. **Sales count** = sales (101) - voided sales (201)
+2. **Return count** = returns (102) - voided returns (202)
+3. **Net count** = sales count - return count
+4. The unit is a transaction, not a line: a transaction counts once in a row,
+   however many of its lines fall in that row.
+5. A transaction is its stored document (`_id`), as in the payment report:
+   `transaction_no` restarts at every open and repeats across terminals.
+6. Totals (the report total, and the category total in the item report) count
+   each transaction once. They are not the sum of the rows and can be smaller:
+   a sale with items in two categories is one transaction in the report total.
+7. A net count can be negative, for example on the day an item sold earlier is
+   returned. It is not clamped to 0.
+
+Cancelled lines and cancelled transactions are not counted, as they are left
+out of the quantities and amounts.
+
+| Level | Net count | Sales count | Return count |
+|---|---|---|---|
+| Row (item, category, promotion) | `transaction_count` | `sales_transaction_count` | `return_transaction_count` |
+| Category total (item report) | `category_total_transaction_count` | `category_total_sales_transaction_count` | `category_total_return_transaction_count` |
+| Report total | `total_transaction_count` | `total_sales_transaction_count` | `total_return_transaction_count` |
+
+The API answers them in camelCase (`transactionCount`, `salesTransactionCount`,
+`returnTransactionCount`, `categoryTotalSalesTransactionCount`,
+`totalSalesTransactionCount`, ...).
+
+- A total covers the same rows as the other totals in the same response: a
+  page of the category or promotion report counts the transactions of the rows
+  on that page.
+- Daily reports are the settled sessions' saved reports, added up. A
+  transaction belongs to one session, so the session counts add up.
+- A daily report saved before these counts keeps the figures it was saved with.
+  Its sales and return counts are null, and so are those of a merged report or
+  a period that includes it (rows and totals alike), rather than 0.
+- Quantities and amounts are unchanged, and so are the printed item and
+  category reports, which show no counts.
+
+Example: one terminal, one day; rice balls and bread in Food, tea in Drinks, a
+promotion on rice balls. Sale 1: rice ball x2, tea x1, rice ball x1 (another
+line); sale 2: bread x1, tea x1; sale 3: rice ball x1; 4: return of 3; sale 5:
+tea x1; 6: void of 5.
+
+| Report | Row | Sales | Returns | Net |
+|---|---|---|---|---|
+| Item | Rice ball | 2 | 1 | 1 |
+| Item | Tea | 2 | 0 | 2 |
+| Item | Bread | 1 | 0 | 1 |
+| Item | Report total | 3 | 1 | 2 |
+| Category | Food | 3 | 1 | 2 |
+| Category | Drinks | 2 | 0 | 2 |
+| Category | Report total | 3 | 1 | 2 |
+| Promotion | Rice ball promotion | 2 | 1 | 1 |

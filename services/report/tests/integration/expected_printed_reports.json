@@ -1,0 +1,257 @@
+{
+  "cancellations": {
+    "category": {
+      "business_counter": null,
+      "business_date": "2026-12-01",
+      "business_date_from": null,
+      "business_date_to": null,
+      "categories": [
+        {
+          "category_code": "DRINK",
+          "category_name": "Drinks",
+          "discount_amount": 0.0,
+          "discount_quantity": 0,
+          "gross_amount": 120.0,
+          "net_amount": 120.0,
+          "quantity": 1
+        }
+      ],
+      "journal_text": "店舗名 STORE388                 \nレジNo. 38                  責# \n2026年12月01日 21:00            \n                                \n 【分類別売上レポート( 速報 )】 \n                                \n営業日付 2026-12-01             \n--------------------------------\nDrinks          1点        120円\n--------------------------------\n合計            1点        120円\n                                \n売上計: 120円                   \n値引計: 0円                     \n差引計: 120円                   \n--------------------------------\nレシートNo. ------              \n",
+      "missing_count": null,
+      "missing_ranges": null,
+      "open_counter": null,
+      "receipt_text": "{\"schemaVersion\": \"1.0\", \"metadata\": {\"documentType\": \"receipt\", \"tenantId\": \"T388COUNTS\", \"storeCode\": \"STORE388\", \"terminalNo\": 38, \"businessDate\": \"2026-12-01\", \"generatedAt\": \"2026-12-01T21:00:00+09:00\", \"locale\": \"ja-JP\", \"charsPerLine\": 32}, \"elements\": [{\"type\": \"text\", \"value\": \"店舗名 STORE388\", \"align\": \"left\"}, {\"type\": \"columns\", \"columns\": [{\"slot\": \"left\", \"value\": \"レジNo. 38\"}, {\"slot\": \"right\", \"value\": \"責# \"}]}, {\"type\": \"text\", \"value\": \"2026年12月01日 21:00\", \"align\": \"left\"}, {\"type\": \"text\", \"value\": \" \", \"align\": \"center\"}, {\"type\": \"text\", \"value\": \"【分類別売上レポート( 速報 )】\", \"align\": \"center\"}, {\"type\": \"text\", \"value\": \" \", \"align\": \"center\"}, {\"type\": \"text\", \"value\": \"営業日付 2026-12-01\", \"align\": \"left\"}, {\"type\": \"ruledLine\", \"char\": \"-\"}, {\"type\": \"columns\", \"columns\": [{\"slot\": \"left\", \"value\": \"Drinks\"}, {\"slot\": \"right\", \"value\": \"  1点        120円\"}]}, {\"type\": \"ruledLine\", \"char\": \"-\"}, {\"type\": \"columns\", \"columns\": [{\"slot\": \"left\", \"value\": \"合計\"}, {\"slot\": \"right\", \"value\": \"  1点        120円\"}]}, {\"type\": \"text\", \"value\": \"\", \"align\": \"left\"}, {\"type\": \"text\", \"value\": \"売上計: 120円\", \"align\": \"left\"}, {\"type\": \"text\", \"value\": \"値引計: 0円\", \"align\": \"left\"}, {\"type\": \"text\", \"value\": \"差引計: 120円\", \"align\": \"left\"}, {\"type\": \"ruledLine\", \"char\": \"-\"}, {\"type\": \"text\", \"value\": \"レシートNo. ------\", \"align\": \"left\"}]}",
+      "report_scope": "flash",
+      "report_type": "category",
+      "staff": null,
+      "store_code": "STORE388",
+      "store_name": "STORE388",
+      "tenant_id": "T388COUNTS",
+      "terminal_no": 38,
+      "total_discount_amount": 0.0,
+      "total_discount_quantity": 0,
+      "total_gross_amount": 120.0,
+      "total_net_amount": 120.0,
+      "total_quantity": 1
+    },
+    "item": {
+      "business_counter": null,
+      "business_date": "2026-12-01",
+      "business_date_from": null,
+      "business_date_to": null,
+      "categories": [
+        {
+          "category_code": "DRINK",
+          "category_name": "Drinks",
+          "category_total_discount_amount": 0.0,
+          "category_total_discount_quantity": 0,
+          "category_total_gross_amount": 120.0,
+          "category_total_net_amount": 120.0,
+          "category_total_quantity": 1,
+          "items": [
+            {
+              "discount_amount": 0.0,
+              "discount_quantity": 0,
+              "gross_amount": 120.0,
+              "item_code": "TEA",
+              "item_name": "Tea",
+              "net_amount": 120.0,
+              "quantity": 1
+            }
+          ]
+        }
+      ],
+      "journal_text": "店舗名 STORE388                 \nレジNo. 38                  責# \n2026年12月01日 21:00            \n                                \n 【商品別売上レポート( 速報 )】 \n                                \n営業日付 2026-12-01             \n--------------------------------\nDrinks                          \n  Tea           1点        120円\n小計            1点        120円\n                                \n--------------------------------\n合計            1点        120円\n                                \n売上計: 120円                   \n値引計: 0円                     \n差引計: 120円                   \n--------------------------------\nレシートNo. ------              \n",
+      "missing_count": null,
+      "missing_ranges": null,
+      "open_counter": null,
+      "receipt_text": "{\"schemaVersion\": \"1.0\", \"metadata\": {\"documentType\": \"receipt\", \"tenantId\": \"T388COUNTS\", \"storeCode\": \"STORE388\", \"terminalNo\": 38, \"businessDate\": \"2026-12-01\", \"generatedAt\": \"2026-12-01T21:00:00+09:00\", \"locale\": \"ja-JP\", \"charsPerLine\": 32}, \"elements\": [{\"type\": \"text\", \"value\": \"店舗名 STORE388\", \"align\": \"left\"}, {\"type\": \"columns\", \"columns\": [{\"slot\": \"left\", \"value\": \"レジNo. 38\"}, {\"slot\": \"right\", \"value\": \"責# \"}]}, {\"type\": \"text\", \"value\": \"2026年12月01日 21:00\", \"align\": \"left\"}, {\"type\": \"text\", \"value\": \" \", \"align\": \"center\"}, {\"type\": \"text\", \"value\": \"【商品別売上レポート( 速報 )】\", \"align\": \"center\"}, {\"type\": \"text\", \"value\": \" \", \"align\": \"center\"}, {\"type\": \"text\", \"value\": \"営業日付 2026-12-01\", \"align\": \"left\"}, {\"type\": \"ruledLine\", \"char\": \"-\"}, {\"type\": \"text\", \"value\": \"Drinks\", \"align\": \"left\"}, {\"type\": \"columns\", \"columns\": [{\"slot\": \"left\", \"value\": \"  Tea\"}, {\"slot\": \"right\", \"value\": \"  1点        120円\"}]}, {\"type\": \"columns\", \"columns\": [{\"slot\": \"left\", \"value\": \"小計\"}, {\"slot\": \"right\", \"value\": \"    1点        120円\"}]}, {\"type\": \"text\", \"value\": \"\", \"align\": \"left\"}, {\"type\": \"ruledLine\", \"char\": \"-\"}, {\"type\": \"columns\", \"columns\": [{\"slot\": \"left\", \"value\": \"合計\"}, {\"slot\": \"right\", \"value\": \"    1点        120円\"}]}, {\"type\": \"text\", \"value\": \"\", \"align\": \"left\"}, {\"type\": \"text\", \"value\": \"売上計: 120円\", \"align\": \"left\"}, {\"type\": \"text\", \"value\": \"値引計: 0円\", \"align\": \"left\"}, {\"type\": \"text\", \"value\": \"差引計: 120円\", \"align\": \"left\"}, {\"type\": \"ruledLine\", \"char\": \"-\"}, {\"type\": \"text\", \"value\": \"レシートNo. ------\", \"align\": \"left\"}]}",
+      "report_scope": "flash",
+      "report_type": "item",
+      "staff": null,
+      "store_code": "STORE388",
+      "store_name": "STORE388",
+      "tenant_id": "T388COUNTS",
+      "terminal_no": 38,
+      "total_discount_amount": 0.0,
+      "total_discount_quantity": 0,
+      "total_gross_amount": 120.0,
+      "total_net_amount": 120.0,
+      "total_quantity": 1
+    },
+    "promotion": {
+      "business_counter": null,
+      "business_date": "2026-12-01",
+      "business_date_from": null,
+      "business_date_to": null,
+      "journal_text": "=== PROMOTION REPORT ===\nStore: STORE388\nDate: 2026-12-01\n\nPromotion Performance:\n----------------------------------------\n----------------------------------------\nTotal Discount: -0\nTotal Items: 0\n",
+      "missing_count": null,
+      "missing_ranges": null,
+      "open_counter": null,
+      "promotions": [],
+      "receipt_text": "=== PROMOTION REPORT ===\nStore: STORE388\nDate: 2026-12-01\n\nPromotion Performance:\n----------------------------------------\n----------------------------------------\nTotal Discount: -0\nTotal Items: 0\n",
+      "report_scope": "flash",
+      "report_type": "promotion",
+      "staff": null,
+      "store_code": "STORE388",
+      "store_name": "STORE388",
+      "tenant_id": "T388COUNTS",
+      "terminal_no": 38,
+      "total_discount_amount": 0.0,
+      "total_gross_amount": 0.0,
+      "total_net_amount": 0.0,
+      "total_quantity": 0
+    }
+  },
+  "example": {
+    "category": {
+      "business_counter": null,
+      "business_date": "2026-12-01",
+      "business_date_from": null,
+      "business_date_to": null,
+      "categories": [
+        {
+          "category_code": "DRINK",
+          "category_name": "Drinks",
+          "discount_amount": 0.0,
+          "discount_quantity": 0,
+          "gross_amount": 240.0,
+          "net_amount": 240.0,
+          "quantity": 2
+        },
+        {
+          "category_code": "FOOD",
+          "category_name": "Food",
+          "discount_amount": 60.0,
+          "discount_quantity": 3,
+          "gross_amount": 650.0,
+          "net_amount": 590.0,
+          "quantity": 4
+        }
+      ],
+      "journal_text": "店舗名 STORE388                 \nレジNo. 38                  責# \n2026年12月01日 21:00            \n                                \n 【分類別売上レポート( 速報 )】 \n                                \n営業日付 2026-12-01             \n--------------------------------\nDrinks          2点        240円\nFood            4点        650円\n  値引          3点        -60円\n--------------------------------\n合計            6点        890円\n  値引          3点        -60円\n                                \n売上計: 890円                   \n値引計: 60円                    \n差引計: 830円                   \n--------------------------------\nレシートNo. ------              \n",
+      "missing_count": null,
+      "missing_ranges": null,
+      "open_counter": null,
+      "receipt_text": "{\"schemaVersion\": \"1.0\", \"metadata\": {\"documentType\": \"receipt\", \"tenantId\": \"T388COUNTS\", \"storeCode\": \"STORE388\", \"terminalNo\": 38, \"businessDate\": \"2026-12-01\", \"generatedAt\": \"2026-12-01T21:00:00+09:00\", \"locale\": \"ja-JP\", \"charsPerLine\": 32}, \"elements\": [{\"type\": \"text\", \"value\": \"店舗名 STORE388\", \"align\": \"left\"}, {\"type\": \"columns\", \"columns\": [{\"slot\": \"left\", \"value\": \"レジNo. 38\"}, {\"slot\": \"right\", \"value\": \"責# \"}]}, {\"type\": \"text\", \"value\": \"2026年12月01日 21:00\", \"align\": \"left\"}, {\"type\": \"text\", \"value\": \" \", \"align\": \"center\"}, {\"type\": \"text\", \"value\": \"【分類別売上レポート( 速報 )】\", \"align\": \"center\"}, {\"type\": \"text\", \"value\": \" \", \"align\": \"center\"}, {\"type\": \"text\", \"value\": \"営業日付 2026-12-01\", \"align\": \"left\"}, {\"type\": \"ruledLine\", \"char\": \"-\"}, {\"type\": \"columns\", \"columns\": [{\"slot\": \"left\", \"value\": \"Drinks\"}, {\"slot\": \"right\", \"value\": \"  2点        240円\"}]}, {\"type\": \"columns\", \"columns\": [{\"slot\": \"left\", \"value\": \"Food\"}, {\"slot\": \"right\", \"value\": \"  4点        650円\"}]}, {\"type\": \"columns\", \"columns\": [{\"slot\": \"left\", \"value\": \"  値引\"}, {\"slot\": \"right\", \"value\": \"  3点        -60円\"}]}, {\"type\": \"ruledLine\", \"char\": \"-\"}, {\"type\": \"columns\", \"columns\": [{\"slot\": \"left\", \"value\": \"合計\"}, {\"slot\": \"right\", \"value\": \"  6点        890円\"}]}, {\"type\": \"columns\", \"columns\": [{\"slot\": \"left\", \"value\": \"  値引\"}, {\"slot\": \"right\", \"value\": \"  3点        -60円\"}]}, {\"type\": \"text\", \"value\": \"\", \"align\": \"left\"}, {\"type\": \"text\", \"value\": \"売上計: 890円\", \"align\": \"left\"}, {\"type\": \"text\", \"value\": \"値引計: 60円\", \"align\": \"left\"}, {\"type\": \"text\", \"value\": \"差引計: 830円\", \"align\": \"left\"}, {\"type\": \"ruledLine\", \"char\": \"-\"}, {\"type\": \"text\", \"value\": \"レシートNo. ------\", \"align\": \"left\"}]}",
+      "report_scope": "flash",
+      "report_type": "category",
+      "staff": null,
+      "store_code": "STORE388",
+      "store_name": "STORE388",
+      "tenant_id": "T388COUNTS",
+      "terminal_no": 38,
+      "total_discount_amount": 60.0,
+      "total_discount_quantity": 3,
+      "total_gross_amount": 890.0,
+      "total_net_amount": 830.0,
+      "total_quantity": 6
+    },
+    "item": {
+      "business_counter": null,
+      "business_date": "2026-12-01",
+      "business_date_from": null,
+      "business_date_to": null,
+      "categories": [
+        {
+          "category_code": "DRINK",
+          "category_name": "Drinks",
+          "category_total_discount_amount": 0.0,
+          "category_total_discount_quantity": 0,
+          "category_total_gross_amount": 240.0,
+          "category_total_net_amount": 240.0,
+          "category_total_quantity": 2,
+          "items": [
+            {
+              "discount_amount": 0.0,
+              "discount_quantity": 0,
+              "gross_amount": 240.0,
+              "item_code": "TEA",
+              "item_name": "Tea",
+              "net_amount": 240.0,
+              "quantity": 2
+            }
+          ]
+        },
+        {
+          "category_code": "FOOD",
+          "category_name": "Food",
+          "category_total_discount_amount": 60.0,
+          "category_total_discount_quantity": 3,
+          "category_total_gross_amount": 650.0,
+          "category_total_net_amount": 590.0,
+          "category_total_quantity": 4,
+          "items": [
+            {
+              "discount_amount": 0.0,
+              "discount_quantity": 0,
+              "gross_amount": 200.0,
+              "item_code": "BREAD",
+              "item_name": "Bread",
+              "net_amount": 200.0,
+              "quantity": 1
+            },
+            {
+              "discount_amount": 60.0,
+              "discount_quantity": 3,
+              "gross_amount": 450.0,
+              "item_code": "RICE",
+              "item_name": "Rice",
+              "net_amount": 390.0,
+              "quantity": 3
+            }
+          ]
+        }
+      ],
+      "journal_text": "店舗名 STORE388                 \nレジNo. 38                  責# \n2026年12月01日 21:00            \n                                \n 【商品別売上レポート( 速報 )】 \n                                \n営業日付 2026-12-01             \n--------------------------------\nDrinks                          \n  Tea           2点        240円\n小計            2点        240円\n                                \nFood                            \n  Bread         1点        200円\n  Rice          3点        450円\n    値引        3点        -60円\n小計            4点        590円\n                                \n--------------------------------\n合計            6点        830円\n                                \n売上計: 890円                   \n値引計: 60円                    \n差引計: 830円                   \n--------------------------------\nレシートNo. ------              \n",
+      "missing_count": null,
+      "missing_ranges": null,
+      "open_counter": null,
+      "receipt_text": "{\"schemaVersion\": \"1.0\", \"metadata\": {\"documentType\": \"receipt\", \"tenantId\": \"T388COUNTS\", \"storeCode\": \"STORE388\", \"terminalNo\": 38, \"businessDate\": \"2026-12-01\", \"generatedAt\": \"2026-12-01T21:00:00+09:00\", \"locale\": \"ja-JP\", \"charsPerLine\": 32}, \"elements\": [{\"type\": \"text\", \"value\": \"店舗名 STORE388\", \"align\": \"left\"}, {\"type\": \"columns\", \"columns\": [{\"slot\": \"left\", \"value\": \"レジNo. 38\"}, {\"slot\": \"right\", \"value\": \"責# \"}]}, {\"type\": \"text\", \"value\": \"2026年12月01日 21:00\", \"align\": \"left\"}, {\"type\": \"text\", \"value\": \" \", \"align\": \"center\"}, {\"type\": \"text\", \"value\": \"【商品別売上レポート( 速報 )】\", \"align\": \"center\"}, {\"type\": \"text\", \"value\": \" \", \"align\": \"center\"}, {\"type\": \"text\", \"value\": \"営業日付 2026-12-01\", \"align\": \"left\"}, {\"type\": \"ruledLine\", \"char\": \"-\"}, {\"type\": \"text\", \"value\": \"Drinks\", \"align\": \"left\"}, {\"type\": \"columns\", \"columns\": [{\"slot\": \"left\", \"value\": \"  Tea\"}, {\"slot\": \"right\", \"value\": \"  2点        240円\"}]}, {\"type\": \"columns\", \"columns\": [{\"slot\": \"left\", \"value\": \"小計\"}, {\"slot\": \"right\", \"value\": \"    2点        240円\"}]}, {\"type\": \"text\", \"value\": \"\", \"align\": \"left\"}, {\"type\": \"text\", \"value\": \"Food\", \"align\": \"left\"}, {\"type\": \"columns\", \"columns\": [{\"slot\": \"left\", \"value\": \"  Bread\"}, {\"slot\": \"right\", \"value\": \"  1点        200円\"}]}, {\"type\": \"columns\", \"columns\": [{\"slot\": \"left\", \"value\": \"  Rice\"}, {\"slot\": \"right\", \"value\": \"  3点        450円\"}]}, {\"type\": \"columns\", \"columns\": [{\"slot\": \"left\", \"value\": \"    値引\"}, {\"slot\": \"right\", \"value\": \"  3点        -60円\"}]}, {\"type\": \"columns\", \"columns\": [{\"slot\": \"left\", \"value\": \"小計\"}, {\"slot\": \"right\", \"value\": \"    4点        590円\"}]}, {\"type\": \"text\", \"value\": \"\", \"align\": \"left\"}, {\"type\": \"ruledLine\", \"char\": \"-\"}, {\"type\": \"columns\", \"columns\": [{\"slot\": \"left\", \"value\": \"合計\"}, {\"slot\": \"right\", \"value\": \"    6点        830円\"}]}, {\"type\": \"text\", \"value\": \"\", \"align\": \"left\"}, {\"type\": \"text\", \"value\": \"売上計: 890円\", \"align\": \"left\"}, {\"type\": \"text\", \"value\": \"値引計: 60円\", \"align\": \"left\"}, {\"type\": \"text\", \"value\": \"差引計: 830円\", \"align\": \"left\"}, {\"type\": \"ruledLine\", \"char\": \"-\"}, {\"type\": \"text\", \"value\": \"レシートNo. ------\", \"align\": \"left\"}]}",
+      "report_scope": "flash",
+      "report_type": "item",
+      "staff": null,
+      "store_code": "STORE388",
+      "store_name": "STORE388",
+      "tenant_id": "T388COUNTS",
+      "terminal_no": 38,
+      "total_discount_amount": 60.0,
+      "total_discount_quantity": 3,
+      "total_gross_amount": 890.0,
+      "total_net_amount": 830.0,
+      "total_quantity": 6
+    },
+    "promotion": {
+      "business_counter": null,
+      "business_date": "2026-12-01",
+      "business_date_from": null,
+      "business_date_to": null,
+      "journal_text": "=== PROMOTION REPORT ===\nStore: STORE388\nDate: 2026-12-01\n\nPromotion Performance:\n----------------------------------------\nRICEPROMO: 3 items, -60\n----------------------------------------\nTotal Discount: -60\nTotal Items: 3\n",
+      "missing_count": null,
+      "missing_ranges": null,
+      "open_counter": null,
+      "promotions": [
+        {
+          "discount_amount": 60.0,
+          "gross_amount": 450.0,
+          "net_amount": 390.0,
+          "promotion_code": "RICEPROMO",
+          "promotion_type": "item_promo",
+          "quantity": 3
+        }
+      ],
+      "receipt_text": "=== PROMOTION REPORT ===\nStore: STORE388\nDate: 2026-12-01\n\nPromotion Performance:\n----------------------------------------\nRICEPROMO: 3 items, -60\n----------------------------------------\nTotal Discount: -60\nTotal Items: 3\n",
+      "report_scope": "flash",
+      "report_type": "promotion",
+      "staff": null,
+      "store_code": "STORE388",
+      "store_name": "STORE388",
+      "tenant_id": "T388COUNTS",
+      "terminal_no": 38,
+      "total_discount_amount": 60.0,
+      "total_gross_amount": 450.0,
+      "total_net_amount": 390.0,
+      "total_quantity": 3
+    }
+  }
+}

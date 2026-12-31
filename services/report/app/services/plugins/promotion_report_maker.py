@@ -11,6 +11,15 @@ from app.models.documents.promotion_report_document import PromotionReportDocume
 from app.enums.transaction_type import TransactionType
 from app.services.report_plugin_interface import IReportPlugin
 from app.services.plugins.report_scope import scope_of, scope_pipeline
+from app.services.plugins.transaction_counts import (
+    COUNT_FIELD_NAMES,
+    ROW_TRANSACTIONS,
+    TransactionCounts,
+    count_fields,
+    report_counts,
+    tally_stages,
+    whole_result,
+)
 from app.services.report_merge import merge_promotion, merged_document
 
 logger = logging.getLogger(__name__)
@@ -115,6 +124,13 @@ class PromotionReportMaker(IReportPlugin):
         promotion_results = await self.tran_repository.execute_pipeline(pipeline)
         logger.info(f"Promotion report results: {promotion_results}")
 
+        # Each transaction once in the total, over the rows this result holds (#388)
+        total_counts = await self._count_total(
+            match_stage=pipeline[0],
+            results=promotion_results,
+            whole=whole_result(promotion_results, limit, page, unbounded),
+        )
+
         # Create promotion report items
         promotions = self._create_promotion_items(promotion_results)
         logger.debug(f"Created {len(promotions)} promotion items")
@@ -124,7 +140,6 @@ class PromotionReportMaker(IReportPlugin):
         total_discount_amount = sum(promo.discount_amount for promo in promotions)
         total_net_amount = sum(promo.net_amount for promo in promotions)
         total_quantity = sum(promo.quantity for promo in promotions)
-        total_transaction_count = sum(promo.transaction_count for promo in promotions)
 
         # Create promotion report document
         return_doc = PromotionReportDocument(
@@ -144,7 +159,9 @@ class PromotionReportMaker(IReportPlugin):
             total_discount_amount=total_discount_amount,
             total_net_amount=total_net_amount,
             total_quantity=total_quantity,
-            total_transaction_count=total_transaction_count,
+            total_transaction_count=total_counts.net,
+            total_sales_transaction_count=total_counts.sales,
+            total_return_transaction_count=total_counts.returns,
             generate_date_time=get_app_time_str(),
             staff=None,
         )
@@ -226,25 +243,10 @@ class PromotionReportMaker(IReportPlugin):
         # Create pipeline
         pipeline = [
             {"$match": match_dict},
-            # Unwind line items
-            {"$unwind": "$line_items"},
-            # Exclude cancelled line items, as the item and category reports do.
-            # Cancelling a line only sets is_cancelled; its quantity, amount and
-            # discounts stay in the tranlog, so without this the promotion report
-            # counts discounts the customer never received.
-            {"$match": {"line_items.is_cancelled": {"$ne": True}}},
-            # Unwind discounts on line items
-            {"$unwind": {"path": "$line_items.discounts", "preserveNullAndEmptyArrays": False}},
-            # Filter to only promotion discounts (those with promotion_code)
-            {
-                "$match": {
-                    "line_items.discounts.promotion_code": {"$exists": True, "$ne": None},
-                }
-            },
+            *self._discount_stages(),
             # Project necessary fields
             {
                 "$project": {
-                    "transaction_no": 1,
                     "transaction_type": 1,
                     "promotion_code": "$line_items.discounts.promotion_code",
                     "promotion_type": "$line_items.discounts.promotion_type",
@@ -264,9 +266,10 @@ class PromotionReportMaker(IReportPlugin):
                         "promotion_code": "$promotion_code",
                         "promotion_type": "$promotion_type",
                     },
+                    # Each transaction once, however many of its lines have the promotion (#388)
+                    "row_transactions": ROW_TRANSACTIONS,
                     "transactions": {
                         "$push": {
-                            "transaction_no": "$transaction_no",
                             "transaction_type": "$transaction_type",
                             "quantity": "$quantity",
                             "amount": "$amount",
@@ -364,13 +367,7 @@ class PromotionReportMaker(IReportPlugin):
                             }
                         }
                     },
-                    "transaction_count": {
-                        "$size": {
-                            "$setUnion": [
-                                {"$map": {"input": "$transactions", "as": "t", "in": "$$t.transaction_no"}}
-                            ]
-                        }
-                    },
+                    **count_fields(),
                 }
             },
             # Calculate net amount
@@ -382,7 +379,7 @@ class PromotionReportMaker(IReportPlugin):
                     "discount_amount": 1,
                     "net_amount": {"$subtract": ["$gross_amount", "$discount_amount"]},
                     "quantity": 1,
-                    "transaction_count": 1,
+                    **{field: 1 for field in COUNT_FIELD_NAMES},
                 }
             },
         ]
@@ -402,6 +399,62 @@ class PromotionReportMaker(IReportPlugin):
         pipeline.append({"$limit": limit})
 
         return pipeline
+
+    @staticmethod
+    def _discount_stages() -> List[Dict[str, Any]]:
+        """The stages after the $match that leave one document per promotion discount the report counts."""
+        return [
+            # Unwind line items
+            {"$unwind": "$line_items"},
+            # Exclude cancelled line items, as the item and category reports do.
+            # Cancelling a line only sets is_cancelled; its quantity, amount and
+            # discounts stay in the tranlog, so without this the promotion report
+            # counts discounts the customer never received.
+            {"$match": {"line_items.is_cancelled": {"$ne": True}}},
+            # Unwind discounts on line items
+            {"$unwind": {"path": "$line_items.discounts", "preserveNullAndEmptyArrays": False}},
+            # Filter to only promotion discounts (those with promotion_code)
+            {
+                "$match": {
+                    "line_items.discounts.promotion_code": {"$exists": True, "$ne": None},
+                }
+            },
+        ]
+
+    async def _count_total(self, match_stage: Dict[str, Any], results: list[dict], whole: bool) -> TransactionCounts:
+        """
+        The transaction counts of the report total (#388)
+
+        The total covers the rows the result holds, as the other totals do: a
+        page counts the transactions of its own promotions.
+
+        Args:
+            match_stage: The report pipeline's $match, settlement scope included
+            results: The report pipeline's rows
+            whole: True when the rows are every promotion, so no narrowing is needed
+
+        Returns:
+            The total's counts
+        """
+        if not results:
+            return TransactionCounts()
+        pipeline = [match_stage, *self._discount_stages()]
+        if not whole:
+            pipeline.append(
+                {
+                    "$match": {
+                        "$or": [
+                            {
+                                "line_items.discounts.promotion_code": r.get("promotion_code"),
+                                "line_items.discounts.promotion_type": r.get("promotion_type"),
+                            }
+                            for r in results
+                        ]
+                    }
+                }
+            )
+        pipeline.extend(tally_stages())
+        return report_counts(await self.tran_repository.execute_pipeline(pipeline))
 
     def _create_promotion_items(
         self, results: list[dict]
@@ -426,6 +479,8 @@ class PromotionReportMaker(IReportPlugin):
                 net_amount=result.get("net_amount", 0.0),
                 quantity=result.get("quantity", 0),
                 transaction_count=result.get("transaction_count", 0),
+                sales_transaction_count=result.get("sales_transaction_count", 0),
+                return_transaction_count=result.get("return_transaction_count", 0),
             )
             promotions.append(promotion_item)
 

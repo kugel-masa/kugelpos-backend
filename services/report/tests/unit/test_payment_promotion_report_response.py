@@ -35,10 +35,10 @@ def test_the_promotion_report_response_is_camel_case_with_its_rows():
         shard_key="T1_S1", tenant_id="T1", store_code="S1", report_scope="flash",
         promotions=[PromotionReportDocument.PromotionReportItem(
             promotion_code="P1", promotion_type="category_discount", gross_amount=1000.0, discount_amount=100.0,
-            net_amount=900.0, quantity=3, transaction_count=2,
+            net_amount=900.0, quantity=3, transaction_count=2, sales_transaction_count=3, return_transaction_count=1,
         )],
         total_gross_amount=1000.0, total_discount_amount=100.0, total_net_amount=900.0,
-        total_quantity=3, total_transaction_count=2,
+        total_quantity=3, total_transaction_count=2, total_sales_transaction_count=3, total_return_transaction_count=1,
     )
 
     data = SchemasTransformerV1().transform_promotion_report_response(doc).model_dump(by_alias=True)
@@ -46,8 +46,10 @@ def test_the_promotion_report_response_is_camel_case_with_its_rows():
     assert data["promotions"] == [{
         "promotionCode": "P1", "promotionType": "category_discount", "grossAmount": 1000.0,
         "discountAmount": 100.0, "netAmount": 900.0, "quantity": 3, "transactionCount": 2,
+        "salesTransactionCount": 3, "returnTransactionCount": 1,
     }]
     assert (data["totalGrossAmount"], data["totalTransactionCount"], data["reportType"]) == (1000.0, 2, "promotion")
+    assert (data["totalSalesTransactionCount"], data["totalReturnTransactionCount"]) == (3, 1)
     assert not {"shardKey", "etag", "createdAt", "updatedAt", "shard_key"} & set(data)
 
 
