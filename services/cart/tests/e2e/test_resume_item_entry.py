@@ -271,3 +271,65 @@ async def test_resume_item_entry_clears_all_payments(
     # Verify all payments are cleared
     assert len(cart_data["payments"]) == 0
     assert cart_data["balanceAmount"] == cart_data["totalAmountWithTax"]
+
+
+@pytest.mark.asyncio
+async def test_resume_item_entry_clears_the_change_of_a_cleared_payment(
+    async_client: AsyncClient,
+    terminal_api_key: str,
+    terminal_id: str,
+    create_cart_data: dict,
+    add_item_data: dict,
+):
+    """The change an overpayment left is cleared with the payment (issue #375),
+    so it is not carried into the transaction that is billed afterwards."""
+    headers = {"x-api-key": terminal_api_key}
+
+    response = await async_client.post(
+        f"/api/v1/carts?terminal_id={terminal_id}", json=create_cart_data, headers=headers
+    )
+    assert response.status_code == 201
+    cart_id = response.json()["data"]["cartId"]
+
+    response = await async_client.post(
+        f"/api/v1/carts/{cart_id}/lineItems?terminal_id={terminal_id}", json=[add_item_data], headers=headers
+    )
+    assert response.status_code == 200
+
+    response = await async_client.post(f"/api/v1/carts/{cart_id}/subtotal?terminal_id={terminal_id}", headers=headers)
+    assert response.status_code == 200
+    balance = response.json()["data"]["balanceAmount"]
+
+    # Overpay in cash, which leaves change on the cart
+    response = await async_client.post(
+        f"/api/v1/carts/{cart_id}/payments?terminal_id={terminal_id}",
+        json=[{"paymentCode": "01", "amount": int(balance) + 1000, "detail": ""}],
+        headers=headers,
+    )
+    assert response.status_code == 200
+    assert response.json()["data"]["changeAmount"] > 0
+
+    response = await async_client.post(
+        f"/api/v1/carts/{cart_id}/resume-item-entry?terminal_id={terminal_id}", headers=headers
+    )
+    assert response.status_code == 200
+    cart_data = response.json()["data"]
+    assert len(cart_data["payments"]) == 0
+    assert cart_data["changeAmount"] == 0
+
+    # Pay the exact amount and bill: the transaction carries no change
+    response = await async_client.post(f"/api/v1/carts/{cart_id}/subtotal?terminal_id={terminal_id}", headers=headers)
+    assert response.status_code == 200
+    balance = response.json()["data"]["balanceAmount"]
+    response = await async_client.post(
+        f"/api/v1/carts/{cart_id}/payments?terminal_id={terminal_id}",
+        json=[{"paymentCode": "01", "amount": balance, "detail": ""}],
+        headers=headers,
+    )
+    assert response.status_code == 200
+    response = await async_client.post(f"/api/v1/carts/{cart_id}/bill?terminal_id={terminal_id}", headers=headers)
+    assert response.status_code == 200
+    cart_data = response.json()["data"]
+    assert cart_data["cartStatus"] == CartStatus.Completed.value
+    assert cart_data["changeAmount"] == 0
+    assert cart_data["depositAmount"] == cart_data["totalAmountWithTax"]

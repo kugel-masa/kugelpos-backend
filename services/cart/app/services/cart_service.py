@@ -1140,8 +1140,10 @@ class CartService(ICartService):
         # Check if the event can be accepted in the current state
         self.state_manager.check_event_sequence(self)
 
-        # Clear payment information
+        # Clear payment information, and the change a cleared payment left: it
+        # would otherwise stay on the cart and be carried into the transaction
         cart_doc.payments = []
+        cart_doc.sales.change_amount = 0.0
 
         # Recalculate subtotal to update balance
         cart_doc = await self.__subtotal_async(cart_doc)
