@@ -1696,7 +1696,12 @@ class TranService:
             raise InternalErrorException(message, logger, e) from e
 
     async def _update_delivery_status_internal_async(
-        self, event_id: str, status: str, service_name: str = None, message: str = None
+        self,
+        event_id: str,
+        status: str,
+        service_name: str = None,
+        message: str = None,
+        tenant_id: str | None = None,
     ) -> bool:
         """
         Update the delivery status of a transaction log.
@@ -1705,6 +1710,7 @@ class TranService:
             event_id: The event ID of the transaction log
             status: The new delivery status (published/delivered/partially_delivered/failed)
             service_name: Optional name of the service to update status for. If None, updates the overall status
+            tenant_id: Tenant the document must belong to. Required with service_name (issue #391)
 
         Returns:
             bool: True if the update was successful, False otherwise
@@ -1715,7 +1721,11 @@ class TranService:
         try:
             if service_name:
                 result = await self.tranlog_delivery_status_repo.update_service_status(
-                    event_id=event_id, service_name=service_name, status=status, message=message
+                    event_id=event_id, service_name=service_name, status=status, message=message, tenant_id=tenant_id
+                )
+            elif tenant_id is not None:
+                result = await self.tranlog_delivery_status_repo.update_delivery_status(
+                    event_id=event_id, status=status, tenant_id=tenant_id
                 )
             else:
                 result = await self.tranlog_delivery_status_repo.update_delivery_status(
@@ -1730,6 +1740,11 @@ class TranService:
         """
         Update the delivery status of a transaction log.
 
+        A consumer's acknowledgement. Every read and write is held to the tenant of
+        this service's terminal, which the endpoint has bound to the caller's token:
+        the collection is shared by all tenants, and an event_id of another tenant's
+        log must not match (issue #391).
+
         Args:
             event_id: The event ID of the transaction log
             status: The new delivery status (published/delivered/partially_delivered/failed)
@@ -1738,13 +1753,16 @@ class TranService:
         Returns:
             None
         """
+        tenant_id = self.terminal_info.tenant_id
         # update service status
         await self._update_delivery_status_internal_async(
-            event_id=event_id, status=status, service_name=service_name, message=message
+            event_id=event_id, status=status, service_name=service_name, message=message, tenant_id=tenant_id
         )
 
         # Check if the status for all services is "received"
-        delivery_status = await self.tranlog_delivery_status_repo.find_by_event_id(event_id=event_id)
+        delivery_status = await self.tranlog_delivery_status_repo.find_by_event_id(
+            event_id=event_id, tenant_id=tenant_id
+        )
         if delivery_status is not None:
             # Check if all services have been received
             all_services_received = all(service.status == "received" for service in delivery_status.services)
@@ -1754,13 +1772,19 @@ class TranService:
             all_services_failed = all(service.status == "failed" for service in delivery_status.services)
             if all_services_received:
                 # Update overall delivery status to "delivered"
-                await self._update_delivery_status_internal_async(event_id=event_id, status="delivered")
+                await self._update_delivery_status_internal_async(
+                    event_id=event_id, status="delivered", tenant_id=tenant_id
+                )
             elif any_service_received:
                 # Update overall delivery status to "partially_delivered"
-                await self._update_delivery_status_internal_async(event_id=event_id, status="partially_delivered")
+                await self._update_delivery_status_internal_async(
+                    event_id=event_id, status="partially_delivered", tenant_id=tenant_id
+                )
             elif all_services_failed:
                 # Update overall delivery status to "failed"
-                await self._update_delivery_status_internal_async(event_id=event_id, status="failed")
+                await self._update_delivery_status_internal_async(
+                    event_id=event_id, status="failed", tenant_id=tenant_id
+                )
         else:
             message = f"Delivery status not found for event_id: {event_id}"
             raise InternalErrorException(message, logger)

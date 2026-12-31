@@ -3097,7 +3097,7 @@
     "/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}/transactions/{transaction_no}/delivery-status": {
       "post": {
         "summary": "Notify Delivery Status",
-        "description": "Notify the delivery status of a transaction.\n\nUpdates the delivery status of a specific transaction based on the provided information.\nThe terminal making this request must be in the same store as the original transaction.\n\nArgs:\n    delivery_status: Delivery status update request containing event ID, service, status, and optional message\n    tenant_id: The tenant ID in the path\n    store_code: The store code of the transaction\n    terminal_no: The terminal number of the transaction\n    tran_service: Injected transaction service\n\nReturns:\n    API response with the updated delivery status\n\nRaises:\n    InvalidRequestDataException: If tenant_id doesn't match the authenticated terminal\n    HTTPException: If the transaction is not found or cannot be updated",
+        "description": "Notify the delivery status of a transaction.\n\nA consumer of the transaction log (report, journal, stock) records that it has\nreceived or failed to process the log. Once every consumer has received it, the\nlog is marked delivered and is no longer republished.\n\nThe request must carry a service token (Authorization: Bearer) for the tenant\nof the log, and `service` in the body must be the service named in the token.\nPUBSUB_NOTIFY_API_KEY is not accepted on this endpoint.\n\n- 401: no service token (PUBSUB_NOTIFY_API_KEY alone, or no credential)\n- 400: `tenant_id` in the path differs from the token's tenant\n- 403: `service` in the body differs from the token's service\n\nOnly the log of the token's tenant is updated: an `event_id` of another tenant's log does not match.\n\nArgs:\n    delivery_status: Delivery status update request containing event ID, service, status, and optional message\n    tenant_id: The tenant ID in the path\n    store_code: The store code of the transaction\n    terminal_no: The terminal number of the transaction\n    tran_service: Injected transaction service\n\nReturns:\n    API response with the updated delivery status\n\nRaises:\n    HTTPException: 401 without a service token, 404 if the terminal is not found\n    DeliveryAckTenantMismatchException: 400 if tenant_id differs from the token\n    DeliveryAckServiceMismatchException: 403 if the body's service differs from the token",
         "operationId": "notify_delivery_status_api_v1_tenants__tenant_id__stores__store_code__terminals__terminal_no__transactions__transaction_no__delivery_status_post",
         "security": [
           {
@@ -3182,6 +3182,22 @@
                   "code": 401,
                   "message": "Unauthorized",
                   "data": "401:Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "code": 403,
+                  "message": "Forbidden",
+                  "data": "403:Forbidden"
                 },
                 "schema": {
                   "$ref": "#/components/schemas/ApiResponse"
