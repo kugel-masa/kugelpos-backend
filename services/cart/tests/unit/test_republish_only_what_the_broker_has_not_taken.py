@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from kugel_common.utils.misc import get_app_time
 
 from app.models.documents.tranlog_delivery_status_document import TranlogDeliveryStatus
 from tests.unit.test_tran_service import _make_tran_service
@@ -43,7 +44,7 @@ def _status(status: str, minutes_old: int, warning_sent_at=None, **fields) -> Tr
     )
 
 
-async def _run(*statuses, read_up_to=None, claimed=True, claim_warning=True):
+async def _run(*statuses, read_up_to=None, claimed=True, claim_warning=True, claim_publish=True):
     svc = _make_tran_service()
     repo = svc.tranlog_delivery_status_repo
     repo.find_pending_deliveries = AsyncMock(return_value=list(statuses))
@@ -53,6 +54,7 @@ async def _run(*statuses, read_up_to=None, claimed=True, claim_warning=True):
     repo.find_latest_received_published_at = AsyncMock(return_value=read_up_to)
     repo.claim_republish = AsyncMock(return_value=claimed)
     repo.mark_republished = AsyncMock(return_value=True)
+    repo.claim_publish = AsyncMock(return_value=claim_publish)
     with patch("app.services.tran_service.send_warning_notification", new_callable=AsyncMock) as warn:
         await svc.republish_undelivered_tranlog_async()
     return svc, repo, warn
@@ -141,6 +143,7 @@ async def test_a_failure_to_claim_the_warning_skips_the_warning_not_the_republis
     repo = svc.tranlog_delivery_status_repo
     repo.find_pending_deliveries = AsyncMock(return_value=[_status("publish_failed", 180)])
     repo.update_delivery_status = AsyncMock(return_value=True)
+    repo.claim_publish = AsyncMock(return_value=True)
     repo.mark_handed_off = AsyncMock(return_value=True)
     repo.claim_warning = AsyncMock(side_effect=RuntimeError("db down"))
     with patch("app.services.tran_service.send_warning_notification", new_callable=AsyncMock) as warn:
@@ -326,3 +329,22 @@ async def test_a_tranlog_past_the_interval_is_republished_not_warned_about_whate
 
     svc.pubsub_manager.publish_message_async.assert_awaited_once()
     warn.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", ["pending", "publish_failed"])
+async def test_only_the_process_holding_the_publish_claim_sends_it(status):
+    """Issue #297: the job runs in every process, and each used to send every tranlog."""
+    svc, repo, _ = await _run(_status(status, 10), claim_publish=False)
+
+    svc.pubsub_manager.publish_message_async.assert_not_awaited()
+    repo.claim_publish.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_the_publish_claim_ends_before_the_next_run():
+    before = get_app_time()
+    _, repo, _ = await _run(_status("pending", 10))
+
+    lasts = repo.claim_publish.await_args.kwargs["until"] - before
+    assert timedelta(minutes=4) < lasts < timedelta(minutes=5)

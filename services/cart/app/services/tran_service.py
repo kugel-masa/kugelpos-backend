@@ -1789,6 +1789,9 @@ class TranService:
         see ``_republish_if_skipped_async``. A consumer that has acknowledged nothing
         later is down, and the queue still holds the tranlog for it.
 
+        The job runs in every process, one per uvicorn worker and replica. Only the
+        one that claims a tranlog sends it (``claim_publish``, issue #297).
+
         A tranlog still not delivered after ``UNDELIVERED_CHECK_FAILED_PERIOD_IN_MINUTES``
         raises one warning, whatever its status. The status is no longer overwritten
         with "failed", which mixed up "never reached the broker" and "not acknowledged".
@@ -1809,6 +1812,9 @@ class TranService:
         now = get_app_time()
         # How far each consumer has read, looked up once per run and only when needed.
         read_up_to: dict[str, datetime | None] = {}
+        # A little short of the next run: an expiry of one whole interval falls on the
+        # moment that run claims, and missing it would skip the run (issue #297).
+        claim_until = now + 0.9 * timedelta(minutes=settings.UNDELIVERED_CHECK_INTERVAL_IN_MINUTES)
         for status in undelivered_tranlog_status_list:
             # Check if all services have been received
             all_services_received = all(service.status == "received" for service in status.services)
@@ -1856,6 +1862,9 @@ class TranService:
                 # The broker holds it; a republish on every run would only add copies.
                 # Only a tranlog a consumer has read past is sent, once.
                 await self._republish_if_skipped_async(status, now=now, read_up_to=read_up_to)
+                continue
+            if not await self.tranlog_delivery_status_repo.claim_publish(event_id=status.event_id, until=claim_until):
+                # Another process is sending it, or the broker has it by now (issue #297)
                 continue
             logger.debug(
                 f"Republishing tranlog: event_id->{status.event_id}, tenant_id->{status.tenant_id}, transaction_no->{status.transaction_no}"
