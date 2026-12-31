@@ -1,0 +1,17 @@
+#!/bin/sh
+# Stop a push that contains a blocked term. The list lives outside the
+# repository, in BLOCKED_TERMS_FILE or the default path below. If the list or
+# the checker is missing, the push is stopped.
+terms_file="${BLOCKED_TERMS_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/kugelpos/blocked-terms.txt}"
+checker="$(git rev-parse --show-toplevel)/scripts/check_blocked_terms.py"
+
+if [ ! -r "$terms_file" ]; then
+    echo "pre-push: blocked-terms list not found or not readable: $terms_file" >&2
+    echo "pre-push: push stopped. Set BLOCKED_TERMS_FILE or create the file." >&2
+    exit 1
+fi
+if [ ! -f "$checker" ]; then
+    echo "pre-push: $checker not found in this checkout; push stopped." >&2
+    exit 1
+fi
+exec python3 "$checker" --terms-file "$terms_file" push "$@"
