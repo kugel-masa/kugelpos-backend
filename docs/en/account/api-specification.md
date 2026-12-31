@@ -105,14 +105,13 @@ tenant does not exist yet, and was open to anyone.
 
 **Response:**
 
-**data Field:** `UserAccountInDB`
+**data Field:** `UserAccountResponse`
 
 | Field | Type | Required | Description |
 |------------|------|------|------|
 | `username` | string | Yes | - |
 | `password` | string | Yes | - |
 | `tenantId` | string | Yes | - |
-| `hashedPassword` | string | Yes | - |
 | `isSuperuser` | boolean | No | - |
 | `isActive` | boolean | No | - |
 | `createdAt` | string | Yes | - |
@@ -133,7 +132,6 @@ tenant does not exist yet, and was open to anyone.
     "username": "string",
     "password": "string",
     "tenantId": "string",
-    "hashedPassword": "string",
     "isSuperuser": false,
     "isActive": true,
     "createdAt": "2025-01-01T00:00:00Z",
@@ -178,14 +176,13 @@ This endpoint is protected and can only be called by authenticated superusers
 
 **Response:**
 
-**data Field:** `UserAccountInDB`
+**data Field:** `UserAccountResponse`
 
 | Field | Type | Required | Description |
 |------------|------|------|------|
 | `username` | string | Yes | - |
 | `password` | string | Yes | - |
 | `tenantId` | string | Yes | - |
-| `hashedPassword` | string | Yes | - |
 | `isSuperuser` | boolean | No | - |
 | `isActive` | boolean | No | - |
 | `createdAt` | string | Yes | - |
@@ -206,7 +203,6 @@ This endpoint is protected and can only be called by authenticated superusers
     "username": "string",
     "password": "string",
     "tenantId": "string",
-    "hashedPassword": "string",
     "isSuperuser": false,
     "isActive": true,
     "createdAt": "2025-01-01T00:00:00Z",

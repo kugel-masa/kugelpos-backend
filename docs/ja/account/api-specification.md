@@ -99,14 +99,13 @@
 
 **レスポンス:**
 
-**dataフィールド:** `UserAccountInDB`
+**dataフィールド:** `UserAccountResponse`
 
 | フィールド | 型 | 必須 | 説明 |
 |------------|------|------|------|
 | `username` | string | Yes | - |
 | `password` | string | Yes | - |
 | `tenantId` | string | Yes | - |
-| `hashedPassword` | string | Yes | - |
 | `isSuperuser` | boolean | No | - |
 | `isActive` | boolean | No | - |
 | `createdAt` | string | Yes | - |
@@ -127,7 +126,6 @@
     "username": "string",
     "password": "string",
     "tenantId": "string",
-    "hashedPassword": "string",
     "isSuperuser": false,
     "isActive": true,
     "createdAt": "2025-01-01T00:00:00Z",
@@ -170,14 +168,13 @@
 
 **レスポンス:**
 
-**dataフィールド:** `UserAccountInDB`
+**dataフィールド:** `UserAccountResponse`
 
 | フィールド | 型 | 必須 | 説明 |
 |------------|------|------|------|
 | `username` | string | Yes | - |
 | `password` | string | Yes | - |
 | `tenantId` | string | Yes | - |
-| `hashedPassword` | string | Yes | - |
 | `isSuperuser` | boolean | No | - |
 | `isActive` | boolean | No | - |
 | `createdAt` | string | Yes | - |
@@ -198,7 +195,6 @@
     "username": "string",
     "password": "string",
     "tenantId": "string",
-    "hashedPassword": "string",
     "isSuperuser": false,
     "isActive": true,
     "createdAt": "2025-01-01T00:00:00Z",
