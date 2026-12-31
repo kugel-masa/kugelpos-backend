@@ -21,6 +21,7 @@ from app.exceptions import (
     BalanceZeroException,
     BalanceGreaterThanZeroException,
     StrategyPluginException,
+    BadRequestBodyException,
 )
 from kugel_common.exceptions import EventBadSequenceException, NotFoundException, ServiceException
 from app.models.documents.promotion_master_document import PromotionMasterDocument
@@ -686,6 +687,49 @@ class TestCartServicePaymentVariant:
 
         assert strategy.pay.await_args.kwargs["variant_code"] is None
         assert cart.payments[-1].variant_code is None
+
+
+class TestCartServicePaymentAmount:
+    """A sale's payment takes money in: an amount of zero or less is refused, with nothing recorded."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("amount", [0, -1, -1000])
+    async def test_an_amount_not_above_zero_is_refused(self, amount):
+        cart = _make_cart_doc(status="Paying", balance=1000.0)
+        svc = _build_service(cart_doc=cart)
+        svc.state_manager.set_state(CartStatus.Paying.value)
+        strategy = TestCartServicePaymentVariant._recording_strategy("01", cart)
+        svc.payment_strategies = [strategy]
+
+        with pytest.raises(BadRequestBodyException):
+            await svc.add_payment_to_cart_async([{"payment_code": "01", "amount": amount, "detail": None}])
+
+        strategy.pay.assert_not_awaited()
+        svc.cart_repo.cache_cart_async.assert_not_awaited()
+        assert cart.payments == []
+        assert cart.balance_amount == 1000.0
+
+    @pytest.mark.asyncio
+    async def test_one_bad_amount_refuses_the_whole_request(self):
+        """The good payment before it is not recorded either."""
+        cart = _make_cart_doc(status="Paying", balance=1000.0)
+        svc = _build_service(cart_doc=cart)
+        svc.state_manager.set_state(CartStatus.Paying.value)
+        strategy = TestCartServicePaymentVariant._recording_strategy("01", cart)
+        svc.payment_strategies = [strategy]
+
+        with pytest.raises(BadRequestBodyException):
+            await svc.add_payment_to_cart_async(
+                [
+                    {"payment_code": "01", "amount": 500, "detail": None},
+                    {"payment_code": "01", "amount": -500, "detail": None},
+                ]
+            )
+
+        strategy.pay.assert_not_awaited()
+        svc.cart_repo.cache_cart_async.assert_not_awaited()
+        assert cart.payments == []
+        assert cart.balance_amount == 1000.0
 
 
 class TestCartServiceBill:

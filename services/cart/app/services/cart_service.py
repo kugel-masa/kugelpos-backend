@@ -43,6 +43,7 @@ from app.exceptions import (
     CartScopeViolationException,
     FinalizeNumberingRequiredException,
     CartStoreUnavailableException,
+    BadRequestBodyException,
 )
 from app.models.repositories.cart_repository import CartRepository
 from app.models.repositories.cart_restore_log_repository import CartRestoreLogRepository
@@ -937,6 +938,18 @@ class CartService(ICartService):
         if cart_doc.balance_amount == 0:
             message = f"The balance is equal to 0, cart_id: {self.cart_id}, balance: {cart_doc.balance_amount}, payments: {add_payment_list}"
             raise BalanceZeroException(message, logger)
+
+        # A sale's payment takes money in. An amount of zero or less would raise
+        # the balance or record an empty tender, so refuse the whole request
+        # before any payment is recorded.
+        for add_payment in add_payment_list:
+            amount = add_payment.get("amount")
+            if amount is None or amount <= 0:
+                message = (
+                    f"Payment amount must be greater than 0: payment_code->{add_payment.get('payment_code')}, "
+                    f"amount->{amount}"
+                )
+                raise BadRequestBodyException(message, logger)
 
         # Find every payment's strategy and decide its variant (issue #311) before
         # any strategy runs: a refused variant then refuses the whole request with

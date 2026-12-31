@@ -1075,6 +1075,9 @@ Add payments to a cart.
 
 Processes one or more payment methods against the cart.
 
+Every payment amount must be greater than 0. If any amount is 0 or less,
+the whole request is refused with 400 and no payment is recorded.
+
 **パスパラメータ:**
 
 | パラメータ | 型 | 必須 | 説明 |
