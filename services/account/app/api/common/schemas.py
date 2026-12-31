@@ -60,6 +60,22 @@ class BaseUserAccountInDB(BaseUserAccount):
     last_login: Optional[datetime] = None  # When the user last logged in
 
 
+class BaseUserAccountResponse(BaseUserAccount):
+    """
+    User account as a response returns it.
+
+    The stored account without hashed_password: a bcrypt hash can be cracked
+    offline, so it never leaves the database. password is always "*****".
+    """
+
+    tenant_id: str  # Tenant identifier
+    is_superuser: bool = False  # Whether the user has administrative privileges
+    is_active: bool = True  # Whether the account is active
+    created_at: datetime  # When the account was created
+    updated_at: Optional[datetime] = None  # When the account was last updated
+    last_login: Optional[datetime] = None  # When the user last logged in
+
+
 class BaseLoginResponse(BaseModel):  # Use BaseModel because no camelCase conversion needed
     """
     Response model for successful authentication.

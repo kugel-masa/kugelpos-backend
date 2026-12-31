@@ -11,7 +11,13 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-from app.api.common.schemas import BaseUserAccount, BaseUserAccountInDB, BaseLoginResponse, BaseSample
+from app.api.common.schemas import (
+    BaseUserAccount,
+    BaseUserAccountInDB,
+    BaseUserAccountResponse,
+    BaseLoginResponse,
+    BaseSample,
+)
 
 
 class UserAccount(BaseUserAccount):
@@ -33,6 +39,16 @@ class UserAccountInDB(BaseUserAccountInDB):
     Extends the BaseUserAccountInDB to maintain a clean separation between
     API versions while inheriting all the necessary database fields.
     This model represents the complete user account data as stored in MongoDB.
+    """
+
+    pass
+
+
+class UserAccountResponse(BaseUserAccountResponse):
+    """
+    User account model for registration responses.
+
+    Everything UserAccountInDB holds except hashed_password.
     """
 
     pass

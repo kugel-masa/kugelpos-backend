@@ -144,3 +144,43 @@ async def test_register_without_the_provisioning_key_is_refused(http_client, hea
         json={"username": "admin", "password": "admin"},
     )
     assert response.status_code == status.HTTP_401_UNAUTHORIZED, response.text
+
+
+@pytest.mark.asyncio
+async def test_registration_responses_do_not_carry_the_password_hash(http_client):
+    """Both registration responses keep password masked and leave the hash out
+    (issue #373): a bcrypt hash can be cracked offline."""
+    tenant_id = _new_tenant_id()
+    password = "admin-pw-" + uuid.uuid4().hex[:8]
+
+    response = await http_client.post(
+        "/api/v1/accounts/register",
+        headers=PROVISIONING_HEADERS,
+        json={"username": "admin", "password": password, "tenant_id": tenant_id},
+    )
+    assert response.status_code == status.HTTP_201_CREATED, response.text
+    data = response.json()["data"]
+    assert data["password"] == "*****"
+    assert "hashedPassword" not in data
+    assert "hashed_password" not in data
+    assert "$2" not in response.text  # no bcrypt hash anywhere in the body
+    assert password not in response.text
+
+    response = await http_client.post(
+        "/api/v1/accounts/token",
+        data={"username": "admin", "password": password, "client_id": tenant_id},
+    )
+    assert response.status_code == status.HTTP_200_OK, response.text
+    admin_token = response.json()["access_token"]
+
+    response = await http_client.post(
+        f"/api/v1/accounts/register/user?tenant_id={tenant_id}",
+        json={"username": "user-" + uuid.uuid4().hex[:6], "password": "user-pw"},
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert response.status_code == status.HTTP_201_CREATED, response.text
+    data = response.json()["data"]
+    assert data["password"] == "*****"
+    assert "hashedPassword" not in data
+    assert "hashed_password" not in data
+    assert "$2" not in response.text

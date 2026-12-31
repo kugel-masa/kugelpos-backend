@@ -23,7 +23,7 @@ from kugel_common.schemas.api_response import ApiResponse
 from kugel_common.utils.misc import get_app_time
 from kugel_common.utils.slack_notifier import send_info_notification
 from app.database import database_setup
-from app.api.v1.schemas import LoginResponse, UserAccount, UserAccountInDB
+from app.api.v1.schemas import LoginResponse, UserAccount, UserAccountInDB, UserAccountResponse
 from app.dependencies.auth import (
     get_password_hash,
     create_access_token,
@@ -119,7 +119,7 @@ async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(
 # API endpoint to register a superuser and create a new tenant
 @router.post(
     "/register",
-    response_model=ApiResponse[UserAccountInDB],
+    response_model=ApiResponse[UserAccountResponse],
     status_code=status.HTTP_201_CREATED,
     # Before the tenant ID is looked for or generated (issue #138)
     dependencies=[Depends(verify_tenant_provisioning_key)],
@@ -144,7 +144,8 @@ async def register_super_user(user: UserAccount, tenant_id: str = Depends(genera
         tenant_id: Generated or verified tenant ID from the dependency
 
     Returns:
-        ApiResponse[UserAccountInDB]: Response with the created user information
+        ApiResponse[UserAccountResponse]: Response with the created user information,
+        without the password hash
     """
     logger.info(f"register_super_user: user->{user.username} tenant_id->{tenant_id}")
 
@@ -190,7 +191,7 @@ async def register_super_user(user: UserAccount, tenant_id: str = Depends(genera
         success=True,
         code=status.HTTP_201_CREATED,
         message="User registration successful",
-        data=user_info.model_dump(),
+        data=UserAccountResponse(**user_info.model_dump(exclude={"hashed_password"})).model_dump(),
         operation=f"{inspect.currentframe().f_code.co_name}",
     )
     return response
@@ -199,7 +200,7 @@ async def register_super_user(user: UserAccount, tenant_id: str = Depends(genera
 # API endpoint for superusers to register normal users
 @router.post(
     "/register/user",
-    response_model=ApiResponse[UserAccountInDB],
+    response_model=ApiResponse[UserAccountResponse],
     status_code=status.HTTP_201_CREATED,
     responses={
         status.HTTP_400_BAD_REQUEST: StatusCodes.get(status.HTTP_400_BAD_REQUEST),
@@ -219,7 +220,8 @@ async def register_user_by_superuser(user: UserAccount, current_user: UserAccoun
         current_user: The authenticated superuser creating this user
 
     Returns:
-        ApiResponse[UserAccountInDB]: Response with the created user information
+        ApiResponse[UserAccountResponse]: Response with the created user information,
+        without the password hash
 
     Raises:
         HTTPException: If the current user is not a superuser
@@ -272,7 +274,7 @@ async def register_user_by_superuser(user: UserAccount, current_user: UserAccoun
         success=True,
         code=status.HTTP_201_CREATED,
         message="User registration successful",
-        data=user_info.model_dump(),
+        data=UserAccountResponse(**user_info.model_dump(exclude={"hashed_password"})).model_dump(),
         operation=f"{inspect.currentframe().f_code.co_name}",
     )
     return response

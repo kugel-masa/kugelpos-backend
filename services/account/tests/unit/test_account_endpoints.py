@@ -253,6 +253,44 @@ class TestRegisterSuperUser:
         assert inserted.get("hashed_password") != "plainpass"
         assert inserted.get("hashed_password", "").startswith("$2")  # bcrypt prefix
 
+    @pytest.mark.asyncio
+    async def test_the_response_does_not_carry_the_password_hash(self):
+        """A bcrypt hash can be cracked offline, so it stays in the database."""
+        from app.dependencies.auth import generate_tenant_id as real_generate_tenant_id
+
+        async def mock_generate_tenant_id():
+            return "T999"
+
+        inserted = {}
+        app = make_app()
+        app.dependency_overrides[real_generate_tenant_id] = mock_generate_tenant_id
+
+        async def fake_insert(doc):
+            inserted.update(doc)
+
+        with patch("app.api.v1.account.database_setup") as mock_setup, \
+             patch("app.api.v1.account.get_user_collection") as mock_col, \
+             patch("app.api.v1.account.send_info_notification", new_callable=AsyncMock):
+            mock_setup.execute = AsyncMock()
+            mock_collection = AsyncMock()
+            mock_collection.insert_one.side_effect = fake_insert
+            mock_col.return_value = mock_collection
+
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+                response = await client.post(
+                    "/api/v1/accounts/register",
+                    headers=PROVISIONING_HEADERS,
+                    json={"username": "admin", "password": "plainpass"},
+                )
+
+        assert response.status_code == 201
+        data = response.json()["data"]
+        assert "hashedPassword" not in data
+        assert "hashed_password" not in data
+        assert inserted["hashed_password"] not in response.text
+        # The response keeps its shape: password is still there, masked
+        assert data["password"] == "*****"
+
 
 class TestRegisterRequiresProvisioningKey:
     """Registration takes no user token, and was open to anyone (issue #138)."""
@@ -462,3 +500,38 @@ class TestRegisterUserBySuperuser:
 
         assert inserted.get("hashed_password") != "plainpass"
         assert inserted.get("hashed_password", "").startswith("$2")
+
+    @pytest.mark.asyncio
+    async def test_the_response_does_not_carry_the_password_hash(self):
+        """A bcrypt hash can be cracked offline, so it stays in the database."""
+        from app.dependencies.auth import get_current_user as real_get_current_user
+
+        superuser = UserAccountInDB(**make_user_dict(username="admin", is_superuser=True))
+        inserted = {}
+        app = make_app()
+        app.dependency_overrides[real_get_current_user] = lambda: superuser
+        token = self._make_token()
+
+        async def fake_insert(doc):
+            inserted.update(doc)
+
+        with patch("app.api.v1.account.authenticate_superuser", return_value=superuser), \
+             patch("app.api.v1.account.get_user_collection") as mock_col:
+            mock_collection = AsyncMock()
+            mock_collection.insert_one.side_effect = fake_insert
+            mock_col.return_value = mock_collection
+
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+                response = await client.post(
+                    "/api/v1/accounts/register/user",
+                    json={"username": "newuser", "password": "plainpass"},
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+
+        assert response.status_code == 201
+        data = response.json()["data"]
+        assert "hashedPassword" not in data
+        assert "hashed_password" not in data
+        assert inserted["hashed_password"] not in response.text
+        # The response keeps its shape: password is still there, masked
+        assert data["password"] == "*****"
