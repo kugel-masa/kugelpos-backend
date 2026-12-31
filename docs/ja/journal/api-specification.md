@@ -131,6 +131,8 @@
 
 ジャーナルエントリを取得します。フィルタリング付きのジャーナルレコードを返します。
 
+generate_date_time_from と generate_date_time_to には YYYYMMDDTHHMMSS（例: 20261225T101530）または時刻を含む ISO 8601（例: 2026-12-25T10:15:30、2026-12-25T10:15:30.123+09:00、2026-12-25T01:15:30Z）を指定します。クエリ中の '+' は %2B と書きます。オフセットのない値はアプリケーションのタイムゾーンの時刻として扱います。ジャーナルは、保存されたオフセットにかかわらず、生成された時点で選ばれます。範囲は両方を指定したときに適用され、to は指定した秒の終わりまでを含みます。解釈できない値、または to より後の from は 400（コード 410006）で拒否します。
+
 **パスパラメータ:**
 
 | パラメータ | 型 | 必須 | 説明 |
@@ -146,8 +148,8 @@
 | `transaction_types` | array | No | - | Transaction type NormalSales->101, Norma |
 | `business_date_from` | string | No | - | YYYYMMDD |
 | `business_date_to` | string | No | - | YYYYMMDD |
-| `generate_date_time_from` | string | No | - | YYYYMMDDTHHMMSS |
-| `generate_date_time_to` | string | No | - | YYYYMMDDTHHMMSS |
+| `generate_date_time_from` | string | No | - | YYYYMMDDTHHMMSS or ISO 8601 |
+| `generate_date_time_to` | string | No | - | YYYYMMDDTHHMMSS or ISO 8601 |
 | `receipt_no_from` | integer | No | - | - |
 | `receipt_no_to` | integer | No | - | - |
 | `keywords` | array | No | - | Search keywords. A journal matches if it |

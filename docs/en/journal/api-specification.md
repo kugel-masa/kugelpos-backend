@@ -136,6 +136,14 @@ This endpoint provides a flexible search interface for journal entries, allowing
 filtering by terminal, transaction type, date ranges, receipt numbers, and keywords.
 Results can be paginated and sorted.
 
+generate_date_time_from and generate_date_time_to take YYYYMMDDTHHMMSS (for example
+20261225T101530) or ISO 8601 with a time (for example 2026-12-25T10:15:30,
+2026-12-25T10:15:30.123+09:00 or 2026-12-25T01:15:30Z); write '+' in a query as %2B.
+A value without an offset is in the application's time zone. Journals are selected by
+the point in time they were generated, whatever offset it was stored with. The range
+applies when both are given; to includes the whole second it names. A value that
+cannot be parsed, or a from later than the to, is refused with 400 (code 410006).
+
 Authentication is required via token or API key. The tenant ID in the path must match
 the one in the security credentials.
 
@@ -154,8 +162,8 @@ the one in the security credentials.
 | `transaction_types` | array | No | - | Transaction type NormalSales->101, Norma |
 | `business_date_from` | string | No | - | YYYYMMDD |
 | `business_date_to` | string | No | - | YYYYMMDD |
-| `generate_date_time_from` | string | No | - | YYYYMMDDTHHMMSS |
-| `generate_date_time_to` | string | No | - | YYYYMMDDTHHMMSS |
+| `generate_date_time_from` | string | No | - | YYYYMMDDTHHMMSS or ISO 8601 |
+| `generate_date_time_to` | string | No | - | YYYYMMDDTHHMMSS or ISO 8601 |
 | `receipt_no_from` | integer | No | - | - |
 | `receipt_no_to` | integer | No | - | - |
 | `keywords` | array | No | - | Search keywords. A journal matches if it |

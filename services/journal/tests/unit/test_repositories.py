@@ -20,6 +20,7 @@ four repositories: JournalRepository, TranlogRepository,
 CashInOutLogRepository, and OpenCloseLogRepository.
 """
 import pytest
+from datetime import datetime, timezone
 from unittest.mock import MagicMock, AsyncMock, patch
 
 from kugel_common.schemas.pagination import PaginatedResult, Metadata
@@ -200,15 +201,14 @@ class TestJournalRepositoryGetJournals:
             mock.return_value = []
             await repo.get_journals_async(
                 store_code="S001",
-                generate_date_time_from="2024-01-01T00:00:00Z",
-                generate_date_time_to="2024-01-31T23:59:59Z",
+                generate_date_time_from=datetime(2024, 1, 1, 0, 0, 0, tzinfo=timezone.utc),
+                generate_date_time_to=datetime(2024, 1, 31, 23, 59, 59, tzinfo=timezone.utc),
                 limit=10, page=1, sort=[],
             )
             query = mock.call_args[1]["filter"]
-            assert query["generate_date_time"] == {
-                "$gte": "2024-01-01T00:00:00Z",
-                "$lte": "2024-01-31T23:59:59Z",
-            }
+            # Compared as time, not as text (issue #382)
+            assert "generate_date_time" not in query
+            assert len(query["$expr"]["$and"]) == 2
 
     # --- generate_date_time_from only (no to) should NOT add filter ---
     @pytest.mark.asyncio
@@ -217,11 +217,12 @@ class TestJournalRepositoryGetJournals:
             mock.return_value = []
             await repo.get_journals_async(
                 store_code="S001",
-                generate_date_time_from="2024-01-01T00:00:00Z",
+                generate_date_time_from=datetime(2024, 1, 1, 0, 0, 0, tzinfo=timezone.utc),
                 limit=10, page=1, sort=[],
             )
             query = mock.call_args[1]["filter"]
             assert "generate_date_time" not in query
+            assert "$expr" not in query
 
     # --- receipt_no range ---
     @pytest.mark.asyncio
@@ -341,8 +342,8 @@ class TestJournalRepositoryGetJournals:
                 transaction_types=[1],
                 business_date_from="20240101",
                 business_date_to="20240131",
-                generate_date_time_from="2024-01-01T00:00:00Z",
-                generate_date_time_to="2024-01-31T23:59:59Z",
+                generate_date_time_from=datetime(2024, 1, 1, 0, 0, 0, tzinfo=timezone.utc),
+                generate_date_time_to=datetime(2024, 1, 31, 23, 59, 59, tzinfo=timezone.utc),
                 receipt_no_from=10,
                 receipt_no_to=50,
                 keywords=["apple"],
@@ -354,10 +355,7 @@ class TestJournalRepositoryGetJournals:
             assert query["terminal_no"] == {"$in": [1, 2]}
             assert query["transaction_type"] == {"$in": [1]}
             assert query["business_date"] == {"$gte": "20240101", "$lte": "20240131"}
-            assert query["generate_date_time"] == {
-                "$gte": "2024-01-01T00:00:00Z",
-                "$lte": "2024-01-31T23:59:59Z",
-            }
+            assert "$expr" in query
             assert query["receipt_no"] == {"$gte": 10, "$lte": 50}
             assert query["journal_text"] == {"$regex": "apple"}
             # verify paging/sorting forwarded
