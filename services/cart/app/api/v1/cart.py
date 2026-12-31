@@ -605,6 +605,9 @@ async def payments(
 
     Processes one or more payment methods against the cart.
 
+    Every payment amount must be greater than 0. If any amount is 0 or less,
+    the whole request is refused with 400 and no payment is recorded.
+
     Args:
         payments: List of payments to process
         cart_service: Injected cart service instance with cart_id

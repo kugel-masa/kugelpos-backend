@@ -1629,7 +1629,7 @@
     "/api/v1/carts/{cart_id}/payments": {
       "post": {
         "summary": "Payments",
-        "description": "Add payments to a cart.\n\nProcesses one or more payment methods against the cart.\n\nArgs:\n    payments: List of payments to process\n    cart_service: Injected cart service instance with cart_id\n\nReturns:\n    API response with the updated cart data",
+        "description": "Add payments to a cart.\n\nProcesses one or more payment methods against the cart.\n\nEvery payment amount must be greater than 0. If any amount is 0 or less,\nthe whole request is refused with 400 and no payment is recorded.\n\nArgs:\n    payments: List of payments to process\n    cart_service: Injected cart service instance with cart_id\n\nReturns:\n    API response with the updated cart data",
         "operationId": "payments_api_v1_carts__cart_id__payments_post",
         "security": [
           {
