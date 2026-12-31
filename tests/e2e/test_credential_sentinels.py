@@ -28,10 +28,11 @@ type, a wrong api_key. Those are where the last two leaks were found.
 import json
 import os
 import subprocess
-import uuid
 
 import httpx
 import pytest
+
+from .tenants import new_tenant_id
 
 # POST /accounts/register requires the tenant provisioning key (issue #138)
 PROVISIONING_HEADERS = {
@@ -276,7 +277,7 @@ def _scan_mongo(sentinels: dict, tenant_id: str) -> tuple:
 
 
 def test_no_credential_is_readable_in_anything_written_down(wait_for):
-    tenant_id = "S" + uuid.uuid4().hex[:3].upper()
+    tenant_id = new_tenant_id("S", length=3)
     planted = _planted(tenant_id)
     issued = _exercise(tenant_id, planted)
 

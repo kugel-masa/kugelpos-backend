@@ -8,12 +8,13 @@ error - a terminal not yet closed, a report that failed to build - arrived as a
 422 "Validation error" with the real code buried in its text.
 """
 import os
-import uuid
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
+
+from .tenants import new_tenant_id
 
 # POST /accounts/register requires the tenant provisioning key (issue #138)
 PROVISIONING_HEADERS = {
@@ -53,7 +54,7 @@ def _post(url_env: str, path: str, headers: dict, json: dict, ok=(200, 201, 400)
 @pytest.mark.asyncio
 async def test_daily_report_for_an_open_terminal_says_so():
     # No hyphen: terminal_id is "{tenant}-{store}-{no}" and is split on "-".
-    tenant_id = "RERR" + uuid.uuid4().hex[:8].upper()
+    tenant_id = new_tenant_id("RERR")
     store_code = "5001"
     terminal_no = 1
 

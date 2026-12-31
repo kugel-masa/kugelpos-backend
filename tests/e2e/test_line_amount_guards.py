@@ -11,10 +11,11 @@ off, then 1 unit: -311).
 Each refusal is a 400 with its own code, and leaves the cart as it was.
 """
 import os
-import uuid
 
 import httpx
 import pytest
+
+from .tenants import new_tenant_id
 
 # POST /accounts/register requires the tenant provisioning key (issue #138)
 PROVISIONING_HEADERS = {
@@ -55,7 +56,7 @@ def _assert_refused(resp: httpx.Response, code: str) -> None:
 @pytest.mark.asyncio
 async def test_line_amount_cannot_go_negative():
     # No hyphen: terminal_id is "{tenant}-{store}-{no}" and is split on "-".
-    tenant_id = "LAG" + uuid.uuid4().hex[:8].upper()
+    tenant_id = new_tenant_id("LAG")
     store_code = "5002"
     terminal_no = 1
     item_code = "LAGITEM"

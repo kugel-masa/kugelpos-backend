@@ -8,12 +8,13 @@ This test stresses that path under contention to catch regressions
 in either the repository or the cart state machine.
 """
 import os
-import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 
 import httpx
 import pytest
+
+from .tenants import new_tenant_id
 
 # POST /accounts/register requires the tenant provisioning key (issue #138)
 PROVISIONING_HEADERS = {
@@ -154,7 +155,7 @@ async def test_parallel_carts_get_unique_transaction_nos():
     """N parallel carts on the same terminal should each get a UNIQUE
     transaction_no — proving the terminal_counter atomic increment
     holds up under contention."""
-    tenant_id = "CCY" + uuid.uuid4().hex[:8].upper()
+    tenant_id = new_tenant_id("CCY")
     store_code = "5070"
     terminal_no = 1
     item_code = "ITEM-CCY"

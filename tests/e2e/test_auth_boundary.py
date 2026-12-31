@@ -12,13 +12,13 @@ expired / wrong-signature negatives.
 """
 import os
 import time
-import uuid
 from datetime import datetime, timedelta, timezone
 
 import httpx
 import jwt
 import pytest
 
+from .tenants import new_tenant_id
 from .test_concurrency import _bootstrap
 
 # POST /accounts/register requires the tenant provisioning key (issue #138)
@@ -39,7 +39,7 @@ def _client(url_env: str) -> httpx.Client:
 
 
 def _new_tenant_id() -> str:
-    return "AUTH" + uuid.uuid4().hex[:8].upper()
+    return new_tenant_id("AUTH")
 
 
 def _live_admin_token(tenant_id: str) -> str:

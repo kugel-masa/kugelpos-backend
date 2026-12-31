@@ -6,12 +6,13 @@ on every downstream service (journal entry for the void, stock
 restored, report unchanged-net).
 """
 import os
-import uuid
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
+
+from .tenants import new_tenant_id
 
 # POST /accounts/register requires the tenant provisioning key (issue #138)
 PROVISIONING_HEADERS = {
@@ -158,7 +159,7 @@ def _bill_cart(api_key: str, terminal_id: str, item_code: str, quantity: int = 1
 async def test_bill_then_void_propagates(wait_for):
     """Bill a transaction, void it, and verify the void surfaces on
     journal (extra entry with cancel transaction_type)."""
-    tenant_id = "VOID" + uuid.uuid4().hex[:6].upper()
+    tenant_id = new_tenant_id("VOID", length=6)
     store_code = "5061"
     terminal_no = 1
     item_code = "ITEM-VOID"
@@ -213,7 +214,7 @@ async def test_bill_then_void_propagates(wait_for):
 async def test_void_idempotency_via_double_call():
     """Calling void twice on the same transaction should fail the second
     time with a clear domain error (cart enforces single-void)."""
-    tenant_id = "VOID" + uuid.uuid4().hex[:6].upper()
+    tenant_id = new_tenant_id("VOID", length=6)
     store_code = "5062"
     terminal_no = 2
     item_code = "ITEM-VOID2"

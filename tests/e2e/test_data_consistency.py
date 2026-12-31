@@ -12,12 +12,13 @@ POS journey test verifies the happy path; this one specifically watches
 every service for the same transaction in one place.
 """
 import os
-import uuid
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
+
+from .tenants import new_tenant_id
 
 # POST /accounts/register requires the tenant provisioning key (issue #138)
 PROVISIONING_HEADERS = {
@@ -64,7 +65,7 @@ def _post(url_env, path, headers, json, ok=(200, 201, 400)):
 async def test_bill_propagates_to_journal_report_stock(wait_for):
     """After a cart bill, the same transaction must surface on journal,
     report, and stock within ~5 s of pub/sub propagation."""
-    tenant_id = "DCY" + uuid.uuid4().hex[:8].upper()
+    tenant_id = new_tenant_id("DCY")
     store_code = "5050"
     terminal_no = 1
     item_code = "ITEM-DCY"

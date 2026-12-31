@@ -18,12 +18,13 @@ Walks a single transaction from an empty stack through every service:
 Uses a fresh tenant per run so reruns don't pollute existing state.
 """
 import os
-import uuid
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
+
+from .tenants import new_tenant_id
 
 # POST /accounts/register requires the tenant provisioning key (issue #138)
 PROVISIONING_HEADERS = {
@@ -47,7 +48,7 @@ def _new_tenant_id() -> str:
     as `{tenant_id}-{store_code}-{terminal_no}` and the security helper
     splits on `-` taking only the first segment as the tenant.
     """
-    return "JNY" + uuid.uuid4().hex[:8].upper()
+    return new_tenant_id("JNY")
 
 
 def _client(url_env: str) -> httpx.Client:

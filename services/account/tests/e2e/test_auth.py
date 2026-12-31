@@ -14,6 +14,8 @@ import uuid
 import pytest
 from fastapi import status
 
+from tests.e2e.tenants import note_tenant
+
 # POST /accounts/register requires the tenant provisioning key (issue #138)
 PROVISIONING_HEADERS = {
     "X-Provisioning-Key": os.environ.get(
@@ -25,7 +27,7 @@ PROVISIONING_HEADERS = {
 def _new_tenant_id() -> str:
     """Generate a fresh tenant ID per test so DB drops in conftest don't
     collide with concurrent runs."""
-    return "E2E-" + uuid.uuid4().hex[:8].upper()
+    return note_tenant("E2E-" + uuid.uuid4().hex[:8].upper())
 
 
 @pytest.mark.asyncio
@@ -68,6 +70,7 @@ async def test_register_without_tenant_id_generates_one(http_client):
     assert response.status_code == status.HTTP_201_CREATED, response.text
     generated = response.json()["data"]["tenantId"]
     assert generated, "tenantId should have been generated"
+    note_tenant(generated)
 
 
 @pytest.mark.asyncio
