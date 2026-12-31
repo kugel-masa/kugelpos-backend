@@ -181,7 +181,9 @@ class SchemasTransformer:
                     net_amount=cat.net_amount,
                     quantity=cat.quantity,
                     discount_quantity=cat.discount_quantity,
-                    transaction_count=cat.transaction_count
+                    transaction_count=cat.transaction_count,
+                    sales_transaction_count=cat.sales_transaction_count,
+                    return_transaction_count=cat.return_transaction_count,
                 )
                 for cat in report_doc.categories
             ],
@@ -192,6 +194,8 @@ class SchemasTransformer:
             total_quantity=report_doc.total_quantity,
             total_discount_quantity=report_doc.total_discount_quantity,
             total_transaction_count=report_doc.total_transaction_count,
+            total_sales_transaction_count=report_doc.total_sales_transaction_count,
+            total_return_transaction_count=report_doc.total_return_transaction_count,
             # Include formatted text
             receipt_text=report_doc.receipt_text,
             journal_text=report_doc.journal_text,
@@ -235,7 +239,9 @@ class SchemasTransformer:
                             net_amount=item.net_amount,
                             quantity=item.quantity,
                             discount_quantity=item.discount_quantity,
-                            transaction_count=item.transaction_count
+                            transaction_count=item.transaction_count,
+                            sales_transaction_count=item.sales_transaction_count,
+                            return_transaction_count=item.return_transaction_count,
                         )
                         for item in cat.items
                     ],
@@ -244,7 +250,9 @@ class SchemasTransformer:
                     category_total_net_amount=cat.category_total_net_amount,
                     category_total_quantity=cat.category_total_quantity,
                     category_total_discount_quantity=cat.category_total_discount_quantity,
-                    category_total_transaction_count=cat.category_total_transaction_count
+                    category_total_transaction_count=cat.category_total_transaction_count,
+                    category_total_sales_transaction_count=cat.category_total_sales_transaction_count,
+                    category_total_return_transaction_count=cat.category_total_return_transaction_count,
                 )
                 for cat in report_doc.categories
             ],
@@ -255,6 +263,8 @@ class SchemasTransformer:
             total_quantity=report_doc.total_quantity,
             total_discount_quantity=report_doc.total_discount_quantity,
             total_transaction_count=report_doc.total_transaction_count,
+            total_sales_transaction_count=report_doc.total_sales_transaction_count,
+            total_return_transaction_count=report_doc.total_return_transaction_count,
             # Include formatted text
             receipt_text=report_doc.receipt_text,
             journal_text=report_doc.journal_text,

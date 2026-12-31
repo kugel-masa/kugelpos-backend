@@ -16,6 +16,11 @@ never has to be in memory at once (MERGERS).
 Sessions never overlap, so counts add up: a transaction belongs to one session.
 Rows are gathered by their code. A name is taken from the newest report that
 has the row, the way the live reports take the newest sale's name.
+
+The sales and return transaction counts of the item, category and promotion
+reports (#388) are None in a daily report saved before them. A merge that
+includes such a report leaves them None throughout, rather than adding up a
+part of the period.
 """
 
 from typing import Any, Callable, Optional
@@ -127,7 +132,20 @@ def merge_sales(reports: list[dict]) -> dict:
     return merged
 
 
-ROW_FIELDS = ("gross_amount", "discount_amount", "net_amount", "quantity", "discount_quantity", "transaction_count")
+# The sales and return transaction counts (#388), beside transaction_count (net)
+ROW_COUNT_FIELDS = ("sales_transaction_count", "return_transaction_count")
+TOTAL_COUNT_FIELDS = ("total_sales_transaction_count", "total_return_transaction_count")
+CATEGORY_TOTAL_COUNT_FIELDS = ("category_total_sales_transaction_count", "category_total_return_transaction_count")
+
+ROW_FIELDS = (
+    "gross_amount",
+    "discount_amount",
+    "net_amount",
+    "quantity",
+    "discount_quantity",
+    "transaction_count",
+    *ROW_COUNT_FIELDS,
+)
 TOTAL_FIELDS = {
     "total_gross_amount": "gross_amount",
     "total_discount_amount": "discount_amount",
@@ -135,12 +153,35 @@ TOTAL_FIELDS = {
     "total_quantity": "quantity",
     "total_discount_quantity": "discount_quantity",
     "total_transaction_count": "transaction_count",
+    "total_sales_transaction_count": "sales_transaction_count",
+    "total_return_transaction_count": "return_transaction_count",
 }
 
 
 def _totals_of(reports: list[dict], fields) -> dict:
     """Report totals add up across sessions (a transaction belongs to one session)."""
     return {f: sum((r.get(f) or 0) for r in reports) for f in fields}
+
+
+def _has_counts(reports: list[dict]) -> bool:
+    """True when every report has the sales and return transaction counts (#388)."""
+    return all(r.get(f) is not None for r in reports for f in TOTAL_COUNT_FIELDS)
+
+
+def _clear_counts(rows: list[dict], fields, children: Optional[str] = None, child_fields=()) -> None:
+    """Set the sales and return transaction counts of the rows (and their children) to None."""
+    for row in rows:
+        for f in fields:
+            row[f] = None
+        if children:
+            _clear_counts(row.get(children) or [], child_fields)
+
+
+def _without_counts(merged: dict, rows: str, row_fields, children: Optional[str] = None, child_fields=()) -> None:
+    """A merge including a report saved before the counts: they are unknown, not 0 (#388)."""
+    _clear_counts(merged.get(rows) or [], row_fields, children, child_fields)
+    for f in TOTAL_COUNT_FIELDS:
+        merged[f] = None
 
 
 def merge_category(reports: list[dict]) -> dict:
@@ -150,6 +191,8 @@ def merge_category(reports: list[dict]) -> dict:
         key=lambda c: c.get("category_code") or "",
     )
     merged.update(_totals_of(reports, TOTAL_FIELDS))
+    if not _has_counts(reports):
+        _without_counts(merged, "categories", ROW_COUNT_FIELDS)
     return merged
 
 
@@ -160,6 +203,7 @@ CATEGORY_TOTAL_FIELDS = (
     "category_total_quantity",
     "category_total_discount_quantity",
     "category_total_transaction_count",
+    *CATEGORY_TOTAL_COUNT_FIELDS,
 )
 
 
@@ -185,6 +229,8 @@ def merge_item(reports: list[dict]) -> dict:
         key=lambda c: c.get("category_code") or "",
     )
     merged.update(_totals_of(reports, TOTAL_FIELDS))
+    if not _has_counts(reports):
+        _without_counts(merged, "categories", CATEGORY_TOTAL_COUNT_FIELDS, "items", ROW_COUNT_FIELDS)
     return merged
 
 
@@ -214,13 +260,14 @@ def merge_payment(reports: list[dict]) -> dict:
     return merged
 
 
-PROMOTION_ROW_FIELDS = ("gross_amount", "discount_amount", "net_amount", "quantity", "transaction_count")
+PROMOTION_ROW_FIELDS = ("gross_amount", "discount_amount", "net_amount", "quantity", "transaction_count", *ROW_COUNT_FIELDS)
 PROMOTION_TOTAL_FIELDS = (
     "total_gross_amount",
     "total_discount_amount",
     "total_net_amount",
     "total_quantity",
     "total_transaction_count",
+    *TOTAL_COUNT_FIELDS,
 )
 
 
@@ -237,6 +284,8 @@ def merge_promotion(reports: list[dict]) -> dict:
         key=lambda p: (-(p.get("discount_amount") or 0), p.get("promotion_code") or "", p.get("promotion_type") or ""),
     )
     merged.update(_totals_of(reports, PROMOTION_TOTAL_FIELDS))
+    if not _has_counts(reports):
+        _without_counts(merged, "promotions", ROW_COUNT_FIELDS)
     return merged
 
 
