@@ -188,7 +188,7 @@
     "/api/v1/tenants/{tenant_id}/stores/{store_code}/journals": {
       "get": {
         "summary": "Get Journals",
-        "description": "Retrieve journal entries with various filtering options.\n\nThis endpoint provides a flexible search interface for journal entries, allowing\nfiltering by terminal, transaction type, date ranges, receipt numbers, and keywords.\nResults can be paginated and sorted.\n\nAuthentication is required via token or API key. The tenant ID in the path must match\nthe one in the security credentials.\n\nArgs:\n    tenant_id: The tenant identifier from the path\n    tenant_id_with_security: The tenant ID from security credentials\n    store_code: The store code to filter journals by\n    terminals: Optional list of terminal numbers to filter by\n    transaction_types: Optional list of transaction types to filter by\n    business_date_from: Optional start of business date range (YYYYMMDD)\n    business_date_to: Optional end of business date range (YYYYMMDD)\n    generate_date_time_from: Optional start of journal creation time range (YYYYMMDDTHHMMSS)\n    generate_date_time_to: Optional end of journal creation time range (YYYYMMDDTHHMMSS)\n    receipt_no_from: Optional start of receipt number range\n    receipt_no_to: Optional end of receipt number range\n    keywords: Optional list of keywords to search for in journal text\n    limit: Maximum number of results to return (default: 100)\n    page: Page number for pagination (default: 1)\n    sort: Sorting criteria (default: terminal_no, business_date, receipt_no)\n    journal_service: The injected journal service\n\nReturns:\n    ApiResponse[list[JournalSchema]]: Standard API response with matching journal entries",
+        "description": "Retrieve journal entries with various filtering options.\n\nThis endpoint provides a flexible search interface for journal entries, allowing\nfiltering by terminal, transaction type, date ranges, receipt numbers, and keywords.\nResults can be paginated and sorted.\n\ngenerate_date_time_from and generate_date_time_to take YYYYMMDDTHHMMSS (for example\n20261225T101530) or ISO 8601 with a time (for example 2026-12-25T10:15:30,\n2026-12-25T10:15:30.123+09:00 or 2026-12-25T01:15:30Z); write '+' in a query as %2B.\nA value without an offset is in the application's time zone. Journals are selected by\nthe point in time they were generated, whatever offset it was stored with. The range\napplies when both are given; to includes the whole second it names. A value that\ncannot be parsed, or a from later than the to, is refused with 400 (code 410006).\n\nAuthentication is required via token or API key. The tenant ID in the path must match\nthe one in the security credentials.\n\nArgs:\n    tenant_id: The tenant identifier from the path\n    tenant_id_with_security: The tenant ID from security credentials\n    store_code: The store code to filter journals by\n    terminals: Optional list of terminal numbers to filter by\n    transaction_types: Optional list of transaction types to filter by\n    business_date_from: Optional start of business date range (YYYYMMDD)\n    business_date_to: Optional end of business date range (YYYYMMDD)\n    generate_date_time_from: Optional start of journal creation time range\n        (YYYYMMDDTHHMMSS or ISO 8601; without an offset, in the application's time zone)\n    generate_date_time_to: Optional end of journal creation time range, including the whole\n        second it names (same formats)\n    receipt_no_from: Optional start of receipt number range\n    receipt_no_to: Optional end of receipt number range\n    keywords: Optional list of keywords to search for in journal text\n    limit: Maximum number of results to return (default: 100)\n    page: Page number for pagination (default: 1)\n    sort: Sorting criteria (default: terminal_no, business_date, receipt_no)\n    journal_service: The injected journal service\n\nReturns:\n    ApiResponse[list[JournalSchema]]: Standard API response with matching journal entries",
         "operationId": "get_journals_api_v1_tenants__tenant_id__stores__store_code__journals_get",
         "security": [
           {
@@ -271,10 +271,10 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "YYYYMMDDTHHMMSS",
+              "description": "YYYYMMDDTHHMMSS or ISO 8601",
               "title": "Generate Date Time From"
             },
-            "description": "YYYYMMDDTHHMMSS"
+            "description": "YYYYMMDDTHHMMSS or ISO 8601"
           },
           {
             "name": "generate_date_time_to",
@@ -282,10 +282,10 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "YYYYMMDDTHHMMSS",
+              "description": "YYYYMMDDTHHMMSS or ISO 8601",
               "title": "Generate Date Time To"
             },
-            "description": "YYYYMMDDTHHMMSS"
+            "description": "YYYYMMDDTHHMMSS or ISO 8601"
           },
           {
             "name": "receipt_no_from",

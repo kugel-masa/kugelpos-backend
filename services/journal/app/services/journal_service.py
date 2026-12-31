@@ -1,5 +1,7 @@
 # Copyright 2025 masa@kugel  # # Licensed under the Apache License, Version 2.0 (the "License");  # you may not use this file except in compliance with the License.  # You may obtain a copy of the License at  # #     http://www.apache.org/licenses/LICENSE-2.0  # # Unless required by applicable law or agreed to in writing, software  # distributed under the License is distributed on an "AS IS" BASIS,  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  # See the License for the specific language governing permissions and  # limitations under the License.
+from datetime import datetime
 from logging import getLogger
+from typing import Optional
 
 from app.models.documents.jornal_document import JournalDocument
 from app.models.repositories.journal_repository import JournalRepository
@@ -66,8 +68,8 @@ class JournalService:
         transaction_types: list[int] = None,
         business_date_from: str = None,
         business_date_to: str = None,
-        generate_date_time_from: str = None,
-        generate_date_time_to: str = None,
+        generate_date_time_from: Optional[datetime] = None,
+        generate_date_time_to: Optional[datetime] = None,
         receipt_no_from: int = None,
         receipt_no_to: int = None,
         keywords: list[str] = None,
@@ -88,8 +90,8 @@ class JournalService:
             transaction_types: Optional list of transaction types to filter by
             business_date_from: Optional start date for business date range
             business_date_to: Optional end date for business date range
-            generate_date_time_from: Optional start datetime for journal creation
-            generate_date_time_to: Optional end datetime for journal creation
+            generate_date_time_from: Optional start of journal creation, as an aware datetime
+            generate_date_time_to: Optional end of journal creation, as an aware datetime
             receipt_no_from: Optional start receipt number for range
             receipt_no_to: Optional end receipt number for range
             keywords: Optional list of keywords to search for in journal text
@@ -150,8 +152,8 @@ class JournalService:
         transaction_types: list[int] = None,
         business_date_from: str = None,
         business_date_to: str = None,
-        generate_date_time_from: str = None,
-        generate_date_time_to: str = None,
+        generate_date_time_from: Optional[datetime] = None,
+        generate_date_time_to: Optional[datetime] = None,
         receipt_no_from: int = None,
         receipt_no_to: int = None,
         keywords: list[str] = None,
@@ -172,8 +174,8 @@ class JournalService:
             transaction_types: Optional list of transaction types to filter by
             business_date_from: Optional start date for business date range
             business_date_to: Optional end date for business date range
-            generate_date_time_from: Optional start datetime for journal creation
-            generate_date_time_to: Optional end datetime for journal creation
+            generate_date_time_from: Optional start of journal creation, as an aware datetime
+            generate_date_time_to: Optional end of journal creation, as an aware datetime
             receipt_no_from: Optional start receipt number for range
             receipt_no_to: Optional end receipt number for range
             keywords: Optional list of keywords to search for in journal text

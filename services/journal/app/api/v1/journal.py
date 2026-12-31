@@ -1,5 +1,6 @@
 # Copyright 2025 masa@kugel  # # Licensed under the Apache License, Version 2.0 (the "License");  # you may not use this file except in compliance with the License.  # You may obtain a copy of the License at  # #     http://www.apache.org/licenses/LICENSE-2.0  # # Unless required by applicable law or agreed to in writing, software  # distributed under the License is distributed on an "AS IS" BASIS,  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  # See the License for the specific language governing permissions and  # limitations under the License.
-from typing import Annotated
+from datetime import datetime
+from typing import Annotated, Optional
 
 from fastapi import APIRouter, Path, Depends, status, Query
 from pydantic import Field
@@ -11,6 +12,8 @@ from kugel_common.schemas.api_response import ApiResponse
 from kugel_common.status_codes import StatusCodes
 
 from app.api.v1.schemas_transformer import SchemasTransformerV1
+from app.exceptions import JournalDateException
+from app.utils.date_time_param import parse_date_time_param
 from app.api.v1.schemas import JournalSchema
 from app.services.journal_service import JournalService
 from app.dependencies.get_journal_service import get_journal_service
@@ -52,6 +55,48 @@ def parse_sort(sort: str = Query(default=None, description="?sort=field1:1,field
         sort_list = [tuple(item.split(":")) for item in sort.split(",")]
         sort_list = [(field, int(order)) for field, order in sort_list]
     return sort_list
+
+
+def parse_generate_date_time_range(
+    generate_date_time_from: Optional[str], generate_date_time_to: Optional[str]
+) -> tuple[Optional[datetime], Optional[datetime]]:
+    """
+    Parse the generate_date_time range of a journal search (issue #382).
+
+    The values were passed on as text and compared with the stored ISO 8601
+    text, so the documented YYYYMMDDTHHMMSS form matched nothing from the same
+    year; a value that was no time at all searched for nothing instead of being
+    refused.
+
+    Args:
+        generate_date_time_from: Start of the range, as given in the query
+        generate_date_time_to: End of the range, as given in the query
+
+    Returns:
+        The start and the end as time zone aware datetimes, None where not given
+
+    Raises:
+        JournalDateException: If a value cannot be parsed, or the start is after the end
+    """
+    parsed = []
+    for name, value in (
+        ("generate_date_time_from", generate_date_time_from),
+        ("generate_date_time_to", generate_date_time_to),
+    ):
+        if value is None:
+            parsed.append(None)
+            continue
+        try:
+            parsed.append(parse_date_time_param(value))
+        except ValueError as e:
+            raise JournalDateException(f"{name} is not a date and time: {value}", logger, e) from e
+    date_time_from, date_time_to = parsed
+    if date_time_from is not None and date_time_to is not None and date_time_from > date_time_to:
+        raise JournalDateException(
+            f"generate_date_time_from {generate_date_time_from} is after generate_date_time_to {generate_date_time_to}",
+            logger,
+        )
+    return date_time_from, date_time_to
 
 
 @router.post(
@@ -135,8 +180,8 @@ async def get_journals(
     ),
     business_date_from: str = Query(None, description="YYYYMMDD"),
     business_date_to: str = Query(None, description="YYYYMMDD"),
-    generate_date_time_from: str = Query(None, description="YYYYMMDDTHHMMSS"),
-    generate_date_time_to: str = Query(None, description="YYYYMMDDTHHMMSS"),
+    generate_date_time_from: str = Query(None, description="YYYYMMDDTHHMMSS or ISO 8601"),
+    generate_date_time_to: str = Query(None, description="YYYYMMDDTHHMMSS or ISO 8601"),
     receipt_no_from: int = Query(None),
     receipt_no_to: int = Query(None),
     keywords: list[Keyword] = Query(
@@ -161,6 +206,14 @@ async def get_journals(
     filtering by terminal, transaction type, date ranges, receipt numbers, and keywords.
     Results can be paginated and sorted.
 
+    generate_date_time_from and generate_date_time_to take YYYYMMDDTHHMMSS (for example
+    20261225T101530) or ISO 8601 with a time (for example 2026-12-25T10:15:30,
+    2026-12-25T10:15:30.123+09:00 or 2026-12-25T01:15:30Z); write '+' in a query as %2B.
+    A value without an offset is in the application's time zone. Journals are selected by
+    the point in time they were generated, whatever offset it was stored with. The range
+    applies when both are given; to includes the whole second it names. A value that
+    cannot be parsed, or a from later than the to, is refused with 400 (code 410006).
+
     Authentication is required via token or API key. The tenant ID in the path must match
     the one in the security credentials.
 
@@ -172,8 +225,10 @@ async def get_journals(
         transaction_types: Optional list of transaction types to filter by
         business_date_from: Optional start of business date range (YYYYMMDD)
         business_date_to: Optional end of business date range (YYYYMMDD)
-        generate_date_time_from: Optional start of journal creation time range (YYYYMMDDTHHMMSS)
-        generate_date_time_to: Optional end of journal creation time range (YYYYMMDDTHHMMSS)
+        generate_date_time_from: Optional start of journal creation time range
+            (YYYYMMDDTHHMMSS or ISO 8601; without an offset, in the application's time zone)
+        generate_date_time_to: Optional end of journal creation time range, including the whole
+            second it names (same formats)
         receipt_no_from: Optional start of receipt number range
         receipt_no_to: Optional end of receipt number range
         keywords: Optional list of keywords to search for in journal text
@@ -189,14 +244,15 @@ async def get_journals(
         f"get_journals: tenant_id->{tenant_id}, store_code->{store_code}, terminals->{terminals}, transaction_types->{transaction_types}, business_date_from->{business_date_from}, business_date_to->{business_date_to}, generate_date_time_from->{generate_date_time_from}, generate_date_time_to->{generate_date_time_to}, receipt_no_from->{receipt_no_from}, receipt_no_to->{receipt_no_to}, keywords->{keywords}, limit->{limit}, page->{page}, sort->{sort}"
     )
     verify_tenant_id(tenant_id, tenant_id_with_security, logger)
+    date_time_from, date_time_to = parse_generate_date_time_range(generate_date_time_from, generate_date_time_to)
     paginated_result = await journal_service.get_journals_paginated_async(
         store_code=store_code,
         terminals=terminals,
         transaction_types=transaction_types,
         business_date_from=business_date_from,
         business_date_to=business_date_to,
-        generate_date_time_from=generate_date_time_from,
-        generate_date_time_to=generate_date_time_to,
+        generate_date_time_from=date_time_from,
+        generate_date_time_to=date_time_to,
         receipt_no_from=receipt_no_from,
         receipt_no_to=receipt_no_to,
         keywords=keywords,

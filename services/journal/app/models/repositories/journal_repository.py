@@ -1,7 +1,7 @@
 # Copyright 2025 masa@kugel  # # Licensed under the Apache License, Version 2.0 (the "License");  # you may not use this file except in compliance with the License.  # You may obtain a copy of the License at  # #     http://www.apache.org/licenses/LICENSE-2.0  # # Unless required by applicable law or agreed to in writing, software  # distributed under the License is distributed on an "AS IS" BASIS,  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  # See the License for the specific language governing permissions and  # limitations under the License.
 import re
 from typing import Optional, Type
-from datetime import datetime
+from datetime import datetime, timedelta
 from logging import getLogger
 from pymongo.asynchronous.database import AsyncDatabase
 
@@ -34,6 +34,53 @@ def _keyword_filter(keywords: Optional[list[str]]) -> Optional[dict]:
     if not literals:
         return None
     return {"$regex": "|".join(literals)}
+
+
+def _stored_generate_date_time() -> dict:
+    """
+    The stored generate_date_time text as a point in time, in a query expression
+
+    The value is stored as the text it was written with: in the application's
+    time zone with its offset when a service stamps it, and as sent when a
+    terminal carries the time of a sale, which may have another offset or none.
+    Text with an offset is read at that offset; MongoDB refuses a timezone
+    argument together with one, so that case falls back to the parse without
+    it. Text without an offset is read in the application's time zone. Text
+    that is no date is null, and null is outside every range. Dates in MongoDB
+    are kept to the millisecond, so finer digits are dropped.
+    """
+    return {
+        "$dateFromString": {
+            "dateString": "$generate_date_time",
+            "timezone": settings.TIMEZONE,
+            "onError": {"$dateFromString": {"dateString": "$generate_date_time", "onError": None, "onNull": None}},
+            "onNull": None,
+        }
+    }
+
+
+def _generate_date_time_filter(date_time_from: datetime, date_time_to: datetime) -> dict:
+    """
+    The $expr selecting journals generated within a range, compared as time (issue #382)
+
+    The range was compared with the stored text as text, so the documented
+    YYYYMMDDTHHMMSS form matched nothing from the same year, and values with
+    different offsets were ordered by their digits instead of their time.
+
+    Args:
+        date_time_from: Start of the range, inclusive
+        date_time_to: End of the range; without a fraction of a second it
+            includes the whole second it names
+
+    Returns:
+        The expression for the query's $expr
+    """
+    stored = _stored_generate_date_time()
+    if date_time_to.microsecond == 0:
+        upper = {"$lt": [stored, date_time_to + timedelta(seconds=1)]}
+    else:
+        upper = {"$lte": [stored, date_time_to]}
+    return {"$and": [{"$gte": [stored, date_time_from]}, upper]}
 
 
 class JournalRepository(AbstractRepository[JournalDocument]):
@@ -108,8 +155,8 @@ class JournalRepository(AbstractRepository[JournalDocument]):
         transaction_types: list[int] = None,
         business_date_from: str = None,
         business_date_to: str = None,
-        generate_date_time_from: str = None,
-        generate_date_time_to: str = None,
+        generate_date_time_from: Optional[datetime] = None,
+        generate_date_time_to: Optional[datetime] = None,
         receipt_no_from: int = None,
         receipt_no_to: int = None,
         keywords: list[str] = None,
@@ -131,8 +178,8 @@ class JournalRepository(AbstractRepository[JournalDocument]):
             transaction_types: Optional list of transaction types to filter by
             business_date_from: Optional start date for business date range
             business_date_to: Optional end date for business date range
-            generate_date_time_from: Optional start datetime for journal creation
-            generate_date_time_to: Optional end datetime for journal creation
+            generate_date_time_from: Optional start of journal creation, as an aware datetime
+            generate_date_time_to: Optional end of journal creation, as an aware datetime
             receipt_no_from: Optional start receipt number for range
             receipt_no_to: Optional end receipt number for range
             keywords: Optional list of keywords to search for in journal text
@@ -158,10 +205,7 @@ class JournalRepository(AbstractRepository[JournalDocument]):
                 "$lte": business_date_to,
             }
         if generate_date_time_from and generate_date_time_to:
-            query["generate_date_time"] = {
-                "$gte": generate_date_time_from,
-                "$lte": generate_date_time_to,
-            }
+            query["$expr"] = _generate_date_time_filter(generate_date_time_from, generate_date_time_to)
         if receipt_no_from and receipt_no_to:
             query["receipt_no"] = {"$gte": receipt_no_from, "$lte": receipt_no_to}
         keyword_filter = _keyword_filter(keywords)
@@ -200,8 +244,8 @@ class JournalRepository(AbstractRepository[JournalDocument]):
         transaction_types: list[int] = None,
         business_date_from: str = None,
         business_date_to: str = None,
-        generate_date_time_from: str = None,
-        generate_date_time_to: str = None,
+        generate_date_time_from: Optional[datetime] = None,
+        generate_date_time_to: Optional[datetime] = None,
         receipt_no_from: int = None,
         receipt_no_to: int = None,
         keywords: list[str] = None,
@@ -222,8 +266,8 @@ class JournalRepository(AbstractRepository[JournalDocument]):
             transaction_types: Optional list of transaction types to filter by
             business_date_from: Optional start date for business date range
             business_date_to: Optional end date for business date range
-            generate_date_time_from: Optional start datetime for journal creation
-            generate_date_time_to: Optional end datetime for journal creation
+            generate_date_time_from: Optional start of journal creation, as an aware datetime
+            generate_date_time_to: Optional end of journal creation, as an aware datetime
             receipt_no_from: Optional start receipt number for range
             receipt_no_to: Optional end receipt number for range
             keywords: Optional list of keywords to search for in journal text
@@ -249,10 +293,7 @@ class JournalRepository(AbstractRepository[JournalDocument]):
                 "$lte": business_date_to,
             }
         if generate_date_time_from and generate_date_time_to:
-            query["generate_date_time"] = {
-                "$gte": generate_date_time_from,
-                "$lte": generate_date_time_to,
-            }
+            query["$expr"] = _generate_date_time_filter(generate_date_time_from, generate_date_time_to)
         if receipt_no_from and receipt_no_to:
             query["receipt_no"] = {"$gte": receipt_no_from, "$lte": receipt_no_to}
         keyword_filter = _keyword_filter(keywords)
