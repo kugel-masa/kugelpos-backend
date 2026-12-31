@@ -1,4 +1,5 @@
 #!/bin/sh
+# blocked-terms pre-push hook
 # Stop a push that contains a blocked term. The list lives outside the
 # repository, in BLOCKED_TERMS_FILE or the default path below. If the list or
 # the checker is missing, the push is stopped.

@@ -139,6 +139,13 @@ class GitRepoTest(unittest.TestCase):
         self.git(self.repo, "commit", "-q", "-m", message)
         return self.git(self.repo, "rev-parse", "HEAD").strip()
 
+    def commit_bytes(self, path, data, message):
+        p = self.repo / path
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data)
+        self.git(self.repo, "add", path)
+        self.git(self.repo, "commit", "-q", "-m", message)
+
     def run_check(self, *args, stdin="", terms_file=None):
         cmd = [
             sys.executable,
@@ -233,9 +240,85 @@ class GitRepoTest(unittest.TestCase):
         ]
         r = subprocess.run(cmd, cwd=self.repo, env=env, capture_output=True, text=True)
         self.assert_blocked(r, "PR_BODY line 2")
+        env["PR_BODY"] = "Line one\x0cand zorblax"
+        r = subprocess.run(cmd, cwd=self.repo, env=env, capture_output=True, text=True)
+        self.assert_blocked(r, "PR_BODY line 1")
         env["PR_BODY"] = "Line one"
         r = subprocess.run(cmd, cwd=self.repo, env=env, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_binary_file_name_is_found(self):
+        self.commit_bytes("docs/zorblax.png", b"\x89PNG\x00\x01\x02", "Add image")
+        r = self.run_check("push", "origin", stdin=self.push_input())
+        self.assert_blocked(r, "the name of changed file 1")
+
+    def test_empty_file_name_is_found(self):
+        self.commit_bytes("docs/quux-corp.md", b"", "Add empty file")
+        r = self.run_check("push", "origin", stdin=self.push_input())
+        self.assert_blocked(r, "the name of changed file 1")
+
+    def test_non_ascii_file_name_is_found(self):
+        self.commit("docs/グロッケ.md", "plain\n", "Add note")
+        r = self.run_check("push", "origin", stdin=self.push_input())
+        self.assert_blocked(r, "the name of changed file 1")
+
+    def test_non_ascii_file_name_is_shown_readably(self):
+        self.commit("docs/メモ.md", "one\nzorblax\n", "Add note")
+        r = self.run_check("push", "origin", stdin=self.push_input())
+        self.assert_blocked(r, "docs/メモ.md:2")
+
+    def test_text_after_a_form_feed_is_found(self):
+        self.commit("docs/a.md", "one\nok\x0czorblax\n", "Add note")
+        r = self.run_check("push", "origin", stdin=self.push_input())
+        self.assert_blocked(r, "docs/a.md:2")
+
+    def test_message_after_a_form_feed_is_found(self):
+        self.commit("docs/a.md", "x\n", "Fix\x0cquux corp")
+        r = self.run_check("push", "origin", stdin=self.push_input())
+        self.assert_blocked(r, "message line 1")
+
+    def test_tree_mode_reads_past_a_form_feed(self):
+        self.commit("docs/a.md", "a\x0cb\nc\x0bzorblax\n", "Add note")
+        r = self.run_check("tree", "--rev", "HEAD")
+        self.assert_blocked(r, "docs/a.md:2")
+
+    def test_installed_hook_survives_removing_the_checkout_files(self):
+        src = SCRIPT.parent
+        (self.repo / "scripts" / "git-hooks").mkdir(parents=True)
+        for name in ("install-git-hooks.sh", "check_blocked_terms.py"):
+            (self.repo / "scripts" / name).write_bytes((src / name).read_bytes())
+        hook_src = src / "git-hooks" / "pre-push"
+        (self.repo / "scripts" / "git-hooks" / "pre-push").write_bytes(
+            hook_src.read_bytes()
+        )
+        hooks = self.repo / ".git" / "hooks"
+        hooks.mkdir(exist_ok=True)
+        old = hooks / "pre-push"
+        if old.exists() or old.is_symlink():
+            old.unlink()
+        old.symlink_to(self.repo / "scripts" / "git-hooks" / "pre-push")
+        r = subprocess.run(
+            ["sh", "scripts/install-git-hooks.sh"],
+            cwd=self.repo,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(old.is_symlink())
+        import shutil
+
+        shutil.rmtree(self.repo / "scripts")
+        self.assertTrue(old.is_file())
+        env = dict(os.environ, BLOCKED_TERMS_FILE=str(self.terms_file))
+        r = subprocess.run(
+            ["sh", str(old), "origin", str(self.remote)],
+            cwd=self.repo,
+            env=env,
+            input=self.push_input(),
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(r.returncode, 0)
 
     def test_missing_list_stops(self):
         r = self.run_check(

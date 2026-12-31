@@ -137,7 +137,7 @@ def load_terms(terms_file: str | None) -> list[Term]:
             raise SetupError(f"cannot read the blocked-terms list: {e.strerror}") from e
     else:
         content = os.environ.get("BLOCKED_TERMS", "")
-    terms = [t for t in (compile_term(line) for line in content.splitlines()) if t]
+    terms = [t for t in (compile_term(line) for line in content.split("\n")) if t]
     if not terms:
         raise SetupError("the blocked-terms list is missing or empty")
     return terms
@@ -164,7 +164,7 @@ def contains_term(text: str, terms: list[Term]) -> bool:
 
 def matching_lines(text: str, terms: list[Term]) -> list[int]:
     return [
-        n for n, line in enumerate(text.splitlines(), 1) if contains_term(line, terms)
+        n for n, line in enumerate(text.split("\n"), 1) if contains_term(line, terms)
     ]
 
 
@@ -185,6 +185,11 @@ def git(*args: str, input_text: str | None = None) -> str:
 _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
 
+def _lines(text: str) -> list[str]:
+    """Split on newline only, so form feeds and similar stay inside a line."""
+    return text.split("\n")
+
+
 def check_commit(sha: str, terms: list[Term]) -> list[str]:
     findings: list[str] = []
     short = sha[:12]
@@ -196,37 +201,56 @@ def check_commit(sha: str, terms: list[Term]) -> list[str]:
         if parents
         else git("hash-object", "-t", "tree", "--stdin", input_text="").strip()
     )
-    diff = git(
-        "diff", "--no-color", "--no-ext-diff", "--no-renames", "-U0", base, sha, "--"
+    # File names come from a NUL-separated list, in the same order as the
+    # sections of the patch below, so binary and empty files, and names git
+    # would quote, are all seen as they are.
+    entries = git("diff", "--no-renames", "--name-status", "-z", base, sha, "--").split(
+        "\0"
     )
-    path = None
-    shown = None
-    file_no = 0
+    changed: list[tuple[str, str]] = []
+    for i in range(0, len(entries) - 1, 2):
+        status, path = entries[i], entries[i + 1]
+        changed.append((status, path))
+    shown: list[str] = []
+    for file_no, (status, path) in enumerate(changed, 1):
+        if not status.startswith("D") and contains_term(path, terms):
+            shown.append(f"(changed file {file_no})")
+            findings.append(f"commit {short}: the name of changed file {file_no}")
+        else:
+            shown.append(path)
+    diff = git(
+        "-c",
+        "core.quotePath=false",
+        "diff",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-renames",
+        "-U0",
+        base,
+        sha,
+        "--",
+    )
+    index = -1
     line_no = 0
-    for line in diff.splitlines():
-        if line.startswith("+++ "):
-            path = line[4:]
-            if path.startswith("b/"):
-                path = path[2:]
-            file_no += 1
-            shown = path
-            if path != "/dev/null" and contains_term(path, terms):
-                shown = f"(changed file {file_no})"
-                findings.append(f"commit {short}: the name of changed file {file_no}")
+    in_header = False
+    for line in _lines(diff):
+        if line.startswith("diff --git "):
+            index += 1
+            in_header = True
             continue
-        if (
-            line.startswith("--- ")
-            or line.startswith("diff --git")
-            or line.startswith("index ")
-        ):
+        if in_header:
+            m = _HUNK.match(line)
+            if m:
+                in_header = False
+                line_no = int(m.group(1))
             continue
         m = _HUNK.match(line)
         if m:
             line_no = int(m.group(1))
             continue
         if line.startswith("+"):
-            if path and contains_term(line[1:], terms):
-                findings.append(f"commit {short}: {shown}:{line_no}")
+            if 0 <= index < len(shown) and contains_term(line[1:], terms):
+                findings.append(f"commit {short}: {shown[index]}:{line_no}")
             line_no += 1
     return findings
 
