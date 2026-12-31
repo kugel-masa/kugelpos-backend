@@ -742,6 +742,19 @@ class TestCartServiceResumeItemEntry:
         result = await svc.resume_item_entry_async()
         assert result.payments == []
 
+    @pytest.mark.asyncio
+    async def test_the_change_of_the_cleared_payments_goes_with_them(self):
+        """A cash payment over the balance left change; with the payment gone, so is the change."""
+        cart = _make_cart_doc(status="Paying")
+        cart.payments = [MagicMock()]
+        cart.sales.change_amount = 500.0
+        svc = _build_service(cart_doc=cart)
+        svc.state_manager.set_state(CartStatus.Paying.value)
+
+        result = await svc.resume_item_entry_async()
+        assert result.payments == []
+        assert result.sales.change_amount == 0
+
 
 class TestCartServiceUpdateLineItem:
     """Tests for update_line_item_quantity and update_line_item_unit_price."""
