@@ -73,7 +73,10 @@ class SettingsMasterWebRepository(AbstractMasterDataRepository[SettingsMasterDoc
         if name in self._session_docs_by_name:
             return self._session_docs_by_name[name]
         try:
-            doc = await self.get_or_fetch_one(name)
+            doc = await self.get_or_fetch_one(
+                self._terminal_value_key(name),
+                fetcher=lambda: self._fetch_one(name),
+            )
         except NotFoundException:
             # Existing API contract: 404 is signalled as None rather than as
             # an exception (different from how other repos handle missing keys).
@@ -82,6 +85,18 @@ class SettingsMasterWebRepository(AbstractMasterDataRepository[SettingsMasterDoc
         return doc
 
     # ------------------------------------------------------------------ private
+
+    def _terminal_value_key(self, name: str) -> str:
+        """Cache key of a value master-data resolved for this terminal.
+
+        /settings/{name}/value resolves the value for the terminal in the
+        request, so the entry belongs to that terminal, not to the whole
+        store. The terminal comes first so that no setting name can produce
+        another terminal's key. The key stays in the store's generation, so
+        invalidating the store's settings clears every terminal's entries.
+        """
+        terminal_segment = "_" if self.terminal_no is None else str(self.terminal_no)
+        return f"terminal:{terminal_segment}:{name}"
 
     async def _fetch_one(self, name: str) -> SettingsMasterDocument:
         client = await get_pooled_client("master-data")
