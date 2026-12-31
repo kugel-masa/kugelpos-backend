@@ -32,6 +32,12 @@ Required tools:
 
 ## Quick Start
 
+> **Note (2026-12-31):** The history of `main` was replaced on this date.
+> If you cloned or forked this repository earlier, please clone it again,
+> or reset your fork to the current `main`. If you have your own commits,
+> rebase only those onto the current `main`. Please do not open pull
+> requests from branches based on the old history.
+
 ### 1. Clone the repository
 ```bash
 git clone https://github.com/kugel-masa/kugelpos-backend.git
