@@ -141,22 +141,34 @@ cart は「サーバがカートを保持する方式」から「クライアン
 | `DUAL`(既定) | 通る | 通る(キャッシュ経路) |
 | `REQUIRED` | 通る | **422 / `401508` で拒否** |
 
-この拒否は REQUIRED の目的そのものであって不具合ではない。ただし cart の e2e 96 本の
-うち 48 本はキャッシュ経路を前提に書かれているため、REQUIRED でそのまま全量を走らせると
-「半分壊れた」ように見える。
+この拒否は REQUIRED の目的そのものであって不具合ではない。ただし cart の e2e の
+多く(2027-01-01 時点で 120 本中 54 本)はキャッシュ経路を前提に書かれているため、
+REQUIRED でそのまま全量を走らせると「半分壊れた」ように見える。
 
-その 48 本には `dual_only` マーカーが付いている。
+それらのテストには `dual_only` マーカーが付いている。
 
 ```bash
 # DUAL(既定) - 特別な指定は不要
-cd services/cart && pipenv run pytest tests/e2e            # 96 passed
+cd services/cart && pipenv run pytest tests/e2e            # 全件 passed
 
 # REQUIRED - フォールバック依存を除外する
 echo 'CART_REQUEST_SNAPSHOT_MODE=REQUIRED' >> services/cart/.env
 ./scripts/stop.sh && ./scripts/start.sh                    # 再起動が必須
 cd services/cart && pipenv run pytest tests/e2e -m "not dual_only"
-                                                           # 48 passed, 48 deselected
+                                                           # 全件 passed、dual_only は deselected
 ```
+
+本数は cart の e2e を足すたびに変わるので、手元のコードで数えて実行結果と比べる。
+数えるだけならスタックの起動は要らない。
+
+```bash
+cd services/cart
+pipenv run pytest tests/e2e --collect-only -q | tail -1                     # DUAL
+pipenv run pytest tests/e2e --collect-only -q -m "not dual_only" | tail -1  # REQUIRED
+pipenv run pytest tests/e2e --collect-only -q -m dual_only | tail -1        # 移行の残り
+```
+
+2027-01-01 時点では、上から 120、66、54。
 
 **抜けやすいのは再起動。**コンテナは起動時にしか環境変数を読まないので、動いている
 スタックの `.env` を書き換えても何も変わらない。テストは DUAL のまま全部通り、

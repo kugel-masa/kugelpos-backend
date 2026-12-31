@@ -73,22 +73,34 @@ accepted, and it changes which e2e tests can pass.
 | `DUAL` (default) | accepted | accepted, served from the cache |
 | `REQUIRED` | accepted | **refused, 422 / `401508`** |
 
-That refusal is the point of REQUIRED, not a failure. But 48 of cart's 96 e2e
-tests were written against the cache path and hit it, so a plain run under
-REQUIRED looks like half the suite broke.
+That refusal is the point of REQUIRED, not a failure. But many of cart's e2e
+tests (54 of 120 on 2027-01-01) were written against the cache path and hit it,
+so a plain run under REQUIRED looks like half the suite broke.
 
-Those 48 carry a `dual_only` mark, so the two runs are:
+Those tests carry a `dual_only` mark, so the two runs are:
 
 ```bash
 # DUAL - the default, nothing special
-cd services/cart && pipenv run pytest tests/e2e            # 96 passed
+cd services/cart && pipenv run pytest tests/e2e            # all pass
 
 # REQUIRED - deselect what needs the fallback
 echo 'CART_REQUEST_SNAPSHOT_MODE=REQUIRED' >> services/cart/.env
 ./scripts/stop.sh && ./scripts/start.sh                    # REQUIRED
 cd services/cart && pipenv run pytest tests/e2e -m "not dual_only"
-                                                           # 48 passed, 48 deselected
+                                                           # all pass, dual_only deselected
 ```
+
+The numbers change whenever a cart e2e test is added, so count them on your
+checkout and compare the run against that. Collecting needs no running stack:
+
+```bash
+cd services/cart
+pipenv run pytest tests/e2e --collect-only -q | tail -1                     # DUAL
+pipenv run pytest tests/e2e --collect-only -q -m "not dual_only" | tail -1  # REQUIRED
+pipenv run pytest tests/e2e --collect-only -q -m dual_only | tail -1        # left to migrate
+```
+
+On 2027-01-01 these gave 120, 66 and 54.
 
 **The restart is the step that gets skipped.** A container reads its environment
 once, at start; editing `.env` under a running stack changes nothing, the suite
