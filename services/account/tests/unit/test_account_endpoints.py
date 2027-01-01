@@ -18,10 +18,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from fastapi import FastAPI
 from httpx import AsyncClient, ASGITransport
+from kugel_common.exceptions import register_exception_handlers
+from pymongo.errors import DuplicateKeyError
 
 from app.api.v1.account import router
 from app.api.v1.schemas import UserAccountInDB
-from app.dependencies.auth import get_password_hash, create_access_token
+from app.dependencies.auth import create_access_token, generate_tenant_id, get_current_user, get_password_hash
 
 # POST /accounts/register requires the tenant provisioning key (issue #138)
 PROVISIONING_HEADERS = {
@@ -535,3 +537,78 @@ class TestRegisterUserBySuperuser:
         assert inserted["hashed_password"] not in response.text
         # The response keeps its shape: password is still there, masked
         assert data["password"] == "*****"
+
+
+# ---------------------------------------------------------------------------
+# A user name the tenant already has (issue #355)
+# ---------------------------------------------------------------------------
+
+class TestRegisterTakenUsername:
+    """The unique index refuses the insert; the client must be told why, not given a 500."""
+
+    @staticmethod
+    def _taken_collection():
+        collection = AsyncMock()
+        collection.insert_one.side_effect = DuplicateKeyError(
+            "E11000 duplicate key error",
+            code=11000,
+            details={"keyValue": {"tenant_id": "T001", "username": "admin"}},
+        )
+        return collection
+
+    @staticmethod
+    def _assert_refused(response):
+        assert response.status_code == 409
+        body = response.json()
+        assert body["success"] is False
+        assert body["code"] == 409
+        assert body["userError"] == {"code": "408001", "message": "このユーザー名はすでに使われています"}
+        # Neither the driver's text nor the refused value goes back (#318)
+        assert body["data"] is None
+        assert "E11000" not in response.text
+        assert "admin" not in response.text
+
+    @pytest.mark.asyncio
+    async def test_register_user_answers_409(self):
+        superuser = UserAccountInDB(**make_user_dict(username="admin", is_superuser=True))
+        app = make_app()
+        register_exception_handlers(app)
+        app.dependency_overrides[get_current_user] = lambda: superuser
+
+        with patch("app.api.v1.account.authenticate_superuser", return_value=superuser), \
+             patch("app.api.v1.account.get_user_collection", return_value=self._taken_collection()), \
+             patch("app.api.v1.account.audit_logger") as mock_audit:
+            async with AsyncClient(
+                transport=ASGITransport(app=app, raise_app_exceptions=False), base_url="http://test"
+            ) as client:
+                response = await client.post(
+                    "/api/v1/accounts/register/user", json={"username": "admin", "password": "whatever-123"}
+                )
+
+        self._assert_refused(response)
+        assert not [c for c in mock_audit.info.call_args_list if "registered" in c.args[0]]
+
+    @pytest.mark.asyncio
+    async def test_register_superuser_answers_409(self):
+        app = make_app()
+        register_exception_handlers(app)
+        app.dependency_overrides[generate_tenant_id] = lambda: "T001"
+
+        with patch("app.api.v1.account.database_setup") as mock_setup, \
+             patch("app.api.v1.account.get_user_collection", return_value=self._taken_collection()), \
+             patch("app.api.v1.account.audit_logger") as mock_audit, \
+             patch("app.api.v1.account.send_info_notification", new_callable=AsyncMock) as mock_notify:
+            mock_setup.execute = AsyncMock()
+            async with AsyncClient(
+                transport=ASGITransport(app=app, raise_app_exceptions=False), base_url="http://test"
+            ) as client:
+                response = await client.post(
+                    "/api/v1/accounts/register",
+                    headers=PROVISIONING_HEADERS,
+                    json={"username": "admin", "password": "whatever-123"},
+                )
+
+        self._assert_refused(response)
+        # No tenant was created by this request, so none is announced
+        assert not [c for c in mock_audit.info.call_args_list if "registered" in c.args[0]]
+        mock_notify.assert_not_awaited()
