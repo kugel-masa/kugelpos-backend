@@ -44,7 +44,7 @@ these does not come up (it fails its health check rather than running open).
 | `BASE_URL_REPORT` | terminal | report's API base URL (`http://<report-app>/api/v1`). From #343 every close asks report to confirm the settlement; without it the default `localhost:8004` is used and every close answers 503 / `406016` |
 
 - If browsers call the services, set `CORS_ALLOW_ORIGINS` on every app they call to
-  the front ends' origins, separated by commas and without a trailing slash. Unset,
+  the front ends' origins, separated by commas and without a trailing slash. Unset or empty,
   any origin may (issue #199).
 - Never set `ALLOW_INSECURE_DEV_SECRETS`: it exists for the development compose
   stack and the tests only, and lets a service start on the published values.
