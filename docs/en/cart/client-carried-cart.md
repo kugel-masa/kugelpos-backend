@@ -133,7 +133,7 @@ A void or return without an envelope is numbered from the server's counters, whi
 
 Duplicate finalizes converge on `cart_id`.
 
-- **cart**: before inserting, an existing tranlog is looked up by `cart_id`; a genuine retry of the same finalize returns it. A void or return resent with the same finalize-context envelope likewise returns the recorded transaction. A different operation reusing the id gets `409` (`401511`), and so does the same operation with different contents — line items, discounts, payments or totals (#193). The latter is logged at ERROR and recorded in `log_cart_restore` as `finalize_contents_conflict`
+- **cart**: before inserting, an existing tranlog is looked up by `cart_id`; a genuine retry of the same finalize returns it. A void or return resent with the same finalize-context envelope likewise returns the recorded transaction. A different operation reusing the id gets `409` (`401511`), and so does the same operation whose contents differ in any way — line items, tax codes and breakdown, discounts, payments, totals, business date, user or original transaction (#193). Numbers, times and what the server decides at each attempt (the terminal's session, the staff signed in, receipt settings, stamp duty) are not contents. A refusal for the contents is logged at ERROR and recorded in `log_cart_restore` as `finalize_contents_conflict`
 - **report / journal / stock**: first-wins skip on `cart_id`, so redelivery converges to one record
 - **Database**: partial unique index on `cart_id` for `tran` and `stock_updates`
 

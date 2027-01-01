@@ -11,10 +11,12 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from kugel_common.exceptions import DuplicateKeyException
 from kugel_common.models.documents.base_tranlog import BaseTransaction
+from kugel_common.models.documents.user_info_document import UserInfoDocument
 
 from app.exceptions import FinalizeConflictException
 from app.models.documents.cart_document import CartDocument
 from app.models.repositories.tranlog_repository import TranlogRepository
+from app.utils.finalize_contents import _NOT_COMPARED, _SALES_NOT_COMPARED
 from tests.unit import test_tran_service
 from tests.unit.test_concurrent_finalize_recovery import _make_service
 
@@ -62,6 +64,21 @@ def _payment(**overrides):
     return [_tranlog().payments[0].model_copy(update=overrides)]
 
 
+def _another(value):
+    """A value of the field's own kind that is not the one given."""
+    if isinstance(value, bool):
+        return not value
+    if isinstance(value, (int, float)):
+        return value + 1
+    if isinstance(value, list):
+        return [BaseTransaction.DiscountInfo(seq_no=1)]
+    return "another"
+
+
+def _tax(no, code, amount, **extra):
+    return BaseTransaction.Tax(tax_no=no, tax_code=code, tax_type="External", tax_amount=amount, **extra)
+
+
 _DISCOUNT = BaseTransaction.DiscountInfo(seq_no=1, discount_type="amount", discount_value=10.0, discount_amount=10.0)
 
 
@@ -98,6 +115,108 @@ class TestWhatCountsAsTheSameFinalize:
         assert raised.value.status_code == 409
         assert section in raised.value.differences
         repo.create_async.assert_not_awaited()
+
+    async def test_swapped_tax_rates_with_the_same_total_are_refused(self):
+        # Two lines of one price, one at 8% and one at 10%: swapping the rates
+        # leaves every amount and total as it was.
+        def sale(first, second):
+            return _tranlog(
+                line_items=[_line(1, "A", tax_code=first), _line(2, "B", tax_code=second)],
+                taxes=[_tax(1, "10", 10.0, target_amount=100.0), _tax(2, "08", 8.0, target_amount=100.0)],
+            )
+
+        with pytest.raises(FinalizeConflictException) as raised:
+            await _repo(sale("10", "08")).create_tranlog_async(sale("08", "10"))
+
+        assert raised.value.differences == {"line_items": "carried 2 entries vs recorded 2, differing in tax_code"}
+
+    async def test_another_tax_breakdown_with_the_same_total_is_refused(self):
+        recorded = _tranlog(taxes=[_tax(1, "10", 6.0), _tax(2, "08", 4.0)])
+        incoming = _tranlog(taxes=[_tax(1, "10", 4.0), _tax(2, "08", 6.0)])
+
+        with pytest.raises(FinalizeConflictException) as raised:
+            await _repo(recorded).create_tranlog_async(incoming)
+
+        assert raised.value.differences == {"taxes": "carried 2 entries vs recorded 2, differing in tax_amount"}
+
+    @pytest.mark.parametrize(
+        "section,model,field",
+        [
+            pytest.param(section, model, field, id=f"{section}.{field}")
+            for section, model in {
+                "line_items": BaseTransaction.LineItem,
+                "payments": BaseTransaction.Payment,
+                "taxes": BaseTransaction.Tax,
+                "subtotal_discounts": BaseTransaction.DiscountInfo,
+                "origin": BaseTransaction.OriginalTransaction,
+                "user": UserInfoDocument,
+            }.items()
+            for field in model.model_fields
+        ],
+    )
+    async def test_every_field_of_the_contents_is_compared(self, section, model, field):
+        row = model()
+        changed = row.model_copy(update={field: _another(getattr(row, field))})
+        one = section in ("origin", "user")
+
+        with pytest.raises(FinalizeConflictException) as raised:
+            await _repo(_tranlog(**{section: row if one else [row]})).create_tranlog_async(
+                _tranlog(**{section: changed if one else [changed]})
+            )
+
+        assert set(raised.value.differences) == {section}
+
+    @pytest.mark.parametrize("field", sorted(set(BaseTransaction.SalesInfo.model_fields) - _SALES_NOT_COMPARED))
+    async def test_every_total_is_compared(self, field):
+        changed = _tranlog(sales=_sales(**{field: _another(getattr(_tranlog().sales, field))}))
+
+        with pytest.raises(FinalizeConflictException):
+            await _repo(_tranlog()).create_tranlog_async(changed)
+
+    async def test_the_business_date_is_compared(self):
+        with pytest.raises(FinalizeConflictException) as raised:
+            await _repo(_tranlog(business_date="20261231")).create_tranlog_async(_tranlog(business_date="20270101"))
+
+        assert raised.value.differences == {"business_date": "contents differ"}
+
+    async def test_what_is_not_compared(self):
+        # A field added to the transaction is compared unless it is listed here too.
+        assert set(BaseTransaction.model_fields) - _NOT_COMPARED == {
+            "transaction_type",
+            "business_date",
+            "user",
+            "sales",
+            "line_items",
+            "payments",
+            "taxes",
+            "subtotal_discounts",
+            "origin",
+        }
+        assert _NOT_COMPARED <= set(BaseTransaction.model_fields)
+        assert _SALES_NOT_COMPARED <= set(BaseTransaction.SalesInfo.model_fields)
+
+    async def test_what_the_server_decides_at_each_attempt_does_not_refuse_a_repeat(self):
+        # Another cashier signed in, the receipt footer was edited, the stamp duty
+        # table changed: the basket is the same.
+        recorded = _tranlog()
+        repeat = _tranlog(
+            terminal_no=2,
+            open_counter=2,
+            business_counter=9,
+            store_name=None,
+            staff=BaseTransaction.Staff(id="S2", name="Other"),
+            additional_info={"receipt_footers": [{"text": "New", "align": "left"}]},
+            receipt_text="printed again",
+            journal_text="printed again",
+            sales=_sales(
+                reference_date_time="2026-12-31T11:00:00",
+                is_stamp_duty_applied=True,
+                stamp_duty_target_amount=50_000.0,
+                stamp_duty_amount=200.0,
+            ),
+        )
+
+        assert await _repo(recorded).create_tranlog_async(repeat) is recorded
 
     async def test_numbers_and_time_are_not_contents(self):
         # A repeat carrying other numbers is answered and reported (issue #190).
