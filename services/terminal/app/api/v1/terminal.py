@@ -1,10 +1,11 @@
 # Copyright 2025 masa@kugel  # # Licensed under the Apache License, Version 2.0 (the "License");  # you may not use this file except in compliance with the License.  # You may obtain a copy of the License at  # #     http://www.apache.org/licenses/LICENSE-2.0  # # Unless required by applicable law or agreed to in writing, software  # distributed under the License is distributed on an "AS IS" BASIS,  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  # See the License for the specific language governing permissions and  # limitations under the License.
-from fastapi import APIRouter, status, HTTPException, Depends, Query, Path, Response
+from fastapi import APIRouter, status, HTTPException, Depends, Query, Path, Request, Response
 from logging import getLogger
 import inspect
 from typing import Optional
 
 from kugel_common.schemas.api_response import ApiResponse
+from kugel_common.security import bind_store_filter
 from kugel_common.status_codes import StatusCodes
 
 from kugel_common.utils.terminal_auth import create_terminal_token
@@ -104,6 +105,7 @@ async def create_terminal(terminal: TerminalCreateRequest, tenant_id: str = Depe
     },
 )
 async def get_terminals(
+    request: Request,
     limit: int = Query(100, description="Limit the number of results"),
     page: int = Query(1, description="Page number"),
     sort: list[tuple[str, int]] = Depends(parse_sort),
@@ -115,8 +117,11 @@ async def get_terminals(
 
     This endpoint retrieves a paginated list of terminals for the authenticated tenant.
     Optional filtering by store code is supported.
+    A terminal credential lists its own store only: another store_code answers 403,
+    and none means its own store (issue #334). A user JWT is not limited.
 
     Args:
+        request: The incoming request, for the store its credential is bound to
         limit: Maximum number of results to return per page
         page: Page number for pagination
         sort: Sorting criteria
@@ -126,6 +131,7 @@ async def get_terminals(
     Returns:
         ApiResponse containing list of terminal information
     """
+    store_code = bind_store_filter(request, store_code)
     logger.debug("Getting terminals")
     terminal_service = await get_terminal_service_async(tenant_id)
     try:

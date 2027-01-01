@@ -8,6 +8,7 @@ tenants and stores in the Terminal service.
 """
 
 from logging import getLogger
+from typing import Optional
 
 from app.models.repositories.tenant_info_repository import TenantInfoRepository
 from app.models.documents.tenant_info_document import TenantInfoDocument, StoreInfo
@@ -171,7 +172,9 @@ class TenantService:
             message = f"Cannot add store info: tenant_id->{self.tenant_id}"
             raise TenantUpdateException(message=message, logger=logger, original_exception=e) from e
 
-    async def get_stores_async(self, limit: int, page: int, sort: list[tuple[str, int]]) -> list[StoreInfo]:
+    async def get_stores_async(
+        self, limit: int, page: int, sort: list[tuple[str, int]], store_code: Optional[str] = None
+    ) -> list[StoreInfo]:
         """
         Get a paginated list of stores for the tenant
 
@@ -179,6 +182,7 @@ class TenantService:
             limit: Maximum number of results to return
             page: Page number to return
             sort: List of tuples containing field name and sort direction (1 for asc, -1 for desc)
+            store_code: Only this store, when given
 
         Returns:
             list[StoreInfo]: List of store information
@@ -188,7 +192,7 @@ class TenantService:
             SystemError: If the operation fails for any other reason
         """
         try:
-            return await self.tenant_info_repo.get_stores_async(limit, page, sort)
+            return await self.tenant_info_repo.get_stores_async(limit, page, sort, store_code=store_code)
         except NotFoundException as e:
             message = f"Tenant Info Not found. tenant_id->{self.tenant_id}"
             raise TenantNotFoundException(message=message, logger=logger, original_exception=e) from e

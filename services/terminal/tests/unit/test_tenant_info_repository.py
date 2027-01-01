@@ -191,6 +191,15 @@ class TestTenantInfoRepository:
             assert result[1].store_name == "A Store"
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("store_code, expected", [("S2", ["S2"]), ("S9", []), (None, ["S1", "S2"])])
+    async def test_get_stores_of_one_store(self, store_code, expected):
+        repo = self._make_repo("T1")
+        doc = _tenant_info_doc(stores=[_store_info(store_code="S1"), _store_info(store_code="S2")])
+        with patch.object(repo, "get_one_async", new_callable=AsyncMock, return_value=doc):
+            result = await repo.get_stores_async(limit=10, page=1, sort=[], store_code=store_code)
+        assert [store.store_code for store in result] == expected
+
+    @pytest.mark.asyncio
     async def test_get_stores_tenant_not_found(self):
         repo = self._make_repo("T1")
         with patch.object(repo, "get_one_async", new_callable=AsyncMock, return_value=None):

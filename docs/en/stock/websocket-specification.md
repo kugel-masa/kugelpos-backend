@@ -40,6 +40,8 @@ async def verify_jwt_from_query(token: str) -> Optional[User]:
 - A terminal JWT follows its own store only. The `store_code` in the path must be the terminal's own store; otherwise the connection is closed with "Store mismatch" (issue #331).
 - The tenant is checked before the store.
 
+**Token expiry:** the connection lives as long as its token. When the token's `exp` passes, the server closes it with code 1008 and the reason "Token expired"; connect again with a new token (issue #334).
+
 ## Message Formats
 
 ### 1. Connection Confirmation Message
@@ -219,7 +221,7 @@ When a WebSocket connection is established, current alert states are sent:
 
 | Code | Description | Action |
 |------|-------------|--------|
-| 1008 | Policy violation (authentication failure) | Re-acquire token |
+| 1008 | Policy violation (authentication failure, or the token expired) | Re-acquire token |
 | 1006 | Abnormal disconnection | Reconnection recommended |
 | 1000 | Normal closure | Reconnect if needed |
 

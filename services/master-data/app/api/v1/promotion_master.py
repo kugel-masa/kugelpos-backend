@@ -1,12 +1,17 @@
 # Copyright 2025 masa@kugel  # # Licensed under the Apache License, Version 2.0 (the "License");  # you may not use this file except in compliance with the License.  # You may obtain a copy of the License at  # #     http://www.apache.org/licenses/LICENSE-2.0  # # Unless required by applicable law or agreed to in writing, software  # distributed under the License is distributed on an "AS IS" BASIS,  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  # See the License for the specific language governing permissions and  # limitations under the License.
-from fastapi import APIRouter, status, Depends, Path, Query
+from fastapi import APIRouter, status, Depends, Path, Query, Request
 from logging import getLogger
 from typing import List, Optional
 from datetime import datetime
 import inspect
 
 from kugel_common.status_codes import StatusCodes
-from kugel_common.security import get_tenant_id_with_security_by_query_optional, verify_tenant_id, get_tenant_id_refusing_terminal
+from kugel_common.security import (
+    bind_store_filter,
+    get_tenant_id_refusing_terminal,
+    get_tenant_id_with_security_by_query_optional,
+    verify_tenant_id,
+)
 from kugel_common.schemas.api_response import ApiResponse
 
 from app.api.v1.schemas import (
@@ -161,6 +166,7 @@ async def get_promotions(
     },
 )
 async def get_active_promotions(
+    request: Request,
     tenant_id: str = Path(...),
     store_code: Optional[str] = Query(None, alias="storeCode"),
     category_code: Optional[str] = Query(None, alias="categoryCode"),
@@ -180,10 +186,13 @@ async def get_active_promotions(
     - categoryCode: Filter by category
     - promotionType: Filter by promotion type
 
-    Authentication is required via token or API key.
+    Authentication is required via token or API key. A terminal credential gets the
+    promotions of its own store only: another storeCode answers 403, and none means
+    its own store (issue #334). A user JWT is not limited.
     """
     logger.info(f"get_active_promotions: tenant_id->{tenant_id}, store_code->{store_code}")
     verify_tenant_id(tenant_id, tenant_id_with_security, logger)
+    store_code = bind_store_filter(request, store_code)
     service = await get_promotion_master_service_async(tenant_id)
 
     try:

@@ -224,6 +224,61 @@ def test_terminal_credential_is_bound_to_its_store():
         assert resp.status_code == 403, resp.text
 
 
+def test_lists_without_a_store_in_the_path_are_limited_to_the_terminals_store():
+    """Issue #334: a list that takes its store as a query, or none, stays within the register's store."""
+    tenant_id = _new_tenant_id()
+    admin_token = _live_admin_token(tenant_id)
+    _setup_tenant(tenant_id, admin_token)
+    own, other = "5678", "5679"
+    terminal_a, _, jwt_a, api_key_a = _terminal_jwts(tenant_id, admin_token, own)
+    _terminal_jwts(tenant_id, admin_token, other)
+    admin = {"Authorization": f"Bearer {admin_token}"}
+    tenant = f"/api/v1/tenants/{tenant_id}"
+    now = datetime.now(timezone.utc)
+    registers = [
+        ({"Authorization": f"Bearer {jwt_a}"}, {}),
+        ({"X-API-KEY": api_key_a}, {"terminal_id": terminal_a}),
+    ]
+
+    def listed(c, path, field, headers, **params):
+        resp = c.get(path, params=params, headers=headers)
+        assert resp.status_code == 200, resp.text
+        return {row[field] for row in resp.json()["data"]}
+
+    with _client("URL_TERMINAL") as c:
+        for headers, query in registers:
+            assert listed(c, "/api/v1/terminals", "storeCode", headers, **query) == {own}
+            assert listed(c, "/api/v1/terminals", "storeCode", headers, store_code=own, **query) == {own}
+            resp = c.get("/api/v1/terminals", params={"store_code": other, **query}, headers=headers)
+            assert resp.status_code == 403, resp.text
+            assert listed(c, f"{tenant}/stores", "storeCode", headers, **query) == {own}
+            resp = c.get(tenant, params=query, headers=headers)
+            assert [store["storeCode"] for store in resp.json()["data"]["stores"]] == [own], resp.text
+        assert listed(c, "/api/v1/terminals", "storeCode", admin) == {own, other}
+        assert listed(c, "/api/v1/terminals", "storeCode", admin, store_code=other) == {other}
+        assert listed(c, f"{tenant}/stores", "storeCode", admin) == {own, other}
+        stores = c.get(tenant, headers=admin).json()["data"]["stores"]
+        assert {store["storeCode"] for store in stores} == {own, other}
+
+    with _client("URL_MASTER_DATA") as c:
+        for code, targets in (("OWN", [own]), ("OTHER", [other]), ("ALL", [])):
+            resp = c.post(f"{tenant}/promotions", headers=admin, json={
+                "promotionCode": code, "promotionType": "category_discount", "name": code,
+                "startDatetime": (now - timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%S"),
+                "endDatetime": (now + timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%S"),
+                "isActive": True,
+                "detail": {"targetStoreCodes": targets, "targetCategoryCodes": ["C1"], "discountRate": 10.0},
+            })
+            assert resp.status_code == 201, resp.text
+        active = f"{tenant}/promotions/active"
+        for headers, query in registers:
+            assert listed(c, active, "promotionCode", headers, **query) == {"OWN", "ALL"}
+            resp = c.get(active, params={"storeCode": other, **query}, headers=headers)
+            assert resp.status_code == 403, resp.text
+        assert listed(c, active, "promotionCode", admin) == {"OWN", "OTHER", "ALL"}
+        assert listed(c, active, "promotionCode", admin, storeCode=other) == {"OTHER", "ALL"}
+
+
 def test_terminal_credential_cannot_write_masters():
     """A register's credential cannot change tenant masters; the back office can."""
     tenant_id = _new_tenant_id()

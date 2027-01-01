@@ -7,14 +7,14 @@ in the Terminal service. It provides functionality for creating, retrieving, upd
 and deleting tenants and stores.
 """
 
-from fastapi import APIRouter, status, HTTPException, Depends, Path, Query
+from fastapi import APIRouter, status, HTTPException, Depends, Path, Query, Request
 from logging import getLogger
 import httpx
 import inspect
 
 from kugel_common.schemas.api_response import ApiResponse
 from kugel_common.status_codes import StatusCodes
-from kugel_common.security import oauth2_scheme
+from kugel_common.security import bind_store_filter, oauth2_scheme
 
 from app.database import database_setup
 from app.config.settings import settings
@@ -168,17 +168,22 @@ async def create_tenant(
     },
 )
 async def get_tenant(
-    tenant_id: str = Path(...), tenant_id_by_auth: str = Depends(get_tenant_id_with_security_by_query_optional_wrapper)
+    request: Request,
+    tenant_id: str = Path(...),
+    tenant_id_by_auth: str = Depends(get_tenant_id_with_security_by_query_optional_wrapper),
 ):
     """
     Get tenant information
 
     This endpoint retrieves detailed information about a specific tenant.
+    The stores it carries are limited to a terminal credential's own store (issue #334);
+    a user JWT gets them all.
     This operation can be authenticated using either:
     - OAuth2 token, or
     - Terminal ID + API key combination
 
     Args:
+        request: The incoming request, for the store its credential is bound to
         tenant_id: ID of the tenant to retrieve
         tenant_id_by_auth: Tenant ID extracted from authentication
 
@@ -191,10 +196,15 @@ async def get_tenant(
         message = f"tenant_id: {tenant_id} does not match tenant_id: {tenant_id_by_auth}"
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=message)
 
+    own_store = bind_store_filter(request, None)
+
     try:
         tenant_service = await get_tenant_service_async(tenant_id=tenant_id)
         tenant_doc = await tenant_service.get_tenant_async()
-        return_json = SchemasTransformerV1().transform_tenant(tenant_doc).model_dump()
+        return_tenant = SchemasTransformerV1().transform_tenant(tenant_doc)
+        if own_store is not None:
+            return_tenant.stores = [store for store in return_tenant.stores if store.store_code == own_store]
+        return_json = return_tenant.model_dump()
     except Exception as e:
         raise e
 
@@ -388,6 +398,7 @@ async def add_store(
     },
 )
 async def get_stores(
+    request: Request,
     tenant_id: str = Path(...),
     limit: int = Query(100),
     page: int = Query(1),
@@ -398,11 +409,13 @@ async def get_stores(
     Get a list of stores for a tenant
 
     This endpoint retrieves a paginated list of stores for the specified tenant.
+    A terminal credential gets its own store only (issue #334); a user JWT is not limited.
     This operation can be authenticated using either:
     - OAuth2 token, or
     - Terminal ID + API key combination
 
     Args:
+        request: The incoming request, for the store its credential is bound to
         tenant_id: ID of the tenant to get stores for
         limit: Maximum number of results to return per page
         page: Page number for pagination
@@ -418,9 +431,11 @@ async def get_stores(
         message = f"tenant_id: {tenant_id} does not match tenant_id: {tenant_id_by_auth}"
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=message)
 
+    own_store = bind_store_filter(request, None)
+
     try:
         tenant_service = await get_tenant_service_async(tenant_id=tenant_id)
-        stores_list = await tenant_service.get_stores_async(limit, page, sort)
+        stores_list = await tenant_service.get_stores_async(limit, page, sort, store_code=own_store)
         return_json = [SchemasTransformerV1().transform_store(store_doc).model_dump() for store_doc in stores_list]
     except Exception as e:
         raise e

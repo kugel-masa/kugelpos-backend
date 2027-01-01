@@ -2882,7 +2882,9 @@ Optional filters:
 - categoryCode: Filter by category
 - promotionType: Filter by promotion type
 
-Authentication is required via token or API key.
+Authentication is required via token or API key. A terminal credential gets the
+promotions of its own store only: another storeCode answers 403, and none means
+its own store (issue #334). A user JWT is not limited.
 
 **パスパラメータ:**
 

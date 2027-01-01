@@ -9,6 +9,7 @@ within tenants.
 """
 
 from logging import getLogger
+from typing import Optional
 from pymongo.asynchronous.database import AsyncDatabase
 
 from kugel_common.models.repositories.abstract_repository import AbstractRepository
@@ -186,7 +187,9 @@ class TenantInfoRepository(AbstractRepository[TenantInfoDocument]):
             raise UpdateNotWorkException(message, self.collection_name, search_dict, logger)
         return tenant_doc
 
-    async def get_stores_async(self, limit: int, page: int, sort: list[tuple[str, int]]) -> list[StoreInfo]:
+    async def get_stores_async(
+        self, limit: int, page: int, sort: list[tuple[str, int]], store_code: Optional[str] = None
+    ) -> list[StoreInfo]:
         """
         Get a list of stores for the tenant with sorting options
 
@@ -194,6 +197,7 @@ class TenantInfoRepository(AbstractRepository[TenantInfoDocument]):
             limit: Maximum number of results to return per page
             page: Page number to return
             sort: List of tuples containing field name and sort direction (1 for asc, -1 for desc)
+            store_code: Only this store, when given
 
         Returns:
             List of store information objects
@@ -207,6 +211,9 @@ class TenantInfoRepository(AbstractRepository[TenantInfoDocument]):
         if tenant_doc is None:
             message = f"Tenant Info Not found. tenant_id->{self.tenant_id}"
             raise NotFoundException(message, self.collection_name, search_dict, logger)
+
+        if store_code is not None:
+            tenant_doc.stores = [store for store in tenant_doc.stores if store.store_code == store_code]
 
         if sort:
             for field, order in reversed(sort):

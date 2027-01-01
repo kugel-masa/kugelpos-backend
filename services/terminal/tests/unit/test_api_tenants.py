@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, patch, MagicMock
 from datetime import datetime
 import httpx
 from httpx import AsyncClient, ASGITransport
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, status, Request
 
 from app.api.v1.tenant import router
 from app.dependencies.get_tenant_service import (
@@ -52,13 +52,18 @@ def _make_tenant_doc(**overrides) -> TenantInfoDocument:
     defaults.update(overrides)
     return TenantInfoDocument(**defaults)
 
+def _as_user(request: Request) -> str:
+    """Stands in for the auth dependency as a user JWT, which no store limits (issue #334)."""
+    request.state.store_caller = None
+    return TENANT_ID
+
 
 def make_app():
     app = FastAPI()
     app.include_router(router, prefix="/api/v1")
     # Override auth dependencies
     app.dependency_overrides[get_tenant_id_with_token_wrapper] = lambda: TENANT_ID
-    app.dependency_overrides[get_tenant_id_with_security_by_query_optional_wrapper] = lambda: TENANT_ID
+    app.dependency_overrides[get_tenant_id_with_security_by_query_optional_wrapper] = _as_user
     app.dependency_overrides[oauth2_scheme] = lambda: "fake-token"
     app.dependency_overrides[parse_sort] = lambda: [("store_code", 1)]
     return app
