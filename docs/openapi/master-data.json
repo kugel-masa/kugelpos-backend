@@ -8778,7 +8778,7 @@
           "Promotion Master"
         ],
         "summary": "Get Active Promotions",
-        "description": "Retrieve currently active promotions.\n\nThis endpoint returns promotions that are currently active based on:\n- is_active = True\n- is_deleted = False\n- Current time is within start_datetime and end_datetime\n\nOptional filters:\n- storeCode: Filter by store (returns promotions targeting that store or all stores)\n- categoryCode: Filter by category\n- promotionType: Filter by promotion type\n\nAuthentication is required via token or API key.",
+        "description": "Retrieve currently active promotions.\n\nThis endpoint returns promotions that are currently active based on:\n- is_active = True\n- not logically deleted\n- Current time is within start_datetime and end_datetime\n\nOptional filters:\n- storeCode: Filter by store (returns promotions targeting that store or all stores)\n- categoryCode: Filter by category\n- promotionType: Filter by promotion type\n\nAuthentication is required via token or API key. A terminal credential gets the\npromotions of its own store only: another storeCode answers 403, and none means\nits own store (issue #334). A user JWT is not limited.",
         "operationId": "get_active_promotions_api_v1_tenants__tenant_id__promotions_active_get",
         "security": [
           {
