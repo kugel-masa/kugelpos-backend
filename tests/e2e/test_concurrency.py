@@ -150,6 +150,7 @@ def _run_cart(terminal_id, api_key, item_code) -> tuple[int, float]:
 
 
 @pytest.mark.asyncio
+@pytest.mark.dual_only  # the numbers under test are the server's; a terminal that carries its cart gives its own
 async def test_parallel_carts_get_unique_transaction_nos():
     """N parallel carts on the same terminal should each get a UNIQUE
     transaction_no — proving the terminal_counter atomic increment

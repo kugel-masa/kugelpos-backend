@@ -53,7 +53,7 @@ def _assert_refused(resp: httpx.Response, code: str) -> None:
 
 
 @pytest.mark.asyncio
-async def test_line_amount_cannot_go_negative():
+async def test_line_amount_cannot_go_negative(carrying_terminal):
     # No hyphen: terminal_id is "{tenant}-{store}-{no}" and is split on "-".
     tenant_id = "LAG" + uuid.uuid4().hex[:8].upper()
     store_code = "5002"
@@ -115,67 +115,32 @@ async def test_line_amount_cannot_go_negative():
         )
         assert resp.status_code == 200, resp.text
 
-    key_headers = {"X-API-KEY": api_key}
-    q = f"?terminal_id={terminal_id}"
     with _client("URL_CART") as c:
-        resp = c.post(
-            f"/api/v1/carts{q}",
-            json={
-                "tenant_id": tenant_id, "terminal_id": terminal_id,
-                "operator_code": "S001", "operator_name": "Line Staff",
-            },
-            headers=key_headers,
-        )
-        assert resp.status_code == 201, resp.text
-        cart_id = resp.json()["data"]["cartId"]
-        base = f"/api/v1/carts/{cart_id}"
+        cart = carrying_terminal(terminal_id, api_key).new_cart(c)
 
         for quantity in (0, -1):
-            resp = c.post(f"{base}/lineItems{q}", json=[{"itemCode": item_code, "quantity": quantity}], headers=key_headers)
-            _assert_refused(resp, "402007")
-        resp = c.post(
-            f"{base}/lineItems{q}", json=[{"itemCode": item_code, "quantity": 1, "unitPrice": -689.0}], headers=key_headers
-        )
-        _assert_refused(resp, "402008")
+            _assert_refused(cart.send("lineItems", [{"itemCode": item_code, "quantity": quantity}]), "402007")
+        _assert_refused(cart.send("lineItems", [{"itemCode": item_code, "quantity": 1, "unitPrice": -689.0}]), "402008")
 
-        resp = c.post(f"{base}/lineItems{q}", json=[{"itemCode": item_code, "quantity": 2}], headers=key_headers)
-        assert resp.status_code == 200, resp.text
-        assert len(resp.json()["data"]["lineItems"]) == 1, resp.text
+        added = cart.ok("lineItems", [{"itemCode": item_code, "quantity": 2}])
+        assert len(added["lineItems"]) == 1, added
 
-        resp = c.post(
-            f"{base}/lineItems/1/discounts{q}",
-            json=[{"discountType": "DiscountAmount", "discountValue": -500.0}],
-            headers=key_headers,
-        )
-        _assert_refused(resp, "402009")
+        discount = {"discountType": "DiscountAmount", "discountValue": -500.0}
+        _assert_refused(cart.send("lineItems/1/discounts", [discount]), "402009")
 
         # Accepted: 1,378 >= 1,000.
-        resp = c.post(
-            f"{base}/lineItems/1/discounts{q}",
-            json=[{"discountType": "DiscountAmount", "discountValue": 1000.0}],
-            headers=key_headers,
-        )
-        assert resp.status_code == 200, resp.text
-        assert resp.json()["data"]["lineItems"][0]["amount"] == 378.0, resp.text
+        discounted = cart.ok("lineItems/1/discounts", [{**discount, "discountValue": 1000.0}])
+        assert discounted["lineItems"][0]["amount"] == 378.0, discounted
 
-        resp = c.patch(f"{base}/lineItems/1/quantity{q}", json={"quantity": 1}, headers=key_headers)
-        _assert_refused(resp, "402002")
-        resp = c.patch(f"{base}/lineItems/1/quantity{q}", json={"quantity": 0}, headers=key_headers)
-        _assert_refused(resp, "402007")
-        resp = c.patch(f"{base}/lineItems/1/unitPrice{q}", json={"unitPrice": 400.0}, headers=key_headers)
-        _assert_refused(resp, "402002")
-        resp = c.patch(f"{base}/lineItems/1/unitPrice{q}", json={"unitPrice": -1.0}, headers=key_headers)
-        _assert_refused(resp, "402008")
+        for field, value, code in (
+            ("quantity", 1, "402002"), ("quantity", 0, "402007"),
+            ("unitPrice", 400.0, "402002"), ("unitPrice", -1.0, "402008"),
+        ):
+            _assert_refused(cart.send(f"lineItems/1/{field}", {field: value}, method="PATCH"), code)
 
         # Every refusal left the line as it was, and the cart still settles.
-        resp = c.post(f"{base}/subtotal{q}", headers=key_headers)
-        assert resp.status_code == 200, resp.text
-        line = resp.json()["data"]["lineItems"][0]
-        assert (line["quantity"], line["unitPrice"], line["amount"]) == (2, 689.0, 378.0), resp.text
-        balance = resp.json()["data"]["balanceAmount"]
-
-        resp = c.post(
-            f"{base}/payments{q}", json=[{"paymentCode": "01", "amount": balance}], headers=key_headers
-        )
-        assert resp.status_code == 200, resp.text
-        assert resp.json()["data"]["balanceAmount"] == 0, resp.text
+        subtotalled = cart.ok("subtotal")
+        line = subtotalled["lineItems"][0]
+        assert (line["quantity"], line["unitPrice"], line["amount"]) == (2, 689.0, 378.0), subtotalled
+        paid = cart.ok("payments", [{"paymentCode": "01", "amount": subtotalled["balanceAmount"]}])
+        assert paid["balanceAmount"] == 0, paid

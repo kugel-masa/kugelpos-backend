@@ -293,6 +293,26 @@ def test_terminal_jwt_cannot_administer_terminals_stores_or_the_tenant():
         assert resp.status_code == 403, f"{url_env}: {resp.status_code} {resp.text}"
 
 
+def test_a_carried_cart_is_used_only_within_its_tenant_and_store(carrying_terminal):
+    """A signed snapshot is not a credential either: it is refused outside its store."""
+    tenant_id, other_tenant = _new_tenant_id(), _new_tenant_id()
+    owner = carrying_terminal(*_bootstrap(tenant_id, "A001", 1, "ITEM1"))
+    strangers = [
+        carrying_terminal(*_bootstrap(tenant_id, "B001", 1, "ITEM1")),
+        carrying_terminal(*_bootstrap(other_tenant, "X001", 1, "ITEM1")),
+    ]
+    line = [{"itemCode": "ITEM1", "quantity": 1}]
+
+    with _client("URL_CART") as c:
+        cart = owner.new_cart(c)
+        for stranger in strangers:
+            resp = cart.send("lineItems", line, terminal=stranger)
+            assert resp.status_code == 403, resp.text
+            assert resp.json()["user_error"]["code"] == "401505", resp.text
+        assert len(cart.ok("lineItems", line)["lineItems"]) == 1
+
+
+@pytest.mark.dual_only  # the cart cart-service holds, which only a client without a snapshot uses
 def test_cart_is_used_only_within_its_tenant_and_store():
     """The cart cache is keyed by cart_id alone; a cart_id is not a credential."""
     tenant_id, other_tenant = _new_tenant_id(), _new_tenant_id()

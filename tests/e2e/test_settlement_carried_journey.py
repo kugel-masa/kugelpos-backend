@@ -12,14 +12,12 @@
 import json
 import shutil
 import subprocess
-from datetime import datetime
-from zoneinfo import ZoneInfo
 import os
 
 import pytest
 
 from .test_pos_full_journey import _client, _new_tenant_id
-from .test_settlement_journey import ITEM, STORE, _report, _setup
+from .test_settlement_journey import STORE, _report, _sell, _setup
 
 FLOAT = 5000.0
 REPORT_CONTAINER = os.environ.get("REPORT_CONTAINER", "services-report-1")
@@ -30,32 +28,6 @@ def _open(terminal_id, api_key):
     with _client("URL_TERMINAL") as c:
         assert c.post(f"/api/v1/terminals/{terminal_id}/sign-in", json={"staff_id": "S001"}, headers=key).status_code == 200
         assert c.post(f"/api/v1/terminals/{terminal_id}/open", json={"initial_amount": FLOAT}, headers=key).status_code == 200
-
-
-def _carried_sale(terminal_id, api_key, number):
-    """One cash sale on the carried path, numbered `number` by the terminal; returns its total."""
-    key = {"X-API-KEY": api_key}
-    q = f"?terminal_id={terminal_id}"
-    now = datetime.now(ZoneInfo(os.environ.get("TIMEZONE", "Asia/Tokyo"))).strftime("%Y-%m-%dT%H:%M:%S")
-    with _client("URL_CART") as c:
-        r = c.post(f"/api/v1/carts{q}", headers=key, json={
-            "carrySnapshot": True, "transaction_type": 101, "user_id": "S001", "user_name": "Staff",
-        })
-        assert r.status_code == 201, r.text
-        cart_id, snapshot = r.json()["data"]["cartId"], r.json()["data"]["signedSnapshot"]
-
-        def step(path, payload):
-            resp = c.post(f"/api/v1/carts/{cart_id}/{path}{q}", headers=key, json={"signedSnapshot": snapshot, "payload": payload})
-            assert resp.status_code == 200, resp.text
-            return resp.json()["data"]
-
-        snapshot = step("lineItems", [{"itemCode": ITEM, "quantity": 1}])["signedSnapshot"]
-        data = step("subtotal", {})
-        snapshot, total = data["signedSnapshot"], data["balanceAmount"]
-        snapshot = step("payments", [{"paymentCode": "01", "amount": total}])["signedSnapshot"]
-        billed = step("bill", {"seq": number, "receiptCounter": number, "transactionDatetime": now})
-        assert billed["transactionNo"] == number
-    return total
 
 
 def _final_record(wait_for, headers, tenant_id):
@@ -69,12 +41,16 @@ def _final_record(wait_for, headers, tenant_id):
 
 
 @pytest.mark.asyncio
-async def test_carried_numbers_missing_on_the_way_are_named(wait_for):
+async def test_carried_numbers_missing_on_the_way_are_named(wait_for, carrying_terminal):
     tenant_id = _new_tenant_id()
     headers, terminal_id, api_key = _setup(tenant_id)
     _open(terminal_id, api_key)
 
-    totals = [_carried_sale(terminal_id, api_key, n) for n in (1, 2, 4)]  # 3 was lost on the way
+    terminal = carrying_terminal(terminal_id, api_key)
+    totals = [_sell(terminal), _sell(terminal)]
+    assert terminal.take_number() == 3  # lost on the way
+    totals.append(_sell(terminal))
+    assert terminal.take_number() == 5  # lost too, and the last before the close
 
     def arrived():
         resp = _report(headers, tenant_id, "flash", terminal_no=1)
@@ -84,7 +60,7 @@ async def test_carried_numbers_missing_on_the_way_are_named(wait_for):
 
     expected = FLOAT + sum(totals)
     with _client("URL_TERMINAL") as c:
-        closed = c.post(f"/api/v1/terminals/{terminal_id}/close", json={"physicalAmount": expected, "seq": 5},
+        closed = c.post(f"/api/v1/terminals/{terminal_id}/close", json={"physicalAmount": expected, "seq": terminal.seq},
                         headers={"X-API-KEY": api_key})
     assert closed.status_code == 200, closed.text
     data = closed.json()["data"]

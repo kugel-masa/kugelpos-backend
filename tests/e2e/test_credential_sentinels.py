@@ -89,7 +89,7 @@ def _try(label: str, fn):
         return None
 
 
-def _exercise(tenant_id: str, planted: dict) -> dict:
+def _exercise(tenant_id: str, planted: dict, carrying_terminal) -> dict:
     """Use the system as a store does, then break it on purpose.
 
     Returns the credentials the server issued along the way.
@@ -164,20 +164,8 @@ def _exercise(tenant_id: str, planted: dict) -> dict:
         _try("cash-in", lambda: t.post(f"/api/v1/terminals/{terminal_id}/cash-in",
                                        json={"amount": 1000.0, "description": "sentinel"}, headers=tj))
 
-    ak = {"X-API-KEY": issued["api key"]}
     with _client("URL_CART") as k:
-        resp = k.post(f"/api/v1/carts?terminal_id={terminal_id}", headers=ak, json={
-            "tenant_id": tenant_id, "terminal_id": terminal_id,
-            "operator_code": "S001", "operator_name": "Sentinel Staff"})
-        if resp.status_code == 201:
-            cart_id = resp.json()["data"]["cartId"]
-            base = f"/api/v1/carts/{cart_id}"
-            k.post(f"{base}/lineItems?terminal_id={terminal_id}", headers=ak,
-                   json=[{"itemCode": ITEM, "quantity": 1}])
-            k.post(f"{base}/subtotal?terminal_id={terminal_id}", headers=ak)
-            k.post(f"{base}/payments?terminal_id={terminal_id}", headers=ak,
-                   json=[{"paymentCode": "01", "amount": 100.0}])
-            k.post(f"{base}/bill?terminal_id={terminal_id}", headers=ak)
+        carrying_terminal(terminal_id, issued["api key"]).sell(k, ITEM)
 
     # Closing publishes the open/close log to journal and report, which store
     # it. That log embeds a whole terminal document.
@@ -275,10 +263,10 @@ def _scan_mongo(sentinels: dict, tenant_id: str) -> tuple:
     return seen_from_this_run, hits
 
 
-def test_no_credential_is_readable_in_anything_written_down(wait_for):
+def test_no_credential_is_readable_in_anything_written_down(wait_for, carrying_terminal):
     tenant_id = "S" + uuid.uuid4().hex[:3].upper()
     planted = _planted(tenant_id)
-    issued = _exercise(tenant_id, planted)
+    issued = _exercise(tenant_id, planted, carrying_terminal)
 
     sentinels = dict(planted)
     sentinels.update(issued)
