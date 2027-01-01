@@ -207,7 +207,7 @@ async def get_current_user(token: str = Depends(oauth2_scheme)):
         UserAccountInDB: Current user information
 
     Raises:
-        HTTPException: If token is invalid or user not found
+        HTTPException: If token is invalid, or the user is not found or deactivated
     """
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -227,6 +227,10 @@ async def get_current_user(token: str = Depends(oauth2_scheme)):
     user_collection = await get_user_collection(tenant_id)
     user = await user_collection.find_one({"username": username})
     if user is None:
+        raise credentials_exception
+    # A token issued before the account was deactivated is still signed and
+    # unexpired (issue #356)
+    if user.get("is_active") is False:
         raise credentials_exception
     user.pop("is_superuser")
     return UserAccountInDB(**user, is_superuser=is_superuser)

@@ -12,6 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 from app.api.common.schemas import (
+    BaseAccountStatusUpdateRequest,
+    BaseAccountSummary,
+    BasePasswordChangeRequest,
+    BasePasswordResetRequest,
     BaseUserAccount,
     BaseUserAccountInDB,
     BaseUserAccountResponse,
@@ -49,6 +53,38 @@ class UserAccountResponse(BaseUserAccountResponse):
     User account model for registration responses.
 
     Everything UserAccountInDB holds except hashed_password.
+    """
+
+    pass
+
+
+class AccountSummary(BaseAccountSummary):
+    """
+    Account model for the responses of the account management endpoints.
+    """
+
+    pass
+
+
+class AccountStatusUpdateRequest(BaseAccountStatusUpdateRequest):
+    """
+    Request model for deactivating or reactivating an account.
+    """
+
+    pass
+
+
+class PasswordChangeRequest(BasePasswordChangeRequest):
+    """
+    Request model for changing one's own password.
+    """
+
+    pass
+
+
+class PasswordResetRequest(BasePasswordResetRequest):
+    """
+    Request model for resetting another user's password.
     """
 
     pass
