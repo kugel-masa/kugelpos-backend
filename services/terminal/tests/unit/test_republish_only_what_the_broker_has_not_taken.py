@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from kugel_common.utils.misc import get_app_time
 
 from app.models.documents.terminallog_delivery_status_document import TerminallogDeliveryStatus
 from tests.unit.test_terminal_service_logging import make_service
@@ -44,7 +45,7 @@ def _status(
     )
 
 
-async def _run(*statuses, read_up_to=None, claimed=True, publish_ok=True, claim_warning=True):
+async def _run(*statuses, read_up_to=None, claimed=True, publish_ok=True, claim_warning=True, claim_publish=True):
     svc, repos = make_service()
     svc.pubsub_manager = AsyncMock()
     svc.pubsub_manager.publish_message_async.return_value = (publish_ok, None if publish_ok else "down")
@@ -53,6 +54,7 @@ async def _run(*statuses, read_up_to=None, claimed=True, publish_ok=True, claim_
     repo.find_latest_received_published_at.return_value = read_up_to
     repo.claim_republish.return_value = claimed
     repo.claim_warning.return_value = claim_warning
+    repo.claim_publish.return_value = claim_publish
     with patch("app.services.terminal_service.send_warning_notification", new_callable=AsyncMock) as warn:
         await svc.republish_undelivered_terminallog_async()
     return svc, repo, warn
@@ -281,3 +283,49 @@ async def test_a_log_past_the_interval_is_republished_not_warned_about_whatever_
 
     svc.pubsub_manager.publish_message_async.assert_awaited_once()
     warn.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", ["pending", "publish_failed"])
+async def test_only_the_process_holding_the_publish_claim_sends_it(status):
+    """Issue #297: the job runs in every process, and each used to send every log."""
+    svc, repo, _ = await _run(_status(status, 10), claim_publish=False)
+
+    svc.pubsub_manager.publish_message_async.assert_not_awaited()
+    repo.claim_publish.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_the_publish_claim_ends_before_the_next_run():
+    before = get_app_time()
+    _, repo, _ = await _run(_status("pending", 10))
+
+    lasts = repo.claim_publish.await_args.kwargs["until"] - before
+    assert timedelta(minutes=4) < lasts < timedelta(minutes=5)
+
+
+@pytest.mark.asyncio
+async def test_a_claim_taken_late_in_a_long_run_still_lasts():
+    # Counted from the start of the run, the second claim would have expired before
+    # it was taken, and another process would send the same log (issue #297).
+    svc, repos = make_service()
+    svc.pubsub_manager = AsyncMock()
+    repo = repos["terminal_log_delivery_status_repo"]
+    repo.find_pending_deliveries.return_value = [_status("pending", 10), _status("publish_failed", 11)]
+    clock = [get_app_time()]
+    claims = []
+
+    async def claim(event_id, until):
+        claims.append(until - clock[0])
+        return True
+
+    async def slow_publish(*args, **kwargs):
+        clock[0] += timedelta(minutes=6)
+        return True, None
+
+    repo.claim_publish = AsyncMock(side_effect=claim)
+    svc.pubsub_manager.publish_message_async = AsyncMock(side_effect=slow_publish)
+    with patch("app.services.terminal_service.get_app_time", side_effect=lambda: clock[0]):
+        await svc.republish_undelivered_terminallog_async()
+
+    assert claims == [timedelta(minutes=4.5)] * 2

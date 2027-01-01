@@ -88,10 +88,19 @@ async def _finalize_and_age(db, svc, repo) -> str:
     return event_id
 
 
-async def _republish_twice(svc):
+async def _expire_publish_claims(db):
+    """As if the next run had come: the claim ends a little before it (issue #297)."""
+    await db[settings.DB_COLLECTION_NAME_TRAN_LOG_DELIVERY_STATUS].update_many(
+        {"publish_claim_expires_at": {"$ne": None}},
+        {"$set": {"publish_claim_expires_at": get_app_time() - timedelta(seconds=1)}},
+    )
+
+
+async def _republish_twice(db, svc):
     with patch("app.services.tran_service.send_warning_notification", new_callable=AsyncMock) as warn:
         svc.pubsub_manager.publish_message_async.reset_mock()
         await svc.republish_undelivered_tranlog_async()
+        await _expire_publish_claims(db)
         await svc.republish_undelivered_tranlog_async()
     return warn
 
@@ -101,7 +110,7 @@ async def test_a_tranlog_the_broker_took_is_warned_about_once_and_not_republishe
     svc, repo = await _service(db, publish_ok=True)
     event_id = await _finalize_and_age(db, svc, repo)
 
-    warn = await _republish_twice(svc)
+    warn = await _republish_twice(db, svc)
 
     svc.pubsub_manager.publish_message_async.assert_not_awaited()
     assert warn.await_count == 1
@@ -116,7 +125,7 @@ async def test_a_tranlog_the_broker_refused_keeps_being_republished_and_is_warne
     event_id = await _finalize_and_age(db, svc, repo)
     assert (await repo.find_by_event_id(event_id)).status == "publish_failed"
 
-    warn = await _republish_twice(svc)
+    warn = await _republish_twice(db, svc)
 
     assert svc.pubsub_manager.publish_message_async.await_count == 2
     assert warn.await_count == 1
@@ -134,7 +143,7 @@ async def test_a_failed_tranlog_written_before_the_status_split_is_republished_o
         {"$set": {"status": "failed"}, "$unset": {"handed_off_at": "", "warning_sent_at": "", "republished_at": ""}},
     )
 
-    await _republish_twice(svc)
+    await _republish_twice(db, svc)
 
     assert svc.pubsub_manager.publish_message_async.await_count == 1
     stored = await repo.find_by_event_id(event_id)
@@ -171,7 +180,7 @@ async def test_a_tranlog_the_consumer_read_past_is_sent_once_more_and_only_once(
     svc, repo = await _service(db, publish_ok=True)
     skipped, later = await _skipped_and_later(db, svc, repo)
 
-    await _republish_twice(svc)
+    await _republish_twice(db, svc)
 
     sent = [call.kwargs["message"]["event_id"] for call in svc.pubsub_manager.publish_message_async.await_args_list]
     assert sent == [skipped]
@@ -205,7 +214,7 @@ async def test_a_tranlog_no_consumer_read_past_is_left_to_the_queue(db):
     event_id = await _finalize_and_age(db, svc, repo)
     await _age(db, event_id, 40)
 
-    await _republish_twice(svc)
+    await _republish_twice(db, svc)
 
     svc.pubsub_manager.publish_message_async.assert_not_awaited()
     assert (await repo.find_by_event_id(event_id)).republished_at is None
@@ -223,3 +232,59 @@ async def test_two_workers_warn_about_an_undelivered_tranlog_once_between_them(d
         await asyncio.gather(first.republish_undelivered_tranlog_async(), second.republish_undelivered_tranlog_async())
 
     assert warn.await_count == 1
+
+
+# --- Issue #297: one send per run, however many processes run the job ---------
+
+
+@pytest.mark.asyncio
+async def test_a_tranlog_the_broker_refused_is_sent_once_per_run_by_all_processes_together(db):
+    import asyncio
+
+    workers = [(await _service(db, publish_ok=False))[0] for _ in range(4)]
+    _, repo = await _service(db, publish_ok=False)
+    event_id = await _finalize_and_age(db, workers[0], repo)
+
+    def sends():
+        return sum(w.pubsub_manager.publish_message_async.await_count for w in workers)
+
+    for w in workers:
+        w.pubsub_manager.publish_message_async.reset_mock()
+    with patch("app.services.tran_service.send_warning_notification", new_callable=AsyncMock):
+        await asyncio.gather(*(w.republish_undelivered_tranlog_async() for w in workers))
+        assert sends() == 1
+        # A process whose run comes a little later, within the same interval
+        await workers[1].republish_undelivered_tranlog_async()
+        assert sends() == 1
+        await _expire_publish_claims(db)
+        await asyncio.gather(*(w.republish_undelivered_tranlog_async() for w in workers))
+    assert sends() == 2
+    assert (await repo.find_by_event_id(event_id)).status == "publish_failed"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("state", [{"status": "pending"}, {"status": "publish_failed"}, {"status": "failed"}])
+async def test_one_of_many_concurrent_claims_wins_and_an_expired_one_is_taken_over(db, state):
+    import asyncio
+
+    svc, repo = await _service(db, publish_ok=False)
+    event_id = await _finalize_and_age(db, svc, repo)
+    await db[settings.DB_COLLECTION_NAME_TRAN_LOG_DELIVERY_STATUS].update_one({"event_id": event_id}, {"$set": state})
+
+    for _ in range(10):  # each round starts from an expired claim
+        until = get_app_time() + timedelta(minutes=4)
+        claims = await asyncio.gather(*(repo.claim_publish(event_id=event_id, until=until) for _ in range(8)))
+        assert claims.count(True) == 1
+        await _expire_publish_claims(db)
+
+
+@pytest.mark.asyncio
+async def test_a_tranlog_handed_off_since_it_was_read_cannot_be_claimed(db):
+    svc, repo = await _service(db, publish_ok=True)
+    event_id = await _finalize_and_age(db, svc, repo)
+    until = get_app_time() + timedelta(minutes=4)
+
+    assert await repo.claim_publish(event_id=event_id, until=until) is False
+    # Every consumer reported failure: "failed", but the broker did take it.
+    await db[settings.DB_COLLECTION_NAME_TRAN_LOG_DELIVERY_STATUS].update_one({"event_id": event_id}, {"$set": {"status": "failed"}})
+    assert await repo.claim_publish(event_id=event_id, until=until) is False

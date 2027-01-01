@@ -13,7 +13,10 @@ from datetime import datetime, timedelta, timezone
 from kugel_common.utils.misc import get_app_time
 from kugel_common.models.repositories.abstract_repository import AbstractRepository
 from kugel_common.models.documents.terminal_info_document import TerminalInfoDocument
-from app.models.documents.terminallog_delivery_status_document import TerminallogDeliveryStatus
+from app.models.documents.terminallog_delivery_status_document import (
+    NOT_HANDED_TO_BROKER_STATUSES,
+    TerminallogDeliveryStatus,
+)
 from app.config.settings import settings
 
 logger = getLogger(__name__)
@@ -309,6 +312,48 @@ class TerminallogDeliveryStatusRepository(AbstractRepository[TerminallogDelivery
         published_at: datetime = doc["published_at"]
         # MongoDB returns naive UTC.
         return published_at if published_at.tzinfo else published_at.replace(tzinfo=timezone.utc)
+
+    async def claim_publish(self, event_id: str, until: datetime) -> bool:
+        """
+        Take on this run's republish of a log the broker has not taken (issue #297)
+
+        The job runs in every process, so only the one whose conditional update
+        matches sends it. A log handed to the broker since the caller read it no
+        longer matches. The claim is never released: after a refused publish it
+        expires at ``until``, and the next run sends the log again.
+
+        Args:
+            event_id: Target event ID
+            until: When the claim expires
+
+        Returns:
+            bool: True if this caller holds the claim
+        """
+        if self.dbcollection is None:
+            await self.initialize()
+        result = await self.dbcollection.update_one(
+            {
+                "event_id": event_id,
+                "$and": [
+                    # The same statuses as is_not_handed_to_broker
+                    {
+                        "$or": [
+                            {"status": {"$in": list(NOT_HANDED_TO_BROKER_STATUSES)}},
+                            {"status": "failed", "handed_off_at": None},
+                        ]
+                    },
+                    {
+                        "$or": [
+                            {"publish_claim_expires_at": None},
+                            {"publish_claim_expires_at": {"$lte": get_app_time()}},
+                        ]
+                    },
+                ],
+            },
+            {"$set": {"publish_claim_expires_at": until}},
+            session=self.session,
+        )
+        return result.modified_count == 1
 
     async def claim_republish(self, event_id: str, until: datetime) -> bool:
         """

@@ -79,6 +79,8 @@ class TerminallogDeliveryStatus(AbstractDocument):
     # of the worker sending it expires, and when it was sent.
     republish_claim_expires_at: Optional[datetime] = None
     republished_at: Optional[datetime] = None
+    # When the claim of the process sending a log the broker has not taken expires (issue #297)
+    publish_claim_expires_at: datetime | None = None
 
 
 def is_not_handed_to_broker(status: TerminallogDeliveryStatus) -> bool:
