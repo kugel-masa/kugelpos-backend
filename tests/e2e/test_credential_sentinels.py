@@ -32,7 +32,7 @@ import subprocess
 import httpx
 import pytest
 
-from .tenants import new_tenant_id
+from .tenants import new_tenant_id, register_admin
 
 # POST /accounts/register requires the tenant provisioning key (issue #138)
 PROVISIONING_HEADERS = {
@@ -98,8 +98,7 @@ def _exercise(tenant_id: str, planted: dict) -> dict:
     issued: dict[str, str] = {}
 
     with _client("URL_ACCOUNT") as c:
-        c.post("/api/v1/accounts/register", headers=PROVISIONING_HEADERS, json={
-            "username": "admin", "password": planted["account password"], "tenant_id": tenant_id})
+        register_admin(c, PROVISIONING_HEADERS, tenant_id, password=planted["account password"])
         resp = c.post("/api/v1/accounts/token", data={
             "username": "admin", "password": planted["account password"], "client_id": tenant_id})
         resp.raise_for_status()

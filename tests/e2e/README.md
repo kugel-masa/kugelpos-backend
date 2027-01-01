@@ -55,6 +55,11 @@ A test that needs a tenant of its own takes the ID from `new_tenant_id(prefix)` 
 drops those databases, and no others, when it ends (#340). Do not build an ID in the
 test itself: its databases would stay behind.
 
+Register the tenant with `register_admin` from the same file. Account does not refuse
+an ID that is taken; it makes a tenant under another ID, and that database would stay
+behind too. The teardown waits 7 seconds and looks once more, because the services
+write their request logs up to 5 seconds late and that makes a dropped database again.
+
 ## Dead-letter journey (#230)
 
 `test_dead_letter_journey.py` needs the stack started with an overlay that makes

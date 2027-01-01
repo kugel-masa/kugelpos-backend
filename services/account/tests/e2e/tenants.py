@@ -3,6 +3,10 @@
 
 import os
 
+# Account buffers its request log and writes it up to 5 seconds later
+# (kugel_common.middleware.request_log_buffer)
+LATE_WRITE_SECONDS = 7.0
+
 created_databases: list[str] = []
 
 

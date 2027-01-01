@@ -24,7 +24,7 @@ from zoneinfo import ZoneInfo
 import httpx
 import pytest
 
-from .tenants import new_tenant_id
+from .tenants import new_tenant_id, register_admin
 
 # POST /accounts/register requires the tenant provisioning key (issue #138)
 PROVISIONING_HEADERS = {
@@ -58,9 +58,7 @@ def _client(url_env: str) -> httpx.Client:
 def _admin_token(tenant_id: str) -> str:
     """Register admin (idempotent) then log in to get a JWT."""
     with _client("URL_ACCOUNT") as c:
-        c.post("/api/v1/accounts/register", headers=PROVISIONING_HEADERS, json={
-            "username": "admin", "password": "admin", "tenant_id": tenant_id,
-        })
+        register_admin(c, PROVISIONING_HEADERS, tenant_id)
         resp = c.post("/api/v1/accounts/token", data={
             "username": "admin", "password": "admin", "client_id": tenant_id,
         })
