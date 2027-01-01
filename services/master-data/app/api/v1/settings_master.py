@@ -1,10 +1,15 @@
 # Copyright 2025 masa@kugel  # # Licensed under the Apache License, Version 2.0 (the "License");  # you may not use this file except in compliance with the License.  # You may obtain a copy of the License at  # #     http://www.apache.org/licenses/LICENSE-2.0  # # Unless required by applicable law or agreed to in writing, software  # distributed under the License is distributed on an "AS IS" BASIS,  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  # See the License for the specific language governing permissions and  # limitations under the License.
-from fastapi import APIRouter, status, HTTPException, Depends, Query, Path
+from fastapi import APIRouter, status, HTTPException, Depends, Query, Path, Request
 from logging import getLogger
 import inspect
 
 from kugel_common.status_codes import StatusCodes
-from kugel_common.security import get_tenant_id_with_security_by_query_optional, verify_tenant_id, get_tenant_id_refusing_terminal
+from kugel_common.security import (
+    bind_store_filter,
+    get_tenant_id_refusing_terminal,
+    get_tenant_id_with_security_by_query_optional,
+    verify_tenant_id,
+)
 from kugel_common.schemas.api_response import ApiResponse
 from app.api.common.pagination import PaginationMetadata
 from kugel_common.exceptions import (
@@ -240,6 +245,7 @@ async def get_settings_master_by_name_async(
     },
 )
 async def get_settings_value_by_name_async(
+    request: Request,
     name: str,
     store_code: str = Query(...),
     terminal_no: int = Query(...),
@@ -258,7 +264,8 @@ async def get_settings_value_by_name_async(
     or when refreshing settings.
 
     Authentication is required via token or API key. The tenant ID in the path must match
-    the one in the security credentials.
+    the one in the security credentials. A terminal credential reads its own
+    store only: another store_code answers 403 (issue #334). A user JWT is not limited.
 
     Args:
         name: The name of the setting to retrieve
@@ -278,6 +285,7 @@ async def get_settings_value_by_name_async(
         f"Get settings value request received for settings name: {name}. tenant_id: {tenant_id}. store_code: {store_code}. terminal_no: {terminal_no}"
     )
     verify_tenant_id(tenant_id, tenant_id_in_token, logger)
+    store_code = bind_store_filter(request, store_code)
     master_service = await get_settings_master_service_async(tenant_id)
     try:
         value = await master_service.get_settings_value_by_name_async(name, store_code, terminal_no)

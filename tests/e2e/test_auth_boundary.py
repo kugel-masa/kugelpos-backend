@@ -279,6 +279,53 @@ def test_lists_without_a_store_in_the_path_are_limited_to_the_terminals_store():
         assert listed(c, active, "promotionCode", admin, storeCode=other) == {"OTHER", "ALL"}
 
 
+def test_reads_that_take_a_store_as_a_query_are_limited_to_the_terminals_store():
+    """Issue #334: a register reads a setting's value and an item book for its own store only."""
+    tenant_id = _new_tenant_id()
+    admin_token = _live_admin_token(tenant_id)
+    _setup_tenant(tenant_id, admin_token)
+    own, other = "5678", "5679"
+    terminal_a, _, jwt_a, api_key_a = _terminal_jwts(tenant_id, admin_token, own)
+    admin = {"Authorization": f"Bearer {admin_token}"}
+    tenant = f"/api/v1/tenants/{tenant_id}"
+    registers = [
+        ({"Authorization": f"Bearer {jwt_a}"}, {}),
+        ({"X-API-KEY": api_key_a}, {"terminal_id": terminal_a}),
+    ]
+
+    with _client("URL_MASTER_DATA") as c:
+        resp = c.post(f"{tenant}/settings", headers=admin, json={
+            "name": "STORE_VALUE", "defaultValue": "default",
+            "values": [{"storeCode": own, "value": "own"}, {"storeCode": other, "value": "other"}],
+        })
+        assert resp.status_code == 201, resp.text
+        resp = c.post(f"{tenant}/item_books", json={"title": "Book", "categories": []}, headers=admin)
+        assert resp.status_code == 201, resp.text
+        book = f"{tenant}/item_books/{resp.json()['data']['itemBookId']}"
+        value = f"{tenant}/settings/STORE_VALUE/value"
+
+        for headers, query in registers:
+            resp = c.get(value, params={"store_code": own, "terminal_no": 1, **query}, headers=headers)
+            assert resp.status_code == 200, resp.text
+            assert resp.json()["data"]["value"] == "own"
+            # The limit is the store, not the register
+            resp = c.get(value, params={"store_code": own, "terminal_no": 2, **query}, headers=headers)
+            assert resp.status_code == 200, resp.text
+            assert c.get(book, params=query, headers=headers).status_code == 200
+            for path in (book, f"{book}/detail"):
+                resp = c.get(path, params={"store_code": own, **query}, headers=headers)
+                assert resp.status_code == 200, resp.text
+            for path in (value, book, f"{book}/detail"):
+                resp = c.get(path, params={"store_code": other, "terminal_no": 1, **query}, headers=headers)
+                assert resp.status_code == 403, f"{path}: {resp.text}"
+
+        resp = c.get(value, params={"store_code": other, "terminal_no": 1}, headers=admin)
+        assert resp.json()["data"]["value"] == "other", resp.text
+        for path in (book, f"{book}/detail"):
+            resp = c.get(path, params={"store_code": other}, headers=admin)
+            assert resp.status_code == 200, resp.text
+
+
 def test_terminal_credential_cannot_write_masters():
     """A register's credential cannot change tenant masters; the back office can."""
     tenant_id = _new_tenant_id()

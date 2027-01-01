@@ -677,7 +677,9 @@ Retrieve an item book record by its ID.
 
 This endpoint retrieves the details of an item book identified by its unique ID.
 Authentication is required via token or API key. The tenant ID in the path must match
-the one in the security credentials.
+the one in the security credentials. A terminal credential reads its own
+store only: another store_code answers 403, and none means its own store (issue #334).
+A user JWT is not limited.
 
 **Path Parameters:**
 
@@ -1582,7 +1584,8 @@ Retrieve detailed information of an item book by its ID.
 
 This endpoint retrieves detailed information of an item book identified by its unique ID.
 Authentication is required via token or API key. The tenant ID in the path must match
-the one in the security credentials.
+the one in the security credentials. A terminal credential reads its own
+store only: another store_code answers 403 (issue #334). A user JWT is not limited.
 
 **Path Parameters:**
 
@@ -3798,7 +3801,8 @@ This is typically used by the POS terminals to get their configuration values at
 or when refreshing settings.
 
 Authentication is required via token or API key. The tenant ID in the path must match
-the one in the security credentials.
+the one in the security credentials. A terminal credential reads its own
+store only: another store_code answers 403 (issue #334). A user JWT is not limited.
 
 **Path Parameters:**
 

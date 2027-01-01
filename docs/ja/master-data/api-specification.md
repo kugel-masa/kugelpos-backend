@@ -621,7 +621,7 @@ Delete Categoryを削除します。対象をシステムから削除します�
 
 **GET** `/api/v1/tenants/{tenant_id}/item_books/{item_book_id}`
 
-商品ブックを取得します。商品ブックの情報を返します。
+商品ブックを取得します。商品ブックの情報を返します。端末の認証情報（端末JWT、APIキー）で呼ぶと、ほかの店舗の store_code を指定したときは403です。省くと自分の店舗になります（issue #334）。ユーザーJWTは制限しません。
 
 **パスパラメータ:**
 
@@ -1478,7 +1478,7 @@ Delete Button From Tab In Category In Item Bookを削除します。対象をシ
 
 **GET** `/api/v1/tenants/{tenant_id}/item_books/{item_book_id}/detail`
 
-商品ブックを取得します。商品ブックの情報を返します。
+商品ブックを取得します。商品ブックの情報を返します。端末の認証情報（端末JWT、APIキー）で呼ぶと、自分の店舗の価格だけを読めます。ほかの店舗の store_code を指定すると403です（issue #334）。ユーザーJWTは制限しません。
 
 **パスパラメータ:**
 
@@ -3577,7 +3577,7 @@ Delete Settings Master Asyncを削除します。対象をシステムから削�
 
 **GET** `/api/v1/tenants/{tenant_id}/settings/{name}/value`
 
-設定を取得します。設定の値と構成を返します。
+設定を取得します。設定の値と構成を返します。端末の認証情報（端末JWT、APIキー）で呼ぶと、自分の店舗の値だけを読めます。ほかの店舗の store_code を指定すると403です（issue #334）。ユーザーJWTは制限しません。
 
 **パスパラメータ:**
 
