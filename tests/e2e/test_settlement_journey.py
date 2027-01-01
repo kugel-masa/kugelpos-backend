@@ -5,8 +5,9 @@ the daily reports answer from it.
   1. Tenant, masters, store, terminal; sign in and open with a float
   2. Two cash sales and a cash-in; wait until report has them (flash)
   3. Close preview: nothing stored, the figures report would settle
-  4. Close with the counted cash. This cart path numbers transactions on the
-     server (no carried snapshot), so the client declares no seq (R-13)
+  4. Close with the counted cash. A terminal that carries its cart numbers its
+     transactions and declares the last number; when cart numbers them (no
+     carried snapshot), the client declares no seq (R-13)
   5. Wait for the settlement to become final (its close log reached report)
   6. Terminal and store daily reports equal the frozen settlement
 """
@@ -50,7 +51,14 @@ def _setup(tenant_id: str) -> tuple[dict, str, str]:
     return headers, data["terminalId"], data["apiKey"]
 
 
-def _sell(tenant_id: str, terminal_id: str, api_key: str) -> float:
+def _sell(terminal) -> float:
+    """One cash sale of a CarryingTerminal; returns its total."""
+    with _client("URL_CART") as c:
+        return terminal.sell(c, ITEM)[1]
+
+
+def _sell_without_snapshot(tenant_id: str, terminal_id: str, api_key: str) -> float:
+    """One cash sale of a client that does not carry its cart: cart holds it and numbers it."""
     key = {"X-API-KEY": api_key}
     q = f"?terminal_id={terminal_id}"
     with _client("URL_CART") as c:
@@ -73,7 +81,12 @@ def _report(headers: dict, tenant_id: str, scope: str, terminal_no=None):
 
 
 @pytest.mark.asyncio
-async def test_close_confirms_the_settlement_and_daily_reports_answer_from_it(wait_for):
+@pytest.mark.parametrize("carries", [
+    pytest.param(True, id="carried"),
+    # Server numbering exists only for a client that does not carry its cart
+    pytest.param(False, id="server-numbered", marks=pytest.mark.dual_only),
+])
+async def test_close_confirms_the_settlement_and_daily_reports_answer_from_it(wait_for, carrying_terminal, carries):
     tenant_id = _new_tenant_id()
     headers, terminal_id, api_key = _setup(tenant_id)
     key = {"X-API-KEY": api_key}
@@ -82,7 +95,13 @@ async def test_close_confirms_the_settlement_and_daily_reports_answer_from_it(wa
         assert c.post(f"/api/v1/terminals/{terminal_id}/sign-in", json={"staff_id": "S001"}, headers=key).status_code == 200
         assert c.post(f"/api/v1/terminals/{terminal_id}/open", json={"initial_amount": 10000.0}, headers=key).status_code == 200
 
-    takings = _sell(tenant_id, terminal_id, api_key) + _sell(tenant_id, terminal_id, api_key)
+    if carries:
+        terminal = carrying_terminal(terminal_id, api_key)
+        takings = _sell(terminal) + _sell(terminal)
+        declared = {"seq": terminal.seq}
+    else:
+        takings = sum(_sell_without_snapshot(tenant_id, terminal_id, api_key) for _ in range(2))
+        declared = {}
     with _client("URL_TERMINAL") as c:
         assert c.post(f"/api/v1/terminals/{terminal_id}/cash-in", json={"amount": 500.0, "description": "e2e"}, headers=key).status_code == 200
     expected = 10000.0 + takings + 500.0
@@ -104,7 +123,7 @@ async def test_close_confirms_the_settlement_and_daily_reports_answer_from_it(wa
     assert preview.json()["data"]["settled"] is False
 
     with _client("URL_TERMINAL") as c:
-        closed = c.post(f"/api/v1/terminals/{terminal_id}/close", json={"physicalAmount": expected}, headers=key)
+        closed = c.post(f"/api/v1/terminals/{terminal_id}/close", json={"physicalAmount": expected, **declared}, headers=key)
     assert closed.status_code == 200, closed.text
     data = closed.json()["data"]
     assert data["expectedCashTotal"] == expected
@@ -124,8 +143,8 @@ async def test_close_confirms_the_settlement_and_daily_reports_answer_from_it(wa
     rows = wait_for(_final, timeout=20.0, description="the settlement to become final")
     assert rows[0]["settlementId"] == settlement_id
     assert rows[0]["includedCount"] == 2
-    assert rows[0]["serverNumberedCount"] == 2
-    assert rows[0]["declaredSource"] == "none"
+    assert rows[0]["serverNumberedCount"] == (0 if carries else 2)
+    assert rows[0]["declaredSource"] == ("pos" if carries else "none")
     assert rows[0]["expectedCash"]["total"] == expected
 
     terminal_daily = _report(headers, tenant_id, "daily", terminal_no=1)

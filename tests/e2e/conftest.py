@@ -99,3 +99,11 @@ def _wait_for(
 def wait_for():
     """Polling helper — see `_wait_for` for semantics."""
     return _wait_for
+
+
+@pytest.fixture
+def carrying_terminal():
+    """Makes a `CarryingTerminal` from (terminal_id, api_key) of an opened terminal."""
+    from .carrying_terminal import CarryingTerminal
+
+    return CarryingTerminal

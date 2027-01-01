@@ -112,49 +112,8 @@ def _bootstrap_pos(tenant_id: str, store_code: str, terminal_no: int, item_code:
     return terminal_id, api_key, headers
 
 
-def _bill_cart(api_key: str, terminal_id: str, item_code: str, quantity: int = 1) -> tuple[int, float]:
-    """Run a cart through subtotal → pay → bill. Returns (transaction_no, amount_paid)."""
-    with _client("URL_CART") as c:
-        h = {"X-API-KEY": api_key}
-        r = c.post(
-            f"/api/v1/carts?terminal_id={terminal_id}",
-            json={
-                "tenant_id": os.environ.get("TENANT_ID"),  # cart pulls from terminal_info
-                "terminal_id": terminal_id,
-                "operator_code": "S001", "operator_name": "Void Staff",
-            },
-            headers=h,
-        )
-        assert r.status_code == 201, r.text
-        cart_id = r.json()["data"]["cartId"]
-
-        r = c.post(
-            f"/api/v1/carts/{cart_id}/lineItems?terminal_id={terminal_id}",
-            json=[{"itemCode": item_code, "quantity": quantity}],
-            headers=h,
-        )
-        assert r.status_code == 200, r.text
-
-        r = c.post(
-            f"/api/v1/carts/{cart_id}/subtotal?terminal_id={terminal_id}", headers=h,
-        )
-        balance = r.json()["data"]["balanceAmount"]
-
-        r = c.post(
-            f"/api/v1/carts/{cart_id}/payments?terminal_id={terminal_id}",
-            json=[{"paymentCode": "01", "amount": balance}], headers=h,
-        )
-        assert r.status_code == 200, r.text
-
-        r = c.post(
-            f"/api/v1/carts/{cart_id}/bill?terminal_id={terminal_id}", headers=h,
-        )
-        assert r.status_code == 200, r.text
-        return r.json()["data"]["transactionNo"], balance
-
-
 @pytest.mark.asyncio
-async def test_bill_then_void_propagates(wait_for):
+async def test_bill_then_void_propagates(wait_for, carrying_terminal):
     """Bill a transaction, void it, and verify the void surfaces on
     journal (extra entry with cancel transaction_type)."""
     tenant_id = new_tenant_id("VOID", length=6)
@@ -165,7 +124,9 @@ async def test_bill_then_void_propagates(wait_for):
     terminal_id, api_key, headers = _bootstrap_pos(tenant_id, store_code, terminal_no, item_code)
 
     # Bill the original transaction
-    transaction_no, amount = _bill_cart(api_key, terminal_id, item_code, quantity=2)
+    terminal = carrying_terminal(terminal_id, api_key)
+    with _client("URL_CART") as c:
+        transaction_no, amount = terminal.sell(c, item_code, 2)
     assert amount > 0
 
     business_date = _app_business_date()
@@ -190,12 +151,7 @@ async def test_bill_then_void_propagates(wait_for):
 
     # Void it via cart's REST API
     with _client("URL_CART") as c:
-        r = c.post(
-            f"/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}"
-            f"/transactions/{transaction_no}/void?terminal_id={terminal_id}",
-            json=[{"paymentCode": "01", "amount": amount}],
-            headers={"X-API-KEY": api_key},
-        )
+        r = terminal.reverse(c, "void", transaction_no, [{"paymentCode": "01", "amount": amount}])
         assert r.status_code == 200, r.text
 
     # Wait for the void tranlog to propagate; expect transactionType 201
@@ -209,7 +165,7 @@ async def test_bill_then_void_propagates(wait_for):
 
 
 @pytest.mark.asyncio
-async def test_void_idempotency_via_double_call():
+async def test_void_idempotency_via_double_call(carrying_terminal):
     """Calling void twice on the same transaction should fail the second
     time with a clear domain error (cart enforces single-void)."""
     tenant_id = new_tenant_id("VOID", length=6)
@@ -218,25 +174,16 @@ async def test_void_idempotency_via_double_call():
     item_code = "ITEM-VOID2"
 
     terminal_id, api_key, _ = _bootstrap_pos(tenant_id, store_code, terminal_no, item_code)
-    transaction_no, amount = _bill_cart(api_key, terminal_id, item_code)
+    terminal = carrying_terminal(terminal_id, api_key)
 
     with _client("URL_CART") as c:
+        transaction_no, amount = terminal.sell(c, item_code)
         # First void
-        r1 = c.post(
-            f"/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}"
-            f"/transactions/{transaction_no}/void?terminal_id={terminal_id}",
-            json=[{"paymentCode": "01", "amount": amount}],
-            headers={"X-API-KEY": api_key},
-        )
+        r1 = terminal.reverse(c, "void", transaction_no, [{"paymentCode": "01", "amount": amount}])
         assert r1.status_code == 200, r1.text
 
-        # Second void must be rejected
-        r2 = c.post(
-            f"/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}"
-            f"/transactions/{transaction_no}/void?terminal_id={terminal_id}",
-            json=[{"paymentCode": "01", "amount": amount}],
-            headers={"X-API-KEY": api_key},
-        )
+        # Second void, under the next number: not a resend of the first, so it must be rejected
+        r2 = terminal.reverse(c, "void", transaction_no, [{"paymentCode": "01", "amount": amount}])
         assert r2.status_code in (400, 409), (
             f"Re-void should be rejected; got {r2.status_code}: {r2.text}"
         )

@@ -79,7 +79,7 @@ def _post(url_env: str, path: str, headers: dict, json: dict, ok=(200, 201, 400)
 
 
 @pytest.mark.asyncio
-async def test_pos_full_journey(wait_for):
+async def test_pos_full_journey(wait_for, carrying_terminal):
     """End-to-end POS journey across all 7 services."""
     tenant_id = _new_tenant_id()
     store_code = "5001"
@@ -183,46 +183,8 @@ async def test_pos_full_journey(wait_for):
 
     # 7. Cart flow: create -> add item -> subtotal -> pay -> bill
     with _client("URL_CART") as c:
-        resp = c.post(
-            f"/api/v1/carts?terminal_id={terminal_id}",
-            json={
-                "tenant_id": tenant_id, "terminal_id": terminal_id,
-                "operator_code": "S001", "operator_name": "Journey Staff",
-            },
-            headers={"X-API-KEY": api_key},
-        )
-        assert resp.status_code == 201, resp.text
-        cart_id = resp.json()["data"]["cartId"]
-
-        resp = c.post(
-            f"/api/v1/carts/{cart_id}/lineItems?terminal_id={terminal_id}",
-            json=[{"itemCode": item_code, "quantity": 2}],
-            headers={"X-API-KEY": api_key},
-        )
-        assert resp.status_code == 200, resp.text
-
-        resp = c.post(
-            f"/api/v1/carts/{cart_id}/subtotal?terminal_id={terminal_id}",
-            headers={"X-API-KEY": api_key},
-        )
-        assert resp.status_code == 200, resp.text
-        balance = resp.json()["data"]["balanceAmount"]
-        assert balance > 0, f"Subtotal should produce a non-zero balance: {balance}"
-
-        resp = c.post(
-            f"/api/v1/carts/{cart_id}/payments?terminal_id={terminal_id}",
-            json=[{"paymentCode": "01", "amount": balance}],
-            headers={"X-API-KEY": api_key},
-        )
-        assert resp.status_code == 200, resp.text
-
-        resp = c.post(
-            f"/api/v1/carts/{cart_id}/bill?terminal_id={terminal_id}",
-            headers={"X-API-KEY": api_key},
-        )
-        assert resp.status_code == 200, resp.text
-        transaction_no = resp.json()["data"].get("transactionNo")
-        assert transaction_no, "bill should populate transactionNo"
+        transaction_no, balance = carrying_terminal(terminal_id, api_key).sell(c, item_code, 2)
+    assert balance > 0, f"Subtotal should produce a non-zero balance: {balance}"
 
     # 8. Wait for Dapr pub/sub fan-out (cart -> report / journal / stock).
     # Poll journal until the transaction surfaces; cuts the steady-state

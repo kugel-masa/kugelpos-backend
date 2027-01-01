@@ -148,7 +148,7 @@ def _open_terminal(tenant_id: str):
 # -- 1. a sale two subscribers fail on --------------------------------------------
 
 
-def test_a_sale_two_subscribers_fail_on_is_recorded_and_notified_once_each_and_replayed(wait_for, fault, mongo):
+def test_a_sale_two_subscribers_fail_on_is_recorded_and_notified_once_each_and_replayed(wait_for, fault, mongo, carrying_terminal):
     tenant_id = _new_tenant_id()
     headers, terminal_id, api_key = _open_terminal(tenant_id)
     dlq = {q: _queue_length(q) for q in ("dlq-report-topic-tranlog", "dlq-journal-topic-tranlog")}
@@ -156,7 +156,7 @@ def test_a_sale_two_subscribers_fail_on_is_recorded_and_notified_once_each_and_r
     fault(f"db_journal_{tenant_id}", "log_tran")
 
     sold_at = time.monotonic()
-    _sell(tenant_id, terminal_id, api_key)
+    _sell(carrying_terminal(terminal_id, api_key))
 
     report = wait_for(lambda: _one("URL_REPORT", headers, tenant_id, "topic-tranlog", "pending"),
                       timeout=60.0, description="report's dead letter")
@@ -212,11 +212,11 @@ def test_a_sale_two_subscribers_fail_on_is_recorded_and_notified_once_each_and_r
 # -- 2. a close log whose settlement cannot be made final (#343) -------------------
 
 
-def test_a_close_log_that_cannot_finalize_is_replayed_and_the_daily_report_answers(wait_for, fault):
+def test_a_close_log_that_cannot_finalize_is_replayed_and_the_daily_report_answers(wait_for, fault, carrying_terminal):
     tenant_id = _new_tenant_id()
     headers, terminal_id, api_key = _open_terminal(tenant_id)
     key = {"X-API-KEY": api_key}
-    takings = _sell(tenant_id, terminal_id, api_key)
+    takings = _sell(carrying_terminal(terminal_id, api_key))
     wait_for(lambda: (_report(headers, tenant_id, "flash", terminal_no=1).json().get("data") or {})
              .get("salesGross", {}).get("count") == 1, timeout=20.0, description="the sale in report")
     # A provisional record can be written; making it final cannot
@@ -251,7 +251,7 @@ def test_a_close_log_that_cannot_finalize_is_replayed_and_the_daily_report_answe
 # -- 3. a failure that cannot be recorded ------------------------------------------
 
 
-def test_an_unrecordable_failure_is_announced_kept_in_the_dlq_and_recorded_after_a_shovel(wait_for, fault):
+def test_an_unrecordable_failure_is_announced_kept_in_the_dlq_and_recorded_after_a_shovel(wait_for, fault, carrying_terminal):
     tenant_id = _new_tenant_id()
     headers, terminal_id, api_key = _open_terminal(tenant_id)
     queue, dlq = "report-topic-tranlog", "dlq-report-topic-tranlog"
@@ -259,7 +259,7 @@ def test_an_unrecordable_failure_is_announced_kept_in_the_dlq_and_recorded_after
     fault(f"db_report_{tenant_id}", "log_tran")
     fault(f"db_report_{tenant_id}", "dead_letter")
 
-    _sell(tenant_id, terminal_id, api_key)
+    _sell(carrying_terminal(terminal_id, api_key))
 
     wait_for(lambda: _queue_length(dlq) == 1, timeout=60.0, description="the event in the dlq")
     notices = [m for m in _about(tenant_id) if "could not be recorded" in m]
@@ -294,7 +294,7 @@ def test_an_unrecordable_failure_is_announced_kept_in_the_dlq_and_recorded_after
 # -- 4. deliveries the subscriber misses -------------------------------------------
 
 
-def test_the_sweep_promotes_a_record_whose_deliveries_ran_out(wait_for, fault):
+def test_the_sweep_promotes_a_record_whose_deliveries_ran_out(wait_for, fault, carrying_terminal):
     """The first failure is counted, the rest are not, and the deliveries run out.
 
     Pausing report does not do it: its sidecar shares report's network
@@ -309,7 +309,7 @@ def test_the_sweep_promotes_a_record_whose_deliveries_ran_out(wait_for, fault):
     _purge(dlq)
     fault(f"db_report_{tenant_id}", "log_tran")
 
-    _sell(tenant_id, terminal_id, api_key)
+    _sell(carrying_terminal(terminal_id, api_key))
     wait_for(lambda: _first_failure_seen(tenant_id), timeout=30.0, interval=0.1,
              description="the first failure recorded")
     fault(f"db_report_{tenant_id}", "dead_letter")

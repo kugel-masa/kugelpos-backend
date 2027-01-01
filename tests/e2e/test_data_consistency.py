@@ -60,7 +60,7 @@ def _post(url_env, path, headers, json, ok=(200, 201, 400)):
 
 
 @pytest.mark.asyncio
-async def test_bill_propagates_to_journal_report_stock(wait_for):
+async def test_bill_propagates_to_journal_report_stock(wait_for, carrying_terminal):
     """After a cart bill, the same transaction must surface on journal,
     report, and stock within ~5 s of pub/sub propagation."""
     tenant_id = new_tenant_id("DCY")
@@ -145,43 +145,7 @@ async def test_bill_propagates_to_journal_report_stock(wait_for):
 
     # Cart checkout
     with _client("URL_CART") as c:
-        resp = c.post(
-            f"/api/v1/carts?terminal_id={terminal_id}",
-            json={
-                "tenant_id": tenant_id, "terminal_id": terminal_id,
-                "operator_code": "S001", "operator_name": "Consistency Staff",
-            },
-            headers={"X-API-KEY": api_key},
-        )
-        assert resp.status_code == 201, resp.text
-        cart_id = resp.json()["data"]["cartId"]
-
-        resp = c.post(
-            f"/api/v1/carts/{cart_id}/lineItems?terminal_id={terminal_id}",
-            json=[{"itemCode": item_code, "quantity": purchase_qty}],
-            headers={"X-API-KEY": api_key},
-        )
-        assert resp.status_code == 200, resp.text
-
-        resp = c.post(
-            f"/api/v1/carts/{cart_id}/subtotal?terminal_id={terminal_id}",
-            headers={"X-API-KEY": api_key},
-        )
-        balance = resp.json()["data"]["balanceAmount"]
-
-        resp = c.post(
-            f"/api/v1/carts/{cart_id}/payments?terminal_id={terminal_id}",
-            json=[{"paymentCode": "01", "amount": balance}],
-            headers={"X-API-KEY": api_key},
-        )
-        assert resp.status_code == 200, resp.text
-
-        resp = c.post(
-            f"/api/v1/carts/{cart_id}/bill?terminal_id={terminal_id}",
-            headers={"X-API-KEY": api_key},
-        )
-        assert resp.status_code == 200, resp.text
-        transaction_no = resp.json()["data"]["transactionNo"]
+        transaction_no, balance = carrying_terminal(terminal_id, api_key).sell(c, item_code, purchase_qty)
 
     business_date = _app_business_date()
 

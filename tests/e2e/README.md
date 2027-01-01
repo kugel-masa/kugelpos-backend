@@ -92,6 +92,23 @@ create, and take them off again. The "could not be recorded" notice is sent at
 most once per service process every 5 minutes, so the test accepts a run
 within 5 minutes of the last one sending none.
 
+## DUAL and REQUIRED mode (#156)
+
+A sale goes through the `carrying_terminal` fixture (`carrying_terminal.py`): a terminal
+that carries the signed snapshot on every request and numbers its own transactions. Cart
+accepts that in both modes, so these tests run whatever `CART_REQUEST_SNAPSHOT_MODE` is.
+
+Three tests check what cart does for a client that does not carry its snapshot: the
+numbers cart gives out, the settlement of such a session, and the cart it holds. Under
+`REQUIRED` that client is refused (`422` / `401508`), so they are marked `dual_only`, as
+in cart's own e2e tests. Deselect them there:
+
+```bash
+echo 'CART_REQUEST_SNAPSHOT_MODE=REQUIRED' >> services/cart/.env
+./scripts/stop.sh && ./scripts/start.sh
+cd tests/e2e && pipenv run pytest -m "not dual_only"
+```
+
 ## Conventions
 
 - Mark every test with `@pytest.mark.e2e` (or rely on a `pytest_collection_modifyitems`

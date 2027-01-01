@@ -49,7 +49,7 @@ def _send(method: str, url_env: str, path: str, headers: dict, json: dict | None
     return resp
 
 
-def _sell(tenant_id: str, headers: dict) -> None:
+def _sell(tenant_id: str, headers: dict, carrying_terminal) -> None:
     """Seed the masters, open a terminal and sell one item paid by method 12 (named "Gift Card")."""
     t = f"/api/v1/tenants/{tenant_id}"
     _send("POST", "URL_TERMINAL", "/api/v1/tenants", headers, {
@@ -85,21 +85,8 @@ def _sell(tenant_id: str, headers: dict) -> None:
                       headers={"Authorization": f"Bearer {jwt}"})
         assert resp.status_code == 200, resp.text
 
-    key = {"X-API-KEY": api_key}
-    q = f"terminal_id={terminal_id}"
     with _client("URL_CART") as c:
-        resp = c.post(f"/api/v1/carts?{q}", json={"operator_code": "S001", "operator_name": "Names Staff"}, headers=key)
-        assert resp.status_code == 201, resp.text
-        cart = f"/api/v1/carts/{resp.json()['data']['cartId']}"
-        resp = c.post(f"{cart}/lineItems?{q}", json=[{"itemCode": "DI1", "quantity": 1}], headers=key)
-        assert resp.status_code == 200, resp.text
-        resp = c.post(f"{cart}/subtotal?{q}", headers=key)
-        assert resp.status_code == 200, resp.text
-        balance = resp.json()["data"]["balanceAmount"]
-        resp = c.post(f"{cart}/payments?{q}", json=[{"paymentCode": "12", "amount": balance}], headers=key)
-        assert resp.status_code == 200, resp.text
-        resp = c.post(f"{cart}/bill?{q}", headers=key)
-        assert resp.status_code == 200, resp.text
+        carrying_terminal(terminal_id, api_key).sell(c, "DI1", payment_code="12")
 
 
 def _payments(report: dict) -> list:
@@ -119,10 +106,10 @@ def _report(tenant_id: str, headers: dict, report_type: str) -> dict:
 
 
 @pytest.mark.asyncio
-async def test_reports_name_masters_deleted_after_the_sale(wait_for):
+async def test_reports_name_masters_deleted_after_the_sale(wait_for, carrying_terminal):
     tenant_id = new_tenant_id("RNM")
     headers = {"Authorization": f"Bearer {_admin_token(tenant_id)}"}
-    _sell(tenant_id, headers)
+    _sell(tenant_id, headers, carrying_terminal)
 
     wait_for(
         lambda: _payments(_report(tenant_id, headers, "payment")),

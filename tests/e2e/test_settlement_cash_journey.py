@@ -15,45 +15,15 @@ from .test_settlement_journey import ITEM, STORE, _report, _setup
 FLOAT = 10000.0
 
 
-def _cart(tenant_id, terminal_id, api_key, quantity):
-    """A cart with `quantity` items, subtotalled; returns (cart_id, balance)."""
-    key = {"X-API-KEY": api_key}
-    q = f"?terminal_id={terminal_id}"
-    with _client("URL_CART") as c:
-        cart_id = c.post(f"/api/v1/carts{q}", headers=key, json={
-            "tenant_id": tenant_id, "terminal_id": terminal_id, "operator_code": "S001", "operator_name": "Staff",
-        }).json()["data"]["cartId"]
-        r = c.post(f"/api/v1/carts/{cart_id}/lineItems{q}", headers=key, json=[{"itemCode": ITEM, "quantity": quantity}])
-        assert r.status_code == 200, r.text
-        balance = c.post(f"/api/v1/carts/{cart_id}/subtotal{q}", headers=key).json()["data"]["balanceAmount"]
-    return cart_id, balance
-
-
-def _pay_and_bill(terminal_id, api_key, cart_id, payments):
-    key = {"X-API-KEY": api_key}
-    q = f"?terminal_id={terminal_id}"
-    with _client("URL_CART") as c:
-        r = c.post(f"/api/v1/carts/{cart_id}/payments{q}", headers=key, json=payments)
-        assert r.status_code == 200, r.text
-        paid = r.json()["data"]
-        billed = c.post(f"/api/v1/carts/{cart_id}/bill{q}", headers=key)
-        assert billed.status_code == 200, billed.text
-    return billed.json()["data"]["transactionNo"], paid
-
-
-def _cancel_transaction(tenant_id, terminal_id, api_key, transaction_no, action, refund):
-    with _client("URL_CART") as c:
-        r = c.post(
-            f"/api/v1/tenants/{tenant_id}/stores/{STORE}/terminals/1/transactions/{transaction_no}/{action}"
-            f"?terminal_id={terminal_id}",
-            json=[{"paymentCode": "01", "amount": refund}],
-            headers={"X-API-KEY": api_key},
-        )
-        assert r.status_code == 200, r.text
+def _cart(client, terminal, quantity):
+    """A cart with `quantity` items, subtotalled; returns (cart, balance)."""
+    cart = terminal.new_cart(client)
+    cart.ok("lineItems", [{"itemCode": ITEM, "quantity": quantity}])
+    return cart, cart.ok("subtotal")["balanceAmount"]
 
 
 @pytest.mark.asyncio
-async def test_expected_cash_through_change_split_void_return_and_cash_movements(wait_for):
+async def test_expected_cash_through_change_split_void_return_and_cash_movements(wait_for, carrying_terminal):
     tenant_id = _new_tenant_id()
     headers, terminal_id, api_key = _setup(tenant_id)
     # A card that takes exactly the balance: no deposit over, no change
@@ -66,26 +36,25 @@ async def test_expected_cash_through_change_split_void_return_and_cash_movements
         assert c.post(f"/api/v1/terminals/{terminal_id}/sign-in", json={"staff_id": "S001"}, headers=key).status_code == 200
         assert c.post(f"/api/v1/terminals/{terminal_id}/open", json={"initial_amount": FLOAT}, headers=key).status_code == 200
 
-    # 1. Cash with change: 1,000 handed over, the change goes back
-    cart_id, balance_a = _cart(tenant_id, terminal_id, api_key, 1)
-    _, paid = _pay_and_bill(terminal_id, api_key, cart_id, [{"paymentCode": "01", "amount": 1000.0}])
-    assert paid["changeAmount"] == 1000.0 - balance_a
-
-    # 2. Split: 100 in cash, the rest on the card
-    cart_id, balance_b = _cart(tenant_id, terminal_id, api_key, 3)
+    terminal = carrying_terminal(terminal_id, api_key)
     with _client("URL_CART") as c:
-        r = c.post(f"/api/v1/carts/{cart_id}/payments?terminal_id={terminal_id}", headers=key,
-                   json=[{"paymentCode": "01", "amount": 100.0}])
-        assert r.status_code == 200, r.text
-    _pay_and_bill(terminal_id, api_key, cart_id, [{"paymentCode": "11", "amount": balance_b - 100.0}])
+        # 1. Cash with change: 1,000 handed over, the change goes back
+        cart, balance_a = _cart(c, terminal, 1)
+        paid = cart.ok("payments", [{"paymentCode": "01", "amount": 1000.0}])
+        assert paid["changeAmount"] == 1000.0 - balance_a
+        cart.bill()
 
-    # 3. A cash sale voided with a cash refund
-    cart_id, balance_c = _cart(tenant_id, terminal_id, api_key, 2)
-    no_c, _ = _pay_and_bill(terminal_id, api_key, cart_id, [{"paymentCode": "01", "amount": balance_c}])
+        # 2. Split: 100 in cash, the rest on the card
+        cart, balance_b = _cart(c, terminal, 3)
+        cart.ok("payments", [{"paymentCode": "01", "amount": 100.0}])
+        cart.ok("payments", [{"paymentCode": "11", "amount": balance_b - 100.0}])
+        cart.bill()
 
-    # 4. A cash sale returned with a cash refund
-    cart_id, balance_d = _cart(tenant_id, terminal_id, api_key, 5)
-    no_d, _ = _pay_and_bill(terminal_id, api_key, cart_id, [{"paymentCode": "01", "amount": balance_d}])
+        # 3. A cash sale voided with a cash refund
+        no_c, balance_c = terminal.sell(c, ITEM, 2)
+
+        # 4. A cash sale returned with a cash refund
+        no_d, balance_d = terminal.sell(c, ITEM, 5)
 
     # The originals must reach report before they can be voided or returned there
     def _flash_count(n):
@@ -95,8 +64,10 @@ async def test_expected_cash_through_change_split_void_return_and_cash_movements
         return check
 
     wait_for(_flash_count(4), timeout=20.0, description="the four sales in report")
-    _cancel_transaction(tenant_id, terminal_id, api_key, no_c, "void", balance_c)
-    _cancel_transaction(tenant_id, terminal_id, api_key, no_d, "return", balance_d)
+    with _client("URL_CART") as c:
+        for action, number, refund in (("void", no_c, balance_c), ("return", no_d, balance_d)):
+            r = terminal.reverse(c, action, number, [{"paymentCode": "01", "amount": refund}])
+            assert r.status_code == 200, r.text
 
     # 5. A pickup of 2,000 and a cash in of 300
     with _client("URL_TERMINAL") as c:
@@ -117,7 +88,8 @@ async def test_expected_cash_through_change_split_void_return_and_cash_movements
 
     # Close with 50 short
     with _client("URL_TERMINAL") as c:
-        closed = c.post(f"/api/v1/terminals/{terminal_id}/close", json={"physicalAmount": expected - 50.0}, headers=key)
+        closed = c.post(f"/api/v1/terminals/{terminal_id}/close", json={"physicalAmount": expected - 50.0, "seq": terminal.seq},
+                        headers=key)
     assert closed.status_code == 200, closed.text
     data = closed.json()["data"]
     assert data["expectedCashTotal"] == expected

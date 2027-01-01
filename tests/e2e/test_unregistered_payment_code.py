@@ -46,7 +46,7 @@ def _post(url_env: str, path: str, headers: dict, json: dict, ok=(200, 201, 400)
 
 
 @pytest.mark.asyncio
-async def test_unregistered_payment_code_is_not_found():
+async def test_unregistered_payment_code_is_not_found(carrying_terminal):
     # No hyphen: terminal_id is "{tenant}-{store}-{no}" and is split on "-".
     tenant_id = new_tenant_id("PAY")
     store_code = "5001"
@@ -109,36 +109,13 @@ async def test_unregistered_payment_code_is_not_found():
         )
         assert resp.status_code == 200, resp.text
 
-    key_headers = {"X-API-KEY": api_key}
     with _client("URL_CART") as c:
-        resp = c.post(
-            f"/api/v1/carts?terminal_id={terminal_id}",
-            json={
-                "tenant_id": tenant_id, "terminal_id": terminal_id,
-                "operator_code": "S001", "operator_name": "Payment Staff",
-            },
-            headers=key_headers,
-        )
-        assert resp.status_code == 201, resp.text
-        cart_id = resp.json()["data"]["cartId"]
+        cart = carrying_terminal(terminal_id, api_key).new_cart(c)
+        cart.ok("lineItems", [{"itemCode": item_code, "quantity": 1}])
+        balance = cart.ok("subtotal")["balanceAmount"]
+        assert balance > 0
 
-        resp = c.post(
-            f"/api/v1/carts/{cart_id}/lineItems?terminal_id={terminal_id}",
-            json=[{"itemCode": item_code, "quantity": 1}],
-            headers=key_headers,
-        )
-        assert resp.status_code == 200, resp.text
-
-        resp = c.post(f"/api/v1/carts/{cart_id}/subtotal?terminal_id={terminal_id}", headers=key_headers)
-        assert resp.status_code == 200, resp.text
-        balance = resp.json()["data"]["balanceAmount"]
-        assert balance > 0, resp.text
-
-        resp = c.post(
-            f"/api/v1/carts/{cart_id}/payments?terminal_id={terminal_id}",
-            json=[{"paymentCode": "11", "amount": balance}],
-            headers=key_headers,
-        )
+        resp = cart.send("payments", [{"paymentCode": "11", "amount": balance}])
         assert resp.status_code == 404, resp.text
         body = resp.json()
         assert body["code"] == 404, body
@@ -146,10 +123,5 @@ async def test_unregistered_payment_code_is_not_found():
         assert body["user_error"]["code"] == "100001", body
 
         # The refused payment left the cart as it was.
-        resp = c.post(
-            f"/api/v1/carts/{cart_id}/payments?terminal_id={terminal_id}",
-            json=[{"paymentCode": "01", "amount": balance}],
-            headers=key_headers,
-        )
-        assert resp.status_code == 200, resp.text
-        assert resp.json()["data"]["balanceAmount"] == 0, resp.text
+        paid = cart.ok("payments", [{"paymentCode": "01", "amount": balance}])
+        assert paid["balanceAmount"] == 0, paid
