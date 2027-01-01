@@ -2,7 +2,8 @@
 #
 #   docker compose -f docker-compose.yaml -f docker-compose.e2e-deadletter.yaml up -d
 #
-# - report, journal and stock give up on the 2nd failure instead of the 17th,
+# - report, journal and stock give up on the 2nd failure instead of the 17th
+#   (a failure that cannot clear by itself is given up on the 1st either way),
 #   and their sweep runs every 5 seconds, treating a failing record as stranded
 #   after 20 seconds
 # - their sidecars retry a delivery 3 times, 2 seconds apart

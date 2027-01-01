@@ -1,6 +1,7 @@
 # Copyright 2025 masa@kugel  # # Licensed under the Apache License, Version 2.0 (the "License");  # you may not use this file except in compliance with the License.  # You may obtain a copy of the License at  # #     http://www.apache.org/licenses/LICENSE-2.0  # # Unless required by applicable law or agreed to in writing, software  # distributed under the License is distributed on an "AS IS" BASIS,  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  # See the License for the specific language governing permissions and  # limitations under the License.
 from fastapi import APIRouter, status, Depends, Path, Request, HTTPException
 from fastapi.responses import JSONResponse
+from starlette.background import BackgroundTask
 from pydantic import ValidationError
 from typing import Optional
 from logging import getLogger
@@ -14,9 +15,11 @@ from kugel_common.schemas.api_response import ApiResponse
 from kugel_common.security import bind_body_identity, get_tenant_id_with_security_by_query_optional, verify_tenant_id
 from kugel_common.status_codes import StatusCodes
 from kugel_common.utils.log_utils import mask_loggable, mask_sensitive_data
+from kugel_common.dead_letter.after_answer import after_answer
 from kugel_common.dead_letter.document import describe_failure
-from kugel_common.dead_letter.failure import DeadLetterUnrecordable, FailureDecision, record_failure
+from kugel_common.dead_letter.failure import DeadLetterUnrecordable, FailureDecision, notify_gave_up, record_failure
 from kugel_common.dead_letter.outcome import HandlerOutcome, OutcomeKind
+from kugel_common.dead_letter.transient import may_clear_by_itself
 from kugel_common.dead_letter.unrecordable import notify_unrecordable
 from app.config.settings import settings
 from kugel_common.models.documents.base_tranlog import BaseTransaction
@@ -131,9 +134,6 @@ async def get_log_service_from_request(request: Request) -> LogService:
 
     Returns:
         LogService: Configured instance with all required repositories and services
-
-    Raises:
-        HTTPException: 400 if tenant_id is missing from request data
     """
     req_json = await request.json()
 
@@ -144,18 +144,8 @@ async def get_log_service_from_request(request: Request) -> LogService:
 
     tenant_id = req_json.get("data", {}).get("tenant_id", "")
     if not tenant_id:
-        # The pub/sub envelope carries whatever the producer sent (issue #211).
-        logger.error(f"tenant_id is required. request: {mask_sensitive_data(req_json)}")
-        # Without a tenant there is no database to record it in: announced
-        # instead, and left to the redelivery and dlq-* (#230, R-6)
-        await notify_unrecordable(
-            service="journal",
-            topic=LOG_TYPE_TOPICS.get(request.url.path.rsplit("/", 1)[-1]),
-            tenant_id=None,
-            event_id=req_json.get("data", {}).get("event_id"),
-            reason="tenant_id is missing",
-        )
-        raise HTTPException(status_code=400, detail="tenant_id is required in request data")
+        # The route answers it (#350)
+        return None
     db = await db_helper.get_db_async(f"{settings.DB_NAME_PREFIX}_{tenant_id}")
     return LogService(
         tran_repository=TranlogRepository(db=db, tenant_id=tenant_id),
@@ -257,27 +247,53 @@ async def notify_processed(message: dict, topic: str) -> None:
     await _notify_received_best_effort(log_type, data, data.get("event_id"), message="")
 
 
-async def _record_failure(message: dict, topic: str, outcome: HandlerOutcome) -> bool:
+async def _record_failure(message: dict, topic: str, outcome: HandlerOutcome) -> tuple[bool, Optional[BackgroundTask]]:
     """
     Count the failure as a dead-letter candidate (#230, R-4).
 
+    A failure that is not known to clear by itself is given up at once: the
+    same log fails the same way on every delivery, and would hold a prefetch
+    slot for all of them (#350).
+
     Returns:
-        bool: True to acknowledge (the event is recorded), False to ask for
-            redelivery (still counting, or the record could not be written)
+        tuple: Whether the event is recorded (False asks for redelivery: still
+            counting, or the record could not be written), and the notice to
+            send once Dapr has its answer
     """
     data = message.get("data") or {}
     tenant_id = data.get("tenant_id")
+    event_id = data.get("event_id")
+    if not tenant_id:
+        # Without a tenant there is no database to record it in: announced
+        # instead, and left to the redelivery and dlq-* (#230, R-6)
+        return False, _unrecordable_notice(topic, None, event_id, "tenant_id is missing")
     try:
         db = await db_helper.get_db_async(f"{settings.DB_NAME_PREFIX}_{tenant_id}")
-        decision = await record_failure(db=db, service="journal", topic=topic, message=message, error=outcome.failure)
-    except DeadLetterUnrecordable:
-        return False
-    except Exception as e:  # noqa: BLE001 - asking for redelivery is always safe
-        await notify_unrecordable(
-            service="journal", topic=topic, tenant_id=tenant_id, event_id=data.get("event_id"), reason=type(e).__name__
+        decision = await record_failure(
+            db=db,
+            service="journal",
+            topic=topic,
+            message=message,
+            error=outcome.failure,
+            give_up_after=None if may_clear_by_itself(outcome.failure) else 1,
+            notify_inline=False,
         )
-        return False
-    return decision in (FailureDecision.GAVE_UP, FailureDecision.ALREADY_RECORDED)
+    except DeadLetterUnrecordable as e:
+        return False, _unrecordable_notice(topic, tenant_id, event_id, e.reason)
+    except Exception as e:  # noqa: BLE001 - asking for redelivery is always safe
+        return False, _unrecordable_notice(topic, tenant_id, event_id, type(e).__name__)
+    if decision is FailureDecision.GAVE_UP:
+        return True, after_answer(notify_gave_up, db=db, service="journal", event_id=event_id)
+    return decision is FailureDecision.ALREADY_RECORDED, None
+
+
+def _unrecordable_notice(
+    topic: str, tenant_id: Optional[str], event_id: Optional[str], reason: str
+) -> BackgroundTask:
+    """The notice of an event that could not be recorded, for after the answer (#350)."""
+    return after_answer(
+        notify_unrecordable, service="journal", topic=topic, tenant_id=tenant_id, event_id=event_id, reason=reason
+    )
 
 
 async def handle_log(request: Request, topic: str, log_service: LogService):
@@ -306,6 +322,17 @@ async def handle_log(request: Request, topic: str, log_service: LogService):
             logger.debug(f"Health check message received for {log_type}, ignoring")
             return JSONResponse(
                 content={"status": "SUCCESS", "operation": "health_check_drop"}, status_code=status.HTTP_200_OK
+            )
+
+        if not message.get("data", {}).get("tenant_id"):
+            # The pub/sub envelope carries whatever the producer sent (issue #211).
+            logger.error(f"tenant_id is required. request: {mask_sensitive_data(message)}")
+            outcome = HandlerOutcome.failed("tenant_id is missing")
+            _, notice = await _record_failure(message, topic, outcome)
+            return JSONResponse(
+                content={"status": "RETRY", "message": outcome.reason, "operation": "handle_log"},
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                background=notice,
             )
 
         # Check if the message contains the required fields
@@ -352,14 +379,19 @@ async def handle_log(request: Request, topic: str, log_service: LogService):
         )
     except Exception as notify_exc:
         logger.warning(f"Failed to notify the publisher of the failure. event_id={event_id}: {notify_exc}")
-    if await _record_failure(message, topic, outcome):
+    recorded, notice = await _record_failure(message, topic, outcome)
+    if recorded:
+        # Given up, not processed. Dapr acknowledges it like SUCCESS, and its
+        # log and metrics keep the two apart (#350)
         return JSONResponse(
-            content={"status": "SUCCESS", "message": "recorded as a dead letter", "operation": "handle_log"},
+            content={"status": "DROP", "message": "recorded as a dead letter", "operation": "handle_log"},
             status_code=status.HTTP_200_OK,
+            background=notice,
         )
     return JSONResponse(
         content={"status": "RETRY", "message": describe_failure(outcome.failure), "operation": "handle_log"},
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        background=notice,
     )
 
 
@@ -523,14 +555,6 @@ async def handle_tranlog(request: Request, log_service: LogService = Depends(get
     Returns:
         dict: A status response with HTTP status code
     """
-    # Handle health check messages without LogService
-    if log_service is None:
-        message = await request.json()
-        if message.get("data", {}).get("test") == "health-check":
-            logger.debug("Health check message received for tranlog, returning success")
-            return {"status": "SUCCESS", "operation": "health_check_drop"}
-        raise HTTPException(status_code=500, detail="Log service not initialized")
-
     return await handle_log(request, "topic-tranlog", log_service)
 
 
@@ -552,14 +576,6 @@ async def handle_cashlog(request: Request, log_service: LogService = Depends(get
     Returns:
         dict: A status response with HTTP status code
     """
-    # Handle health check messages without LogService
-    if log_service is None:
-        message = await request.json()
-        if message.get("data", {}).get("test") == "health-check":
-            logger.debug("Health check message received for cashlog, returning success")
-            return {"status": "SUCCESS", "operation": "health_check_drop"}
-        raise HTTPException(status_code=500, detail="Log service not initialized")
-
     return await handle_log(request, "topic-cashlog", log_service)
 
 
@@ -582,14 +598,6 @@ async def handle_opencloselog(request: Request, log_service: LogService = Depend
     Returns:
         dict: A status response with HTTP status code
     """
-    # Handle health check messages without LogService
-    if log_service is None:
-        message = await request.json()
-        if message.get("data", {}).get("test") == "health-check":
-            logger.debug("Health check message received for opencloselog, returning success")
-            return {"status": "SUCCESS", "operation": "health_check_drop"}
-        raise HTTPException(status_code=500, detail="Log service not initialized")
-
     return await handle_log(request, "topic-opencloselog", log_service)
 
 

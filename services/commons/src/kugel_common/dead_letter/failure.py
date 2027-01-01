@@ -16,7 +16,8 @@ Recording a subscriber's failure, and deciding whether to give up (R-4).
 
 Called by a subscription route when its handler core reports a failure; never by
 a replay. One pipeline ``find_one_and_update`` counts the failure and, on the
-DEAD_LETTER_GIVE_UP_AFTER_FAILURES-th of an episode, makes the record pending.
+DEAD_LETTER_GIVE_UP_AFTER_FAILURES-th of an episode (or the one the caller
+names), makes the record pending.
 The decision is read from the document as it was before, so concurrent failures
 of one event give up once.
 """
@@ -52,7 +53,16 @@ class FailureDecision(str, Enum):
 
 
 class DeadLetterUnrecordable(Exception):
-    """The failure could not be recorded; the caller asks for redelivery."""
+    """
+    The failure could not be recorded; the caller asks for redelivery.
+
+    Attributes:
+        reason: The exception types, as the notice carries them
+    """
+
+    def __init__(self, message: str, *, reason: Optional[str] = None):
+        super().__init__(message)
+        self.reason = reason or message
 
 
 def decide(before: Optional[dict], give_up_after: int) -> FailureDecision:
@@ -79,6 +89,17 @@ def is_database_unreachable(error: Any) -> bool:
     return False
 
 
+async def notify_gave_up(*, db: AsyncDatabase, service: str, event_id: str) -> None:
+    """Tell the operators that a record became pending, and note that they were told. Never raises."""
+    try:
+        repo = DeadLetterRepository(db)
+        record = await repo.get(event_id, with_message=False) or {}
+        if await alerts.notify_new_pending(db, service, record):
+            await repo.set_notified(event_id)
+    except Exception as e:  # noqa: BLE001 - the sweep notifies again
+        logger.warning(f"Pending notice not completed for {event_id} ({type(e).__name__})")
+
+
 async def record_failure(
     *,
     db: AsyncDatabase,
@@ -86,9 +107,21 @@ async def record_failure(
     topic: str,
     message: dict,
     error: BaseException | str,
+    give_up_after: Optional[int] = None,
+    notify_inline: bool = True,
 ) -> FailureDecision:
     """
     Count a failure of ``message`` at this subscriber.
+
+    Args:
+        give_up_after: Give up on this failure of an episode instead of the
+            DEAD_LETTER_GIVE_UP_AFTER_FAILURES-th; 1 for a failure that comes
+            back the same on every delivery (``may_clear_by_itself``)
+        notify_inline: False when the caller sends the notice itself after it
+            has answered the broker: ``notify_gave_up`` on GAVE_UP,
+            ``notify_unrecordable`` with the exception's ``reason`` on
+            DeadLetterUnrecordable. The sweep sends a pending record's notice
+            that the caller misses
 
     Raises:
         DeadLetterUnrecordable: the record could not be written (announced
@@ -102,12 +135,14 @@ async def record_failure(
 
     if is_database_unreachable(error):
         # The record would fail the same way; do not stretch the delivery.
-        await notify_unrecordable(
-            service=service, topic=topic, tenant_id=tenant_id, event_id=event_id, reason=failure_type(error)
-        )
-        raise DeadLetterUnrecordable("the database is unreachable")
+        if notify_inline:
+            await notify_unrecordable(
+                service=service, topic=topic, tenant_id=tenant_id, event_id=event_id, reason=failure_type(error)
+            )
+        raise DeadLetterUnrecordable("the database is unreachable", reason=failure_type(error))
 
-    give_up_after = give_up_after_failures()
+    if give_up_after is None:
+        give_up_after = give_up_after_failures()
     repo = DeadLetterRepository(db)
     try:
         before = await asyncio.wait_for(
@@ -126,9 +161,10 @@ async def record_failure(
     except asyncio.CancelledError:
         raise
     except Exception as e:  # noqa: BLE001
-        await notify_unrecordable(
-            service=service, topic=topic, tenant_id=tenant_id, event_id=event_id, reason=failure_type(e)
-        )
+        if notify_inline:
+            await notify_unrecordable(
+                service=service, topic=topic, tenant_id=tenant_id, event_id=event_id, reason=failure_type(e)
+            )
         raise DeadLetterUnrecordable(failure_type(e)) from e
 
     decision = decide(before, give_up_after)
@@ -136,11 +172,6 @@ async def record_failure(
         f"Failure recorded. service={service} topic={topic} event_id={event_id} decision={decision.value} "
         f"error={failure_type(error)}"
     )
-    if decision is FailureDecision.GAVE_UP:
-        record = await repo.get(event_id, with_message=False) or {}
-        if await alerts.notify_new_pending(db, service, record):
-            try:
-                await repo.set_notified(event_id)
-            except Exception as e:  # noqa: BLE001 - the sweep notifies again
-                logger.warning(f"notified_at not written for {event_id} ({type(e).__name__})")
+    if decision is FailureDecision.GAVE_UP and notify_inline:
+        await notify_gave_up(db=db, service=service, event_id=event_id)
     return decision

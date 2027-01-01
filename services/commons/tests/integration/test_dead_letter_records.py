@@ -24,7 +24,12 @@ from kugel_common.dead_letter.document import (
     STATE_REPLAYED,
     STATE_REPLAYING,
 )
-from kugel_common.dead_letter.failure import FailureDecision, record_failure
+from kugel_common.dead_letter.failure import (
+    DeadLetterUnrecordable,
+    FailureDecision,
+    notify_gave_up,
+    record_failure,
+)
 from kugel_common.dead_letter.outcome import HandlerOutcome
 from kugel_common.dead_letter.replay import ReplayConflict, replay_many, replay_one, start_bulk_replay
 from kugel_common.dead_letter.repository import DeadLetterRepository
@@ -546,3 +551,53 @@ async def test_the_ttl_and_list_indexes_are_created(test_db, db_helper):
     assert ttl and ttl[0]["key"] == [("purge_at", 1)]
     assert any(i["key"] == [("state", 1), ("last_dead_at", -1)] for i in info.values())
     assert ALERT_COLLECTION in await test_db.list_collection_names()
+
+
+async def test_a_caller_can_give_up_at_once_and_send_the_notice_itself(test_db, sent):
+    """Issue #350: the two optional arguments of record_failure."""
+    decision = await record_failure(
+        db=test_db, service="report", topic="topic-tranlog", message=event(), error=KeyError("sales"),
+        give_up_after=1, notify_inline=False,
+    )
+    assert decision is FailureDecision.GAVE_UP
+    doc = await stored(test_db)
+    assert doc["state"] == STATE_PENDING and doc["failure_count"] == 1
+    assert sent == [] and doc["notified_at"] is None
+
+    await notify_gave_up(db=test_db, service="report", event_id="e-1")
+    assert len(sent) == 1 and "gave up after 1 failures" in sent[0]
+    assert (await stored(test_db))["notified_at"] is not None
+
+
+async def test_an_event_already_counting_is_given_up_by_the_first_failure_that_cannot_clear(test_db, sent):
+    assert await fail(test_db) is FailureDecision.KEEP_RETRYING
+    decision = await record_failure(
+        db=test_db, service="report", topic="topic-tranlog", message=event(), error="KeyError", give_up_after=1
+    )
+    assert decision is FailureDecision.GAVE_UP
+    assert len(sent) == 1
+
+
+async def test_the_sweep_sends_the_notice_a_caller_missed(test_db, sent):
+    await record_failure(
+        db=test_db, service="report", topic="topic-tranlog", message=event(), error="KeyError",
+        give_up_after=1, notify_inline=False,
+    )
+    await test_db[COLLECTION].update_one(
+        {"_id": "e-1"}, {"$set": {"last_dead_at": datetime.now(timezone.utc) - timedelta(hours=1)}}
+    )
+    sweeper = sweep.DeadLetterSweeper(service="report", db_name_prefix="x", is_processed=None)
+    assert (await sweeper.sweep_tenant(test_db, tenant_id="T1"))["renotified"] == 1
+    assert len(sent) == 1
+
+
+async def test_an_unrecordable_failure_hands_its_reason_to_a_caller_that_announces_it(test_db, sent):
+    from pymongo.errors import ServerSelectionTimeoutError
+
+    with pytest.raises(DeadLetterUnrecordable) as raised:
+        await record_failure(
+            db=test_db, service="report", topic="topic-tranlog", message=event(),
+            error=ServerSelectionTimeoutError("down"), notify_inline=False,
+        )
+    assert raised.value.reason == "ServerSelectionTimeoutError"
+    assert sent == [] and await stored(test_db) is None

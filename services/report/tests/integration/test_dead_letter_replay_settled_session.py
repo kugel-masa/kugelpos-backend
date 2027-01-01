@@ -20,6 +20,7 @@ from kugel_common.config.settings import settings as common_settings
 from kugel_common.database import database as db_helper
 from kugel_common.dead_letter import failure
 from kugel_common.dead_letter.document import COLLECTION, STATE_PENDING, STATE_REPLAYED
+from kugel_common.dead_letter.transient import RetryableError
 from kugel_common.utils.dapr_app_token import DAPR_APP_TOKEN_HEADER
 
 from app.config.settings import settings
@@ -94,12 +95,12 @@ async def test_replaying_a_late_sale_of_a_settled_session_keeps_the_settlement(
     event = {"id": "cloud-1", "topic": "topic-tranlog", "data": late}
 
     # The late sale keeps failing until the subscriber gives up and records it
-    with patch.object(LogService, "receive_tranlog_async", side_effect=RuntimeError("mongo blip")):
+    with patch.object(LogService, "receive_tranlog_async", side_effect=RetryableError("mongo blip")):
         answers = [
             (await http_client.post("/api/v1/tranlog", json=event, headers=DELIVERY)).json()["status"]
             for _ in range(GIVE_UP)
         ]
-    assert answers == ["RETRY"] * (GIVE_UP - 1) + ["SUCCESS"]
+    assert answers == ["RETRY"] * (GIVE_UP - 1) + ["DROP"]
     record = await db[COLLECTION].find_one({"_id": "late-sale-1"})
     assert record["state"] == STATE_PENDING and record["topic"] == "topic-tranlog"
 

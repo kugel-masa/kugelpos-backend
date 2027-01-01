@@ -25,6 +25,7 @@ classifiers = [
   "Programming Language :: Python :: Implementation :: PyPy",
 ]
 dependencies = [
+  "aiohttp>=3.9",
   "pymongo>=4.13",
   "grpcio>=1.60.0",
   "grpcio-tools>=1.60.0",

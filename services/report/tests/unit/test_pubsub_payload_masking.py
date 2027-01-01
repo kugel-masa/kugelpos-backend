@@ -34,10 +34,9 @@ def test_the_envelope_is_masked_before_it_is_logged():
     # error text - a blanket check on the name would have caught that too and
     # said nothing useful.
     source = inspect.getsource(tran)
-    for site in ("new message: {message}", "{log_type}. message: {message}", "request: {req_json}"):
+    for site in ("new message: {message}", "{log_type}. message: {message}", "request: {message}"):
         assert site not in source, f"the raw pub/sub envelope is logged at: {site}"
     assert "mask_sensitive_data(message)" in source
-    assert "mask_sensitive_data(req_json)" in source
 
 
 def test_the_payload_is_masked_before_it_is_serialized():

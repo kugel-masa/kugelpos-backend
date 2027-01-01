@@ -15,8 +15,9 @@
 Records of the events a subscriber could not process (#230).
 
 A subscriber (report, journal, stock) counts the failures of an event in its own
-tenant database. On the DEAD_LETTER_GIVE_UP_AFTER_FAILURES-th it stops asking for
-redelivery and the record becomes pending: an operator is told, can look at it,
+tenant database. On the DEAD_LETTER_GIVE_UP_AFTER_FAILURES-th, or on the first
+when the failure is not known to clear by itself, it stops asking for redelivery
+and the record becomes pending: an operator is told, can look at it,
 replay it once the cause is fixed, or discard it. RabbitMQ's dead-letter queue
 stays as the last resort for an event that cannot even be recorded.
 """

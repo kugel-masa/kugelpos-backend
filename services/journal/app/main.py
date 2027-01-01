@@ -1,4 +1,5 @@
 # Copyright 2025 masa@kugel  # # Licensed under the Apache License, Version 2.0 (the "License");  # you may not use this file except in compliance with the License.  # You may obtain a copy of the License at  # #     http://www.apache.org/licenses/LICENSE-2.0  # # Unless required by applicable law or agreed to in writing, software  # distributed under the License is distributed on an "AS IS" BASIS,  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  # See the License for the specific language governing permissions and  # limitations under the License.
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, status
@@ -36,6 +37,8 @@ from app.config.settings import settings
 from app.api.v1.tran import notify_processed, process_log_event
 from app.exceptions.journal_error_codes import JournalErrorCode
 from app.utils.state_store_manager import state_store_manager
+from kugel_common.dead_letter.after_answer import wait_for_notices
+from kugel_common.dead_letter.replay import wait_for_background_replays
 from kugel_common.dead_letter.router import build_dead_letter_router
 from kugel_common.dead_letter.sweep import DeadLetterSweeper
 
@@ -290,6 +293,11 @@ async def close_event():
 
     await stop_index_ensure_async()
     await dead_letter_sweeper.stop()
+
+    # Before the database closes under them (#350)
+    replays, notices = await asyncio.gather(wait_for_background_replays(), wait_for_notices())
+    if replays or notices:
+        logger.warning(f"Stopping with {replays} bulk replays and {notices} dead-letter notices unfinished")
 
     logger.info("Flushing request log buffer")
     from kugel_common.middleware.request_log_buffer import get_request_log_buffer

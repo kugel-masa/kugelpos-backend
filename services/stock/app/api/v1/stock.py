@@ -4,15 +4,18 @@ from datetime import datetime, timezone
 from typing import Optional
 from fastapi import APIRouter, Body, Depends, Query, Request, status, Path, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
+from starlette.background import BackgroundTask
 import inspect
 import asyncio
 import json
 
 from kugel_common.schemas.api_response import ApiResponse
 from kugel_common.utils.log_utils import describe_exception, mask_sensitive_data
+from kugel_common.dead_letter.after_answer import after_answer
 from kugel_common.dead_letter.document import describe_failure
-from kugel_common.dead_letter.failure import DeadLetterUnrecordable, FailureDecision, record_failure
+from kugel_common.dead_letter.failure import DeadLetterUnrecordable, FailureDecision, notify_gave_up, record_failure
 from kugel_common.dead_letter.outcome import HandlerOutcome, OutcomeKind
+from kugel_common.dead_letter.transient import may_clear_by_itself
 from kugel_common.dead_letter.unrecordable import notify_unrecordable
 from kugel_common.schemas.pagination import PaginatedResult
 from kugel_common.schemas.base_schemas import Metadata
@@ -709,30 +712,56 @@ async def notify_processed(message: dict, topic: str) -> None:
         logger.warning(f"Failed to notify cart after a replay ({type(e).__name__})")
 
 
-async def _record_failure(message: dict, topic: str, outcome: HandlerOutcome) -> bool:
+async def _record_failure(message: dict, topic: str, outcome: HandlerOutcome) -> tuple[bool, Optional[BackgroundTask]]:
     """
     Count the failure as a dead-letter candidate (#230, R-4).
 
+    A failure that is not known to clear by itself is given up at once: the
+    same log fails the same way on every delivery, and would hold a prefetch
+    slot for all of them (#350).
+
     Returns:
-        bool: True to acknowledge (the event is recorded), False to ask for
-            redelivery (still counting, or the record could not be written)
+        tuple: Whether the event is recorded (False asks for redelivery: still
+            counting, or the record could not be written), and the notice to
+            send once Dapr has its answer
     """
     from kugel_common.database import database as db_helper
     from app.config.settings import settings
 
     data = message.get("data") or {}
     tenant_id = data.get("tenant_id")
+    event_id = data.get("event_id")
+    if not tenant_id:
+        # Without a tenant there is no database to record it in: announced
+        # instead, and left to the redelivery and dlq-* (#230, R-6)
+        return False, _unrecordable_notice(topic, None, event_id, "tenant_id is missing")
     try:
         db = await db_helper.get_db_async(f"{settings.DB_NAME_PREFIX}_{tenant_id}")
-        decision = await record_failure(db=db, service="stock", topic=topic, message=message, error=outcome.failure)
-    except DeadLetterUnrecordable:
-        return False
-    except Exception as e:  # noqa: BLE001 - asking for redelivery is always safe
-        await notify_unrecordable(
-            service="stock", topic=topic, tenant_id=tenant_id, event_id=data.get("event_id"), reason=type(e).__name__
+        decision = await record_failure(
+            db=db,
+            service="stock",
+            topic=topic,
+            message=message,
+            error=outcome.failure,
+            give_up_after=None if may_clear_by_itself(outcome.failure) else 1,
+            notify_inline=False,
         )
-        return False
-    return decision in (FailureDecision.GAVE_UP, FailureDecision.ALREADY_RECORDED)
+    except DeadLetterUnrecordable as e:
+        return False, _unrecordable_notice(topic, tenant_id, event_id, e.reason)
+    except Exception as e:  # noqa: BLE001 - asking for redelivery is always safe
+        return False, _unrecordable_notice(topic, tenant_id, event_id, type(e).__name__)
+    if decision is FailureDecision.GAVE_UP:
+        return True, after_answer(notify_gave_up, db=db, service="stock", event_id=event_id)
+    return decision is FailureDecision.ALREADY_RECORDED, None
+
+
+def _unrecordable_notice(
+    topic: str, tenant_id: Optional[str], event_id: Optional[str], reason: str
+) -> BackgroundTask:
+    """The notice of an event that could not be recorded, for after the answer (#350)."""
+    return after_answer(
+        notify_unrecordable, service="stock", topic=topic, tenant_id=tenant_id, event_id=event_id, reason=reason
+    )
 
 
 # PubSub handlers
@@ -784,13 +813,19 @@ async def handle_transaction_log(request: Request):
         asyncio.create_task(_notify_pubsub_status("tranlog", data, "failed", describe_failure(outcome.failure)))
     except Exception:
         logger.error("Failed to send failure notification")
-    if await _record_failure(message, "topic-tranlog", outcome):
+    recorded, notice = await _record_failure(message, "topic-tranlog", outcome)
+    if recorded:
+        # Given up, not processed. Dapr acknowledges it like SUCCESS, and its
+        # log and metrics keep the two apart (#350)
         return JSONResponse(
-            content={"status": "SUCCESS", "message": "recorded as a dead letter"}, status_code=status.HTTP_200_OK
+            content={"status": "DROP", "message": "recorded as a dead letter"},
+            status_code=status.HTTP_200_OK,
+            background=notice,
         )
     return JSONResponse(
         content={"status": "RETRY", "message": describe_failure(outcome.failure)},
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        background=notice,
     )
 
 

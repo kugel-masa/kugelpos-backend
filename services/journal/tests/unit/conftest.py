@@ -39,7 +39,7 @@ def no_dead_letter_writes(request):
         return
     from unittest.mock import AsyncMock, patch
 
-    with patch("app.api.v1.tran._record_failure", new_callable=AsyncMock, return_value=False), patch(
+    with patch("app.api.v1.tran._record_failure", new_callable=AsyncMock, return_value=(False, None)), patch(
         "app.api.v1.tran.notify_unrecordable", new_callable=AsyncMock
     ):
         yield
