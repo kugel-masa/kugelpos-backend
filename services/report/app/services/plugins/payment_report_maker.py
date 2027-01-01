@@ -99,7 +99,7 @@ class PaymentReportMaker(IReportPlugin):
         Returns:
             Payment report document with payment summary and totals
         """
-        extra_match, unbounded = scope_of(kwargs)
+        extra_match, unbounded = scope_of(kwargs, business_counter)
 
         # A range is given by both ends or not at all; a half range used to be
         # ignored, answering with the single business_date's report (#314).
