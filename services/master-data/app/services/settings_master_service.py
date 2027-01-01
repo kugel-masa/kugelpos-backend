@@ -1,5 +1,6 @@
 # Copyright 2025 masa@kugel  # # Licensed under the Apache License, Version 2.0 (the "License");  # you may not use this file except in compliance with the License.  # You may obtain a copy of the License at  # #     http://www.apache.org/licenses/LICENSE-2.0  # # Unless required by applicable law or agreed to in writing, software  # distributed under the License is distributed on an "AS IS" BASIS,  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  # See the License for the specific language governing permissions and  # limitations under the License.
 from logging import getLogger
+from typing import Optional
 
 from kugel_common.exceptions import (
     DocumentAlreadyExistsException,
@@ -67,17 +68,29 @@ class SettingsMasterService:
             return settings_doc
         return await self.settings_master_repo.create_settings_async(settings_doc)
 
-    async def get_settings_by_name_async(self, name: str, include_deleted: bool = False) -> SettingsMasterDocument:
+    async def get_settings_by_name_async(
+        self, name: str, include_deleted: bool = False, store_code: Optional[str] = None
+    ) -> SettingsMasterDocument:
         """
         Retrieve a settings document by its name.
 
         Args:
             name: Unique name of the setting to retrieve
+            store_code: Leaves out the values of other stores; None keeps them all
 
         Returns:
             SettingsMasterDocument with the specified name, or None if not found
         """
-        return await self.settings_master_repo.get_settings_by_name_async(name, include_deleted)
+        settings = await self.settings_master_repo.get_settings_by_name_async(name, include_deleted)
+        if settings is not None:
+            self._keep_values_for_store(settings, store_code)
+        return settings
+
+    @staticmethod
+    def _keep_values_for_store(settings: SettingsMasterDocument, store_code: Optional[str]) -> None:
+        """Drop the values of stores other than store_code (issue #334); a value of no store stays."""
+        if store_code is not None and settings.values:
+            settings.values = [value for value in settings.values if value.store_code in (None, store_code)]
 
     async def get_settings_value_by_name_async(
         self,
@@ -146,7 +159,12 @@ class SettingsMasterService:
         return await self.settings_master_repo.get_settings_all_async(limit, page, sort, include_deleted)
 
     async def get_settings_all_paginated_async(
-        self, limit: int, page: int, sort: list[tuple[str, int]], include_deleted: bool = False
+        self,
+        limit: int,
+        page: int,
+        sort: list[tuple[str, int]],
+        include_deleted: bool = False,
+        store_code: Optional[str] = None,
     ) -> tuple[list[SettingsMasterDocument], int]:
         """
         Retrieve all system settings with pagination metadata.
@@ -155,11 +173,15 @@ class SettingsMasterService:
             limit: Maximum number of records to return
             page: Page number for pagination
             sort: List of tuples containing field name and sort direction
+            store_code: Leaves out the values of other stores; None keeps them all. Every
+                setting stays listed, since its default value is common to all stores
 
         Returns:
             Tuple of (list of SettingsMasterDocument objects, total count)
         """
         settings_list = await self.settings_master_repo.get_settings_all_async(limit, page, sort, include_deleted)
+        for settings in settings_list:
+            self._keep_values_for_store(settings, store_code)
         total_count = await self.settings_master_repo.get_settings_count_async(include_deleted)
         return settings_list, total_count
 

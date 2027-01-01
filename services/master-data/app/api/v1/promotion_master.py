@@ -109,6 +109,7 @@ async def create_promotion(
     },
 )
 async def get_promotions(
+    request: Request,
     tenant_id: str = Path(...),
     include_deleted: bool = Query(False, description="Include logically deleted records (issue #324)"),
     limit: int = Query(20),
@@ -125,15 +126,17 @@ async def get_promotions(
     The results can be filtered by promotion type and active status.
 
     Authentication is required via token or API key. The tenant ID in the path must match
-    the one in the security credentials.
+    the one in the security credentials. A terminal credential lists the
+    promotions for its own store or for all stores (issue #334). A user JWT is not limited.
     """
     logger.info(f"get_promotions: tenant_id->{tenant_id}")
     verify_tenant_id(tenant_id, tenant_id_with_security, logger)
+    own_store = bind_store_filter(request, None)
     service = await get_promotion_master_service_async(tenant_id)
 
     try:
         paginated_result = await service.get_promotions_paginated_async(
-            limit, page, sort, promotion_type, is_active, include_deleted
+            limit, page, sort, promotion_type, is_active, include_deleted, own_store
         )
         transformer = SchemasTransformerV1()
         return_promotions = [
@@ -230,6 +233,7 @@ async def get_active_promotions(
     },
 )
 async def get_promotion(
+    request: Request,
     promotion_code: str,
     tenant_id: str = Path(...),
     include_deleted: bool = Query(False, description="Include logically deleted records (issue #324)"),
@@ -241,14 +245,16 @@ async def get_promotion(
     This endpoint retrieves the details of a promotion identified by its unique code.
 
     Authentication is required via token or API key. The tenant ID in the path must match
-    the one in the security credentials.
+    the one in the security credentials. For a terminal credential, a promotion
+    that is only for other stores answers 404 (issue #334). A user JWT is not limited.
     """
     logger.info(f"get_promotion: promotion_code->{promotion_code}, tenant_id->{tenant_id}")
     verify_tenant_id(tenant_id, tenant_id_with_security, logger)
+    own_store = bind_store_filter(request, None)
     service = await get_promotion_master_service_async(tenant_id)
 
     try:
-        promotion = await service.get_promotion_by_code_async(promotion_code, include_deleted)
+        promotion = await service.get_promotion_by_code_async(promotion_code, include_deleted, own_store)
         transformer = SchemasTransformerV1()
         return_promotion = transformer.transform_promotion(promotion)
     except Exception as e:

@@ -114,6 +114,7 @@ async def create_settings_master_async(
     },
 )
 async def get_settings_master_async(
+    request: Request,
     tenant_id: str = Path(...),
     include_deleted: bool = Query(False, description="Include logically deleted records (issue #324)"),
     limit: int = Query(100),
@@ -129,7 +130,9 @@ async def get_settings_master_async(
     administrative interfaces to view and manage all system settings.
 
     Authentication is required via token or API key. The tenant ID in the path must match
-    the one in the security credentials.
+    the one in the security credentials. For a terminal credential, values
+    holds the values of its own store and those of no store; other stores' values are
+    left out (issue #334). A user JWT gets them all.
 
     Args:
         tenant_id: The tenant identifier from the path
@@ -146,9 +149,12 @@ async def get_settings_master_async(
     """
     logger.info(f"Get settings request received. tenant_id: {tenant_id}")
     verify_tenant_id(tenant_id, tenant_id_in_token, logger)
+    own_store = bind_store_filter(request, None)
     master_service = await get_settings_master_service_async(tenant_id)
     try:
-        settings_doc_list, total_count = await master_service.get_settings_all_paginated_async(limit, page, sort, include_deleted)
+        settings_doc_list, total_count = await master_service.get_settings_all_paginated_async(
+            limit, page, sort, include_deleted, own_store
+        )
         transformer = SchemasTransformerV1()
         return_settings_list = [
             transformer.transform_settings_master(settings_doc) for settings_doc in settings_doc_list
@@ -182,6 +188,7 @@ async def get_settings_master_async(
     },
 )
 async def get_settings_master_by_name_async(
+    request: Request,
     name: str,
     tenant_id: str = Path(...),
     include_deleted: bool = Query(False, description="Include logically deleted records (issue #324)"),
@@ -195,7 +202,9 @@ async def get_settings_master_by_name_async(
     values configured for different store/terminal combinations.
 
     Authentication is required via token or API key. The tenant ID in the path must match
-    the one in the security credentials.
+    the one in the security credentials. For a terminal credential, values
+    holds the values of its own store and those of no store; other stores' values are
+    left out (issue #334). A user JWT gets them all.
 
     Args:
         name: The unique name of the setting to retrieve
@@ -211,9 +220,10 @@ async def get_settings_master_by_name_async(
     """
     logger.info(f"Get settings request received for settings name: {name}. tenant_id: {tenant_id}")
     verify_tenant_id(tenant_id, tenant_id_in_token, logger)
+    own_store = bind_store_filter(request, None)
     master_service = await get_settings_master_service_async(tenant_id)
     try:
-        settings_doc = await master_service.get_settings_by_name_async(name, include_deleted)
+        settings_doc = await master_service.get_settings_by_name_async(name, include_deleted, own_store)
         if settings_doc is None:
             message = f"Settings not found. settings name: {name}"
             raise DocumentNotFoundException(message, logger)

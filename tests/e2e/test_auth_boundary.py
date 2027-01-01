@@ -277,6 +277,15 @@ def test_lists_without_a_store_in_the_path_are_limited_to_the_terminals_store():
             assert resp.status_code == 403, resp.text
         assert listed(c, active, "promotionCode", admin) == {"OWN", "OTHER", "ALL"}
         assert listed(c, active, "promotionCode", admin, storeCode=other) == {"OTHER", "ALL"}
+        # The full list and a single promotion take no store at all
+        promotions = f"{tenant}/promotions"
+        for headers, query in registers:
+            assert listed(c, promotions, "promotionCode", headers, **query) == {"OWN", "ALL"}
+            codes = {code: c.get(f"{promotions}/{code}", params=query, headers=headers).status_code
+                     for code in ("OWN", "ALL", "OTHER")}
+            assert codes == {"OWN": 200, "ALL": 200, "OTHER": 404}
+        assert listed(c, promotions, "promotionCode", admin) == {"OWN", "OTHER", "ALL"}
+        assert c.get(f"{promotions}/OTHER", headers=admin).status_code == 200
 
 
 def test_reads_that_take_a_store_as_a_query_are_limited_to_the_terminals_store():
@@ -302,12 +311,23 @@ def test_reads_that_take_a_store_as_a_query_are_limited_to_the_terminals_store()
         resp = c.post(f"{tenant}/item_books", json={"title": "Book", "categories": []}, headers=admin)
         assert resp.status_code == 201, resp.text
         book = f"{tenant}/item_books/{resp.json()['data']['itemBookId']}"
-        value = f"{tenant}/settings/STORE_VALUE/value"
+        setting = f"{tenant}/settings/STORE_VALUE"
+        value = f"{setting}/value"
+
+        def stored_values(headers, query):
+            """The values the setting carries, read by name and from the list."""
+            one = c.get(setting, params=query, headers=headers)
+            assert one.status_code == 200, one.text
+            rows = c.get(f"{tenant}/settings", params=query, headers=headers).json()["data"]
+            listed = next(row for row in rows if row["name"] == "STORE_VALUE")
+            assert listed["values"] == one.json()["data"]["values"]
+            return {entry["value"] for entry in listed["values"]}
 
         for headers, query in registers:
             resp = c.get(value, params={"store_code": own, "terminal_no": 1, **query}, headers=headers)
             assert resp.status_code == 200, resp.text
             assert resp.json()["data"]["value"] == "own"
+            assert stored_values(headers, query) == {"own"}
             # The limit is the store, not the register
             resp = c.get(value, params={"store_code": own, "terminal_no": 2, **query}, headers=headers)
             assert resp.status_code == 200, resp.text
@@ -319,6 +339,7 @@ def test_reads_that_take_a_store_as_a_query_are_limited_to_the_terminals_store()
                 resp = c.get(path, params={"store_code": other, "terminal_no": 1, **query}, headers=headers)
                 assert resp.status_code == 403, f"{path}: {resp.text}"
 
+        assert stored_values(admin, {}) == {"own", "other"}
         resp = c.get(value, params={"store_code": other, "terminal_no": 1}, headers=admin)
         assert resp.json()["data"]["value"] == "other", resp.text
         for path in (book, f"{book}/detail"):

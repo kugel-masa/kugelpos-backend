@@ -2850,7 +2850,8 @@ This endpoint returns a paginated list of all promotions for the specified tenan
 The results can be filtered by promotion type and active status.
 
 Authentication is required via token or API key. The tenant ID in the path must match
-the one in the security credentials.
+the one in the security credentials. A terminal credential lists the
+promotions for its own store or for all stores (issue #334). A user JWT is not limited.
 
 **Path Parameters:**
 
@@ -3145,7 +3146,8 @@ Retrieve a specific promotion by its code.
 This endpoint retrieves the details of a promotion identified by its unique code.
 
 Authentication is required via token or API key. The tenant ID in the path must match
-the one in the security credentials.
+the one in the security credentials. For a terminal credential, a promotion
+that is only for other stores answers 404 (issue #334). A user JWT is not limited.
 
 **Path Parameters:**
 
@@ -3397,7 +3399,9 @@ The results can be sorted and paginated as needed. This is typically used by
 administrative interfaces to view and manage all system settings.
 
 Authentication is required via token or API key. The tenant ID in the path must match
-the one in the security credentials.
+the one in the security credentials. For a terminal credential, values
+holds the values of its own store and those of no store; other stores' values are
+left out (issue #334). A user JWT gets them all.
 
 **Path Parameters:**
 
@@ -3572,7 +3576,9 @@ It returns the complete setting information including default value and all spec
 values configured for different store/terminal combinations.
 
 Authentication is required via token or API key. The tenant ID in the path must match
-the one in the security credentials.
+the one in the security credentials. For a terminal credential, values
+holds the values of its own store and those of no store; other stores' values are
+left out (issue #334). A user JWT gets them all.
 
 **Path Parameters:**
 
