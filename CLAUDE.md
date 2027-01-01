@@ -57,7 +57,7 @@ cd services/cart && pipenv run pytest -m unit     # Single service, single tier
 
 Cart's e2e depends on `CART_REQUEST_SNAPSHOT_MODE`. The default `DUAL` runs all
 of it; under `REQUIRED` the tests marked `dual_only` are refused by design and
-have to be deselected, which `run_e2e_tests.sh` does by itself. See `/test-guide`, which also says how to count them.
+have to be deselected, which the scripts that run e2e do by themselves. See `/test-guide`, which also says how to count them.
 
 **Detailed guides:** `/test-guide` command, `docs/ja/testing-tiers.md`
 

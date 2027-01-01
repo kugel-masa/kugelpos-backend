@@ -145,8 +145,9 @@ cart は「サーバがカートを保持する方式」から「クライアン
 一部(2027-01-01 時点で 120 本中 10 本)はキャッシュ経路そのものを確かめるため、
 REQUIRED では拒否される。
 
-それらのテストには `dual_only` マーカーが付いている。`./scripts/run_e2e_tests.sh` は
-動いている cart のモードを調べ、REQUIRED なら自動で外す。pytest を直接使うときは次のとおり。
+それらのテストには `dual_only` マーカーが付いている。e2e を流すスクリプト
+(`run_e2e_tests.sh`・`run_all_tests.sh`・`run_all_tests_with_progress.sh`・cart の
+`run_all_tests.sh`)は、動いている cart のモードを調べ、REQUIRED なら自動で外す。pytest を直接使うときは次のとおり。
 
 ```bash
 # DUAL(既定) - 特別な指定は不要

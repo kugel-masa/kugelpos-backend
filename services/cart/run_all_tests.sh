@@ -16,6 +16,9 @@ export PIPENV_IGNORE_VIRTUALENVS=1
 echo -e "${BLUE}Starting Cart Service tests...${NC}"
 echo "================================"
 
+# Sets E2E_MARKERS: under CART_REQUEST_SNAPSHOT_MODE=REQUIRED the dual_only tests are left out
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/e2e_markers.sh"
+
 tiers=(
     "unit"
     "integration"
@@ -28,11 +31,16 @@ for tier in "${tiers[@]}"; do
         continue
     fi
 
+    markers="$tier"
+    if [ "$tier" = "e2e" ]; then
+        markers="$E2E_MARKERS"
+    fi
+
     echo ""
     echo -e "${YELLOW}Running ${tier} tests...${NC}"
     echo "---------------------------------------------------"
 
-    if pipenv run pytest "$test_dir" -m "$tier" -v; then
+    if pipenv run pytest "$test_dir" -m "$markers" -v; then
         echo -e "${GREEN}✓ PASSED: ${tier} tests${NC}"
         PASSED_TIERS+=("$tier")
     else

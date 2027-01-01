@@ -417,7 +417,7 @@ At the 4 MB default that is roughly 2,800 line items of distinct SKUs, with the 
 
 `CART_REQUEST_SNAPSHOT_MODE=REQUIRED` is where the migration ends up (FR-010), but the default is `DUAL`, and some e2e tests check what cart does for a client that does not carry its snapshot (the phase 1 fallback). Under REQUIRED those are refused with `422` (`401508`) — the designed behaviour, not a failure.
 
-Those tests carry a `dual_only` marker. `./scripts/run_e2e_tests.sh` leaves them out by itself when cart runs in REQUIRED; with pytest, deselect the marker:
+Those tests carry a `dual_only` marker. The scripts that run e2e, such as `./scripts/run_e2e_tests.sh`, leave them out by themselves when cart runs in REQUIRED; with pytest, deselect the marker:
 
 ```bash
 # reaches the container through the env_file: ./cart/.env the compose file already has

@@ -26,9 +26,7 @@
 #   ./scripts/run_e2e_tests.sh cart account # specific services' e2e
 #
 # Against a cart running with CART_REQUEST_SNAPSHOT_MODE=REQUIRED the tests
-# marked `dual_only` are left out: that mode refuses the requests they make
-# (#156). The mode is read from the running cart container; set the variable
-# when running this script to name it yourself, e.g. for a remote stack.
+# marked `dual_only` are left out: see scripts/e2e_markers.sh.
 
 set -e
 
@@ -63,32 +61,8 @@ else
     SERVICES=("${ORDERED_SERVICES[@]}")
 fi
 
-# The mode cart is running in. Read from the container and not from
-# services/cart/.env, which a running container does not follow.
-cart_snapshot_mode() {
-    if [ -n "${CART_REQUEST_SNAPSHOT_MODE:-}" ]; then
-        echo "$CART_REQUEST_SNAPSHOT_MODE"
-        return
-    fi
-    local compose="docker compose"
-    if command -v docker-compose > /dev/null 2>&1; then
-        compose="docker-compose"
-    fi
-    $compose -f "$PROJECT_ROOT/services/docker-compose.yaml" exec -T cart \
-        sh -c 'echo "${CART_REQUEST_SNAPSHOT_MODE:-DUAL}"' < /dev/null 2> /dev/null || echo "unknown"
-}
-
-MARKERS="e2e"
-SNAPSHOT_MODE="$(cart_snapshot_mode | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')"
-case "$SNAPSHOT_MODE" in
-    REQUIRED)
-        MARKERS="e2e and not dual_only"
-        echo -e "${YELLOW}cart runs in REQUIRED mode: leaving out the dual_only tests${NC}"
-        ;;
-    UNKNOWN)
-        echo -e "${YELLOW}⚠ Could not read cart's CART_REQUEST_SNAPSHOT_MODE: running every test, as for DUAL${NC}"
-        ;;
-esac
+# Sets E2E_MARKERS
+source "$PROJECT_ROOT/scripts/e2e_markers.sh"
 
 PASSED=()
 FAILED=()
@@ -108,7 +82,7 @@ for service in "${SERVICES[@]}"; do
     echo -e "${YELLOW}┌─ $service ─────────────────────────────────────────${NC}"
     cd "$service_dir"
 
-    if pipenv run pytest -m "$MARKERS" --no-header -q 2>&1; then
+    if pipenv run pytest -m "$E2E_MARKERS" --no-header -q 2>&1; then
         echo -e "${GREEN}✓ $service e2e tests PASSED${NC}"
         PASSED+=("$service")
     else
@@ -132,7 +106,7 @@ if [ -d "$PROJECT_ROOT/tests/e2e" ] && \
     echo ""
     echo -e "${YELLOW}┌─ tests/e2e/ (cross-service scenarios) ────────────────${NC}"
     cd "$PROJECT_ROOT/tests/e2e"
-    if pipenv run pytest -m "$MARKERS" --no-header -q 2>&1; then
+    if pipenv run pytest -m "$E2E_MARKERS" --no-header -q 2>&1; then
         echo -e "${GREEN}✓ Cross-service e2e tests PASSED${NC}"
         PASSED+=("tests/e2e")
     else

@@ -316,8 +316,8 @@ Finalize numbered from the server-side series while the terminal has its own
 e2e の一部はスナップショットを携行しないクライアントへの応答（フェーズ 1 のフォールバック）を確かめる。
 REQUIRED ではそれらが `422`（`401508`）で拒否される — 設計どおりの挙動であってバグではない。
 
-それらのテストには `dual_only` マーカーが付いている。`./scripts/run_e2e_tests.sh` は、cart が
-REQUIRED で動いていれば自動で外す。pytest を直接使うときは、マーカーを指定して外す。
+それらのテストには `dual_only` マーカーが付いている。`./scripts/run_e2e_tests.sh` など e2e を流す
+スクリプトは、cart が REQUIRED で動いていれば自動で外す。pytest を直接使うときは、マーカーを指定して外す。
 
 ```bash
 # cart のコンテナに渡す（compose には env_file: ./cart/.env が既にある）

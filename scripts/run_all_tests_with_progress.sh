@@ -137,6 +137,9 @@ for service in "${MICROSERVICES[@]}"; do
     echo ""
 done
 
+# Sets E2E_MARKERS. Cart's own runner, called above, does the same.
+source "$PROJECT_ROOT/scripts/e2e_markers.sh"
+
 # Cross-service e2e (repo-root tests/e2e/) — runs after every per-service
 # suite has finished, against the same live stack. Skipped if the
 # directory is absent or has no tests.
@@ -150,7 +153,7 @@ if [ "$HAS_CROSS_SERVICE_E2E" = "true" ]; then
 
     cd "$PROJECT_ROOT/tests/e2e"
 
-    if pipenv run pytest -m e2e --no-header -q > test_output.log 2>&1; then
+    if pipenv run pytest -m "$E2E_MARKERS" --no-header -q > test_output.log 2>&1; then
         echo -e "${GREEN}✓ tests/e2e - All tests PASSED${NC}"
         PASSED_SERVICES+=("tests/e2e")
 

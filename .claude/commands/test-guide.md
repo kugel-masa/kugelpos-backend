@@ -76,9 +76,10 @@ accepted, and it changes which e2e tests can pass.
 That refusal is the point of REQUIRED, not a failure. A few of cart's e2e tests
 (10 of 120 on 2027-01-01) check the cache path itself and hit it.
 
-Those tests carry a `dual_only` mark. `./scripts/run_e2e_tests.sh` asks the
-running cart for its mode and leaves them out under REQUIRED; running pytest
-directly, the two runs are:
+Those tests carry a `dual_only` mark. The scripts that run e2e
+(`run_e2e_tests.sh`, `run_all_tests.sh`, `run_all_tests_with_progress.sh` and
+cart's `run_all_tests.sh`) ask the running cart for its mode and leave them out
+under REQUIRED. Running pytest directly, the two runs are:
 
 ```bash
 # DUAL - the default, nothing special
