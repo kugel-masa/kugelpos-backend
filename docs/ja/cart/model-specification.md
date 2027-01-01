@@ -278,7 +278,7 @@ pub/subメッセージ配信状況を追跡するドキュメント。
 | store_code | string | ✓ | 店舗コード（同上） |
 | terminal_no | integer | ✓ | ターミナル番号（同上） |
 | cart_id | string | - | 対象カート（提示されたスナップショットから） |
-| result | string | ✓ | 結果。`restored` / `existing_returned` / `rejected` / `finalize_repeat_diverged` |
+| result | string | ✓ | 結果。`restored` / `existing_returned` / `rejected` / `finalize_repeat_diverged` / `finalize_contents_conflict` |
 | api_path | string | - | 事象が起きた API パス。restore エンドポイントでは None、per-request 拒否では当該操作のパス |
 | reject_reason | string | - | 拒否時のカートエラーコード（例 401501）。成功時は None |
 | diverged | boolean | - | 提示されたスナップショットが既存カートと食い違う場合 true |

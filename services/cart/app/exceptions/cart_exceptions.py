@@ -588,9 +588,13 @@ class FinalizeConflictException(ServiceException):
     """Raised when a cart_id is reused for a DIFFERENT finalize than the one already
     persisted (issue #156 / bug_008): e.g. a stale-snapshot cancel replayed over a
     completed sale. The existing record must NOT be borrowed as an idempotent result,
-    so this surfaces as a conflict instead of silently swallowing the new operation."""
+    so this surfaces as a conflict instead of silently swallowing the new operation.
 
-    def __init__(self, message, logger=None, original_exception=None):
+    ``differences`` names what differs when the operation is the same and its
+    contents are not (issue #193); it is empty for a different operation."""
+
+    def __init__(self, message, logger=None, original_exception=None, differences: dict[str, str] | None = None):
+        self.differences = differences or {}
         super().__init__(
             message,
             logger,
