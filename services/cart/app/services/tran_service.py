@@ -32,6 +32,7 @@ from app.models.repositories.tranlog_delivery_status_repository import (
     TranlogDeliveryStatusRepository,
 )
 from app.models.documents.tranlog_delivery_status_document import (
+    UNDELIVERED_WARNING_FIELDS,
     TranlogDeliveryStatus,
     is_not_handed_to_broker,
 )
@@ -357,7 +358,7 @@ class TranService:
                 )
             await self.tranlog_repository.commit_transaction()
 
-        except FinalizeConflictException:
+        except FinalizeConflictException as e:
             # bug_008: the cart_id is already finalized as a DIFFERENT transaction
             # (e.g. a stale-snapshot cancel over a completed sale). Abort the (not
             # yet poisoned) transaction and surface the 409 as-is — do NOT mask it
@@ -365,6 +366,7 @@ class TranService:
             await self.tranlog_repository.abort_transaction()
             self.tranlog_repository.set_session(session=None)
             self.tranlog_delivery_status_repo.set_session(session=None)
+            await self.__report_contents_conflict_async(tranlog.cart_id, e)
             raise
         except DuplicateKeyException as e:
             # bug_001: a concurrent identical finalize won the race. Our insert lost
@@ -958,9 +960,12 @@ class TranService:
                     services=event_distinations,
                 )
             await self.tranlog_repository.commit_transaction()
-        except FinalizeConflictException:
+        except FinalizeConflictException as e:
             # The cart_id is already another transaction: a deliberate 409, not a 500.
             await self.tranlog_repository.abort_transaction()
+            self.tranlog_repository.set_session(session=None)
+            self.tranlog_delivery_status_repo.set_session(session=None)
+            await self.__report_contents_conflict_async(submitted.cart_id, e)
             raise
         except Exception as e:
             # A concurrent request with the same envelope may have won the race
@@ -1278,9 +1283,12 @@ class TranService:
                     services=event_distinations,
                 )
             await self.tranlog_repository.commit_transaction()
-        except FinalizeConflictException:
+        except FinalizeConflictException as e:
             # The cart_id is already another transaction: a deliberate 409, not a 500.
             await self.tranlog_repository.abort_transaction()
+            self.tranlog_repository.set_session(session=None)
+            self.tranlog_delivery_status_repo.set_session(session=None)
+            await self.__report_contents_conflict_async(submitted.cart_id, e)
             raise
         except Exception as e:
             # A concurrent request with the same envelope may have won the race
@@ -1428,6 +1436,38 @@ class TranService:
             # must not turn that into a failure.
             logger.error(f"Could not record the finalize divergence for cart_id={recorded.cart_id}: {e}")
 
+    async def __report_contents_conflict_async(self, cart_id: str, conflict: FinalizeConflictException) -> None:
+        """
+        Write down a finalize refused for its contents (issue #193).
+
+        The refused basket is in no transaction log, so without this only the
+        terminal would know it had been sent. Call it with no transaction open:
+        the row must outlive the finalize that is being aborted.
+
+        Args:
+            cart_id: The cart_id both finalizes carry
+            conflict: The refusal; one for a different operation is not reported here
+        """
+        if not conflict.differences:
+            return
+        logger.error(
+            "Finalize refused for cart_id=%s: already recorded with DIFFERENT contents (issue #193): %s",
+            cart_id,
+            conflict.differences,
+        )
+        if self.cart_restore_log_repo is None:
+            return
+        try:
+            await self.cart_restore_log_repo.add_record_async(
+                result="finalize_contents_conflict",
+                cart_id=cart_id,
+                diverged=True,
+                reject_reason=", ".join(f"{name}: {what}" for name, what in conflict.differences.items()),
+            )
+        except Exception as e:
+            # The refusal stands either way; a lost note must not turn it into a 500.
+            logger.error(f"Could not record the finalize conflict for cart_id={cart_id}: {e}")
+
     def __apply_tranlog_to_cart(self, cart: CartDocument, tranlog: BaseTransaction) -> BaseTransaction:
         """
         Copy the finalized transaction's identity onto the cart the caller holds.
@@ -1470,13 +1510,17 @@ class TranService:
 
         Raises:
             FinalizeConflictException: The cart_id belongs to a different
-                finalize, which must surface as a 409 rather than a 500.
+                finalize, or to one with different contents, which must surface as a 409 rather than a 500.
         """
         await self.tranlog_repository.abort_transaction()
         self.tranlog_repository.set_session(session=None)
         self.tranlog_delivery_status_repo.set_session(session=None)
 
-        existing = await self.tranlog_repository.get_existing_finalize_async(tranlog)
+        try:
+            existing = await self.tranlog_repository.get_existing_finalize_async(tranlog)
+        except FinalizeConflictException as e:
+            await self.__report_contents_conflict_async(tranlog.cart_id, e)
+            raise
         if existing is not None:
             logger.warning(
                 f"Concurrent finalize race for cart_id={tranlog.cart_id}; returning the winning tranlog idempotently"
@@ -1696,7 +1740,12 @@ class TranService:
             raise InternalErrorException(message, logger, e) from e
 
     async def _update_delivery_status_internal_async(
-        self, event_id: str, status: str, service_name: str = None, message: str = None
+        self,
+        event_id: str,
+        status: str,
+        service_name: str = None,
+        message: str = None,
+        tenant_id: str | None = None,
     ) -> bool:
         """
         Update the delivery status of a transaction log.
@@ -1705,6 +1754,7 @@ class TranService:
             event_id: The event ID of the transaction log
             status: The new delivery status (published/delivered/partially_delivered/failed)
             service_name: Optional name of the service to update status for. If None, updates the overall status
+            tenant_id: Tenant the document must belong to. Required with service_name (issue #391)
 
         Returns:
             bool: True if the update was successful, False otherwise
@@ -1715,7 +1765,11 @@ class TranService:
         try:
             if service_name:
                 result = await self.tranlog_delivery_status_repo.update_service_status(
-                    event_id=event_id, service_name=service_name, status=status, message=message
+                    event_id=event_id, service_name=service_name, status=status, message=message, tenant_id=tenant_id
+                )
+            elif tenant_id is not None:
+                result = await self.tranlog_delivery_status_repo.update_delivery_status(
+                    event_id=event_id, status=status, tenant_id=tenant_id
                 )
             else:
                 result = await self.tranlog_delivery_status_repo.update_delivery_status(
@@ -1730,6 +1784,11 @@ class TranService:
         """
         Update the delivery status of a transaction log.
 
+        A consumer's acknowledgement. Every read and write is held to the tenant of
+        this service's terminal, which the endpoint has bound to the caller's token:
+        the collection is shared by all tenants, and an event_id of another tenant's
+        log must not match (issue #391).
+
         Args:
             event_id: The event ID of the transaction log
             status: The new delivery status (published/delivered/partially_delivered/failed)
@@ -1738,13 +1797,16 @@ class TranService:
         Returns:
             None
         """
+        tenant_id = self.terminal_info.tenant_id
         # update service status
         await self._update_delivery_status_internal_async(
-            event_id=event_id, status=status, service_name=service_name, message=message
+            event_id=event_id, status=status, service_name=service_name, message=message, tenant_id=tenant_id
         )
 
         # Check if the status for all services is "received"
-        delivery_status = await self.tranlog_delivery_status_repo.find_by_event_id(event_id=event_id)
+        delivery_status = await self.tranlog_delivery_status_repo.find_by_event_id(
+            event_id=event_id, tenant_id=tenant_id
+        )
         if delivery_status is not None:
             # Check if all services have been received
             all_services_received = all(service.status == "received" for service in delivery_status.services)
@@ -1754,13 +1816,19 @@ class TranService:
             all_services_failed = all(service.status == "failed" for service in delivery_status.services)
             if all_services_received:
                 # Update overall delivery status to "delivered"
-                await self._update_delivery_status_internal_async(event_id=event_id, status="delivered")
+                await self._update_delivery_status_internal_async(
+                    event_id=event_id, status="delivered", tenant_id=tenant_id
+                )
             elif any_service_received:
                 # Update overall delivery status to "partially_delivered"
-                await self._update_delivery_status_internal_async(event_id=event_id, status="partially_delivered")
+                await self._update_delivery_status_internal_async(
+                    event_id=event_id, status="partially_delivered", tenant_id=tenant_id
+                )
             elif all_services_failed:
                 # Update overall delivery status to "failed"
-                await self._update_delivery_status_internal_async(event_id=event_id, status="failed")
+                await self._update_delivery_status_internal_async(
+                    event_id=event_id, status="failed", tenant_id=tenant_id
+                )
         else:
             message = f"Delivery status not found for event_id: {event_id}"
             raise InternalErrorException(message, logger)
@@ -1789,6 +1857,9 @@ class TranService:
         see ``_republish_if_skipped_async``. A consumer that has acknowledged nothing
         later is down, and the queue still holds the tranlog for it.
 
+        The job runs in every process, one per uvicorn worker and replica. Only the
+        one that claims a tranlog sends it (``claim_publish``, issue #297).
+
         A tranlog still not delivered after ``UNDELIVERED_CHECK_FAILED_PERIOD_IN_MINUTES``
         raises one warning, whatever its status. The status is no longer overwritten
         with "failed", which mixed up "never reached the broker" and "not acknowledged".
@@ -1809,6 +1880,9 @@ class TranService:
         now = get_app_time()
         # How far each consumer has read, looked up once per run and only when needed.
         read_up_to: dict[str, datetime | None] = {}
+        # A little short of the next run: an expiry of one whole interval falls on the
+        # moment that run claims, and missing it would skip the run (issue #297).
+        claim_period = 0.9 * timedelta(minutes=settings.UNDELIVERED_CHECK_INTERVAL_IN_MINUTES)
         for status in undelivered_tranlog_status_list:
             # Check if all services have been received
             all_services_received = all(service.status == "received" for service in status.services)
@@ -1849,13 +1923,19 @@ class TranService:
                     f"status->{status.status}"
                     f"{self._dead_letter_pointer(status)}",
                     service="cart",
-                    context=status.model_dump(),
+                    context=self._undelivered_warning_context(status),
                 )
 
             if not not_handed_to_broker:
                 # The broker holds it; a republish on every run would only add copies.
                 # Only a tranlog a consumer has read past is sent, once.
                 await self._republish_if_skipped_async(status, now=now, read_up_to=read_up_to)
+                continue
+            # Counted from the claim, not from the start of the run: late in a long run
+            # it would expire at once, and another process would send the same tranlog.
+            claim_until = get_app_time() + claim_period
+            if not await self.tranlog_delivery_status_repo.claim_publish(event_id=status.event_id, until=claim_until):
+                # Another process is sending it, or the broker has it by now (issue #297)
                 continue
             logger.debug(
                 f"Republishing tranlog: event_id->{status.event_id}, tenant_id->{status.tenant_id}, transaction_no->{status.transaction_no}"
@@ -1873,6 +1953,21 @@ class TranService:
         except Exception as e:
             logger.error(f"Failed to claim the tranlog warning: event_id->{event_id}, error->{e}")
             return False
+
+    @staticmethod
+    def _undelivered_warning_context(status: TranlogDeliveryStatus) -> dict[str, Any]:
+        """
+        The fields of the undelivered warning (issue #390).
+
+        Each key becomes a field of the Slack message, so only the fields in
+        ``UNDELIVERED_WARNING_FIELDS`` are sent, and of each consumer its name and
+        status. The tranlog itself can be looked up by event_id.
+        """
+        context: dict[str, Any] = {name: getattr(status, name) for name in UNDELIVERED_WARNING_FIELDS}
+        context["services"] = [
+            {"service_name": service.service_name, "status": service.status} for service in status.services
+        ]
+        return context
 
     @staticmethod
     def _dead_letter_pointer(status: TranlogDeliveryStatus) -> str:

@@ -565,7 +565,7 @@ async def _current(repositories, scope: dict):
     maker._summarize_sales_report = capture
     report = await maker.generate_report(
         store_code=STORE,
-        business_counter=1001,
+        business_counter=None,
         report_scope="flash",
         report_type="sales",
         limit=100,

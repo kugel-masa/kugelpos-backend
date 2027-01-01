@@ -13,6 +13,22 @@ from kugel_common.models.documents.abstract_document import AbstractDocument
 #: log a consumer has read past without acknowledging it, which is sent once more.
 NOT_HANDED_TO_BROKER_STATUSES = ("pending", "publish_failed")
 
+# The fields of the document sent with the undelivered warning (issue #390), besides
+# the name and status of each consumer. The warning goes to Slack, so the log
+# itself (``payload``) and the failure text a consumer reported are left out, and a
+# field added to the document is not sent unless it is added here.
+UNDELIVERED_WARNING_FIELDS = (
+    "event_id",
+    "tenant_id",
+    "store_code",
+    "terminal_no",
+    "open_counter",
+    "business_date",
+    "published_at",
+    "handed_off_at",
+    "status",
+)
+
 
 class TerminallogDeliveryStatus(AbstractDocument):
     """
@@ -63,6 +79,8 @@ class TerminallogDeliveryStatus(AbstractDocument):
     # of the worker sending it expires, and when it was sent.
     republish_claim_expires_at: Optional[datetime] = None
     republished_at: Optional[datetime] = None
+    # When the claim of the process sending a log the broker has not taken expires (issue #297)
+    publish_claim_expires_at: datetime | None = None
 
 
 def is_not_handed_to_broker(status: TerminallogDeliveryStatus) -> bool:

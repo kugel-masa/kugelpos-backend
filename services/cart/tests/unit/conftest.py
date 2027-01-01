@@ -8,6 +8,8 @@ MongoDB, network, account, or terminal services.
 Tests under this directory are auto-marked with `unit`.
 """
 import os
+from unittest.mock import patch
+
 import pytest
 
 
@@ -15,6 +17,18 @@ import pytest
 def set_env_vars():
     """No-op override: unit tests need no environment setup."""
     yield
+
+
+@pytest.fixture(autouse=True)
+def _stop_started_patches():
+    """Stop every patch a test left started, so none outlives its test (issue #153).
+
+    A helper such as `_build_service` in test_cart_service.py starts a patch that
+    has to stay active after it returns. Left running, it replaced the subtotal
+    logic for the rest of the pytest process, integration tests included.
+    """
+    yield
+    patch.stopall()
 
 
 def pytest_collection_modifyitems(config, items):

@@ -50,7 +50,8 @@ class CartRestoreLogRepository(AbstractRepository[CartRestoreLogDocument]):
         Append one restore/snapshot-event audit record for the terminal.
 
         Args:
-            result: "restored" / "existing_returned" / "rejected"
+            result: "restored" / "existing_returned" / "rejected" /
+                "finalize_repeat_diverged" / "finalize_contents_conflict"
             cart_id: Target cart id from the snapshot, when parseable
             reject_reason: Cart error code on rejection (e.g. "401501")
             diverged: True when the snapshot differs from an existing cart

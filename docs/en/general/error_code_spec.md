@@ -75,6 +75,12 @@ report, journal and stock answer the same conflict, each with a code from its ow
 
 A record that does not exist answers 404 with `100001`.
 
+#### User registration (#355)
+
+| Code | Service | HTTP | English Message | Japanese Message |
+|------|---------|------|-----------------|------------------|
+| 408001 | account | 409 | This user name is already taken | このユーザー名はすでに使われています |
+
 ### Database/Repository Errors (50XXXX)
 
 | Code | English Message | Japanese Message | Usage |

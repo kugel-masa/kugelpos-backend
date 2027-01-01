@@ -101,7 +101,7 @@
     "/api/v1/accounts/register": {
       "post": {
         "summary": "Register Super User",
-        "description": "Register a new superuser and create a new tenant\n\nThis endpoint is used for initial setup of a tenant and its admin user.\nIt requires the deployment's tenant provisioning key in the\nX-Provisioning-Key header (issue #138): it takes no user token, since the\ntenant does not exist yet, and was open to anyone.\n\nArgs:\n    user: User information (username, password, optional tenant_id)\n    tenant_id: Generated or verified tenant ID from the dependency\n\nReturns:\n    ApiResponse[UserAccountResponse]: Response with the created user information,\n    without the password hash",
+        "description": "Register a new superuser and create a new tenant\n\nThis endpoint is used for initial setup of a tenant and its admin user.\nIt requires the deployment's tenant provisioning key in the\nX-Provisioning-Key header (issue #138): it takes no user token, since the\ntenant does not exist yet, and was open to anyone.\n\nA user name the tenant already has is refused with 409 and error code 408001.\n\nArgs:\n    user: User information (username, password, optional tenant_id)\n    tenant_id: Generated or verified tenant ID from the dependency\n\nReturns:\n    ApiResponse[UserAccountResponse]: Response with the created user information,\n    without the password hash\n\nRaises:\n    UsernameAlreadyExistsException: If the tenant already has the user name",
         "operationId": "register_super_user_api_v1_accounts_register_post",
         "requestBody": {
           "content": {
@@ -156,6 +156,25 @@
               }
             }
           },
+          "409": {
+            "description": "The user name is already taken in the tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                },
+                "example": {
+                  "success": false,
+                  "code": 409,
+                  "message": "User name is already taken",
+                  "userError": {
+                    "code": "408001",
+                    "message": "このユーザー名はすでに使われています"
+                  }
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable entity",
             "content": {
@@ -199,7 +218,7 @@
     "/api/v1/accounts/register/user": {
       "post": {
         "summary": "Register User By Superuser",
-        "description": "Register a new regular user in the tenant by a superuser\n\nThis endpoint is protected and can only be called by authenticated superusers\n\nArgs:\n    user: User information to create (username, password)\n    current_user: The authenticated superuser creating this user\n\nReturns:\n    ApiResponse[UserAccountResponse]: Response with the created user information,\n    without the password hash\n\nRaises:\n    HTTPException: If the current user is not a superuser",
+        "description": "Register a new regular user in the tenant by a superuser\n\nThis endpoint is protected and can only be called by authenticated superusers\n\nA user name the tenant already has is refused with 409 and error code 408001.\n\nArgs:\n    user: User information to create (username, password)\n    current_user: The authenticated superuser creating this user\n\nReturns:\n    ApiResponse[UserAccountResponse]: Response with the created user information,\n    without the password hash\n\nRaises:\n    HTTPException: If the current user is not a superuser\n    UsernameAlreadyExistsException: If the tenant already has the user name",
         "operationId": "register_user_by_superuser_api_v1_accounts_register_user_post",
         "requestBody": {
           "content": {
@@ -250,6 +269,25 @@
                   "code": 401,
                   "message": "Unauthorized",
                   "data": "401:Unauthorized"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The user name is already taken in the tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                },
+                "example": {
+                  "success": false,
+                  "code": 409,
+                  "message": "User name is already taken",
+                  "userError": {
+                    "code": "408001",
+                    "message": "このユーザー名はすでに使われています"
+                  }
                 }
               }
             }

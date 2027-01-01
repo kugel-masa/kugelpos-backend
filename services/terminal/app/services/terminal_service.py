@@ -1,7 +1,7 @@
 # Copyright 2025 masa@kugel  # # Licensed under the Apache License, Version 2.0 (the "License");  # you may not use this file except in compliance with the License.  # You may obtain a copy of the License at  # #     http://www.apache.org/licenses/LICENSE-2.0  # # Unless required by applicable law or agreed to in writing, software  # distributed under the License is distributed on an "AS IS" BASIS,  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  # See the License for the specific language governing permissions and  # limitations under the License.
 from datetime import datetime, timedelta, timezone
 from collections.abc import Awaitable, Callable
-from typing import Optional
+from typing import Any, Optional
 import aiohttp
 import json
 import uuid
@@ -21,6 +21,7 @@ from app.models.repositories.open_close_log_repository import OpenCloseLogReposi
 from app.models.repositories.settlement_web_repository import SettlementWebRepository
 from app.models.repositories.terminallog_delivery_status_repository import TerminallogDeliveryStatusRepository
 from app.models.documents.terminallog_delivery_status_document import (
+    UNDELIVERED_WARNING_FIELDS,
     TerminallogDeliveryStatus,
     is_not_handed_to_broker,
 )
@@ -1326,8 +1327,23 @@ class TerminalService:
             f"terminal_no->{status.terminal_no}, "
             f"status->{status.status}",
             service="terminal",
-            context=status.model_dump(),
+            context=self._undelivered_warning_context(status),
         )
+
+    @staticmethod
+    def _undelivered_warning_context(status: TerminallogDeliveryStatus) -> dict[str, Any]:
+        """
+        The fields of the undelivered warning (issue #390).
+
+        Each key becomes a field of the Slack message, so only the fields in
+        ``UNDELIVERED_WARNING_FIELDS`` are sent, and of each consumer its name and
+        status. The log itself can be looked up by event_id.
+        """
+        context: dict[str, Any] = {name: getattr(status, name) for name in UNDELIVERED_WARNING_FIELDS}
+        context["services"] = [
+            {"service_name": service.service_name, "status": service.status} for service in status.services
+        ]
+        return context
 
     async def republish_undelivered_terminallog_async(self) -> None:
         """
@@ -1347,6 +1363,9 @@ class TerminalService:
         it was processed and the acknowledgement was lost. Such a log is sent once
         more; see ``_republish_if_skipped_async``.
 
+        The job runs in every process, one per uvicorn worker and replica. Only the
+        one that claims a log sends it (``claim_publish``, issue #297).
+
         Returns:
             None
         """
@@ -1363,6 +1382,9 @@ class TerminalService:
         now = get_app_time()
         # How far each consumer has read, looked up once per run and only when needed.
         read_up_to: dict[str, datetime | None] = {}
+        # A little short of the next run: an expiry of one whole interval falls on the
+        # moment that run claims, and missing it would skip the run (issue #297).
+        claim_period = 0.9 * timedelta(minutes=settings.UNDELIVERED_CHECK_INTERVAL_IN_MINUTES)
         for status in undelivered_terminallog_status_list:
             # One bad record must not stop the others from being republished:
             # an exception here used to abort the whole run (#137).
@@ -1410,6 +1432,14 @@ class TerminalService:
                     # The broker holds it; a republish on every run would only add copies.
                     # Only a log a consumer has read past is sent, once.
                     await self._republish_if_skipped_async(status, now=now, read_up_to=read_up_to)
+                    continue
+                # Counted from the claim, not from the start of the run: late in a long run
+                # it would expire at once, and another process would send the same log.
+                claim_until = get_app_time() + claim_period
+                if not await self.terminal_log_delivery_status_repo.claim_publish(
+                    event_id=status.event_id, until=claim_until
+                ):
+                    # Another process is sending it, or the broker has it by now (issue #297)
                     continue
                 # Determine log type based on payload content and republish
                 logger.debug(f"Republishing terminallog: event_id->{status.event_id}, tenant_id->{status.tenant_id}")

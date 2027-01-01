@@ -6,12 +6,13 @@ on every downstream service (journal entry for the void, stock
 restored, report unchanged-net).
 """
 import os
-import uuid
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
+
+from .tenants import new_tenant_id, register_admin
 
 # POST /accounts/register requires the tenant provisioning key (issue #138)
 PROVISIONING_HEADERS = {
@@ -34,9 +35,7 @@ def _client(url_env: str) -> httpx.Client:
 
 def _admin_token(tenant_id: str) -> str:
     with _client("URL_ACCOUNT") as c:
-        c.post("/api/v1/accounts/register", headers=PROVISIONING_HEADERS, json={
-            "username": "admin", "password": "admin", "tenant_id": tenant_id,
-        })
+        register_admin(c, PROVISIONING_HEADERS, tenant_id)
         resp = c.post("/api/v1/accounts/token", data={
             "username": "admin", "password": "admin", "client_id": tenant_id,
         })
@@ -117,7 +116,7 @@ def _bootstrap_pos(tenant_id: str, store_code: str, terminal_no: int, item_code:
 async def test_bill_then_void_propagates(wait_for, carrying_terminal):
     """Bill a transaction, void it, and verify the void surfaces on
     journal (extra entry with cancel transaction_type)."""
-    tenant_id = "VOID" + uuid.uuid4().hex[:6].upper()
+    tenant_id = new_tenant_id("VOID", length=6)
     store_code = "5061"
     terminal_no = 1
     item_code = "ITEM-VOID"
@@ -169,7 +168,7 @@ async def test_bill_then_void_propagates(wait_for, carrying_terminal):
 async def test_void_idempotency_via_double_call(carrying_terminal):
     """Calling void twice on the same transaction should fail the second
     time with a clear domain error (cart enforces single-void)."""
-    tenant_id = "VOID" + uuid.uuid4().hex[:6].upper()
+    tenant_id = new_tenant_id("VOID", length=6)
     store_code = "5062"
     terminal_no = 2
     item_code = "ITEM-VOID2"

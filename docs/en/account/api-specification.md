@@ -86,6 +86,8 @@ It requires the deployment's tenant provisioning key in the
 X-Provisioning-Key header (issue #138): it takes no user token, since the
 tenant does not exist yet, and was open to anyone.
 
+A user name the tenant already has is refused with 409 and error code 408001.
+
 **Request Body:**
 
 | Field | Type | Required | Description |
@@ -156,6 +158,8 @@ tenant does not exist yet, and was open to anyone.
 Register a new regular user in the tenant by a superuser
 
 This endpoint is protected and can only be called by authenticated superusers
+
+A user name the tenant already has is refused with 409 and error code 408001.
 
 **Request Body:**
 

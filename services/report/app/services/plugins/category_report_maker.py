@@ -105,7 +105,7 @@ class CategoryReportMaker(IReportPlugin):
         Returns:
             Category report document
         """
-        extra_match, unbounded = scope_of(kwargs)
+        extra_match, unbounded = scope_of(kwargs, business_counter)
         
         # Validate date range if provided
         if business_date_from and business_date_to:

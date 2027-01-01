@@ -15,6 +15,10 @@ from typing import Callable, TypeVar
 
 import pytest
 from dotenv import load_dotenv
+from pymongo import MongoClient
+from pymongo.errors import PyMongoError
+
+from .tenants import drop_created_databases
 
 
 T = TypeVar("T")
@@ -34,6 +38,28 @@ def _load_env():
     os.environ.setdefault("URL_JOURNAL", "http://localhost:8005")
     os.environ.setdefault("URL_STOCK", "http://localhost:8006")
     yield
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _drop_created_tenants(_load_env):
+    """Remove the databases of the tenants the tests created (#340).
+
+    Each tenant is seven databases, and MongoDB keeps a file open per collection and
+    index, so leaving them behind ends in "Too many open files".
+    """
+    uri = os.environ.get("MONGODB_URI", "mongodb://localhost:27017/?replicaSet=rs0&directConnection=true")
+    client = MongoClient(uri, serverSelectionTimeoutMS=10000)
+    try:
+        existed_before = set(client.list_database_names())
+    except PyMongoError as e:
+        # The tests themselves mostly go over HTTP, so they still run
+        print(f"[e2e setup] MongoDB not reachable, the tenants' databases will stay: {type(e).__name__}")
+        existed_before = None
+    yield
+    if existed_before is not None:
+        dropped = drop_created_databases(client, existed_before)
+        print(f"[e2e teardown] Dropped {len(dropped)} databases of the tenants created")
+    client.close()
 
 
 def pytest_collection_modifyitems(config, items):

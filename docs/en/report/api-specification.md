@@ -369,7 +369,7 @@ Flash is computed live, as before.
 | `business_date_from` | string | No | - | Start date for date range (YYYYMMDD form |
 | `business_date_to` | string | No | - | End date for date range (YYYYMMDD format |
 | `open_counter` | integer | No | - | Open counter for flash and daily, None f |
-| `business_counter` | integer | No | - | Business counter for the report |
+| `business_counter` | integer | No | - | Narrows the report to the session with this business counter. A daily report for a session that does not exist is empty |
 | `limit` | integer | No | 100 | Limit of the number of records to return |
 | `page` | integer | No | 1 | Page number to return |
 | `is_terminal_service` | string | No | False | - |
@@ -528,7 +528,7 @@ report, which carries missingCount and missingRanges. Flash is live.
 | `business_date_from` | string | No | - | Start date for date range (YYYYMMDD form |
 | `business_date_to` | string | No | - | End date for date range (YYYYMMDD format |
 | `open_counter` | integer | No | - | Open counter for flash and daily, None f |
-| `business_counter` | integer | No | - | Business counter for the report |
+| `business_counter` | integer | No | - | Narrows the report to the session with this business counter. A daily report for a session that does not exist is empty |
 | `limit` | integer | No | 100 | Limit of the number of records to return |
 | `page` | integer | No | 1 | Page number to return |
 | `is_terminal_service` | string | No | False | - |

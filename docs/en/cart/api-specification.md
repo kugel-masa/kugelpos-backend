@@ -1567,8 +1567,19 @@ The tenant ID in the path must match the tenant ID from the authentication token
 
 Notify the delivery status of a transaction.
 
-Updates the delivery status of a specific transaction based on the provided information.
-The terminal making this request must be in the same store as the original transaction.
+A consumer of the transaction log (report, journal, stock) records that it has
+received or failed to process the log. Once every consumer has received it, the
+log is marked delivered and is no longer republished.
+
+The request must carry a service token (Authorization: Bearer) for the tenant
+of the log, and `service` in the body must be the service named in the token.
+PUBSUB_NOTIFY_API_KEY is not accepted on this endpoint.
+
+- 401: no service token (PUBSUB_NOTIFY_API_KEY alone, or no credential)
+- 400: `tenant_id` in the path differs from the token's tenant
+- 403: `service` in the body differs from the token's service
+
+Only the log of the token's tenant is updated: an `event_id` of another tenant's log does not match.
 
 **Path Parameters:**
 

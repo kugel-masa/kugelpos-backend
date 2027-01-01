@@ -14,6 +14,8 @@ import uuid
 import pytest
 from fastapi import status
 
+from tests.e2e.tenants import note_tenant
+
 # POST /accounts/register requires the tenant provisioning key (issue #138)
 PROVISIONING_HEADERS = {
     "X-Provisioning-Key": os.environ.get(
@@ -25,7 +27,7 @@ PROVISIONING_HEADERS = {
 def _new_tenant_id() -> str:
     """Generate a fresh tenant ID per test so DB drops in conftest don't
     collide with concurrent runs."""
-    return "E2E-" + uuid.uuid4().hex[:8].upper()
+    return note_tenant("E2E-" + uuid.uuid4().hex[:8].upper())
 
 
 @pytest.mark.asyncio
@@ -68,6 +70,7 @@ async def test_register_without_tenant_id_generates_one(http_client):
     assert response.status_code == status.HTTP_201_CREATED, response.text
     generated = response.json()["data"]["tenantId"]
     assert generated, "tenantId should have been generated"
+    note_tenant(generated)
 
 
 @pytest.mark.asyncio
@@ -101,15 +104,16 @@ async def test_register_user_by_superuser(http_client):
     assert response.json()["data"]["isSuperuser"] is False
     assert response.json()["data"]["tenantId"] == tenant_id
 
-    # Registering the same username again hits the unique index. The 500 used
-    # to return the driver's text in `data`, the duplicated key values with it
-    # (#318); the text now stays in the log.
+    # Registering the same username again hits the unique index and is refused
+    # with its own error code, not a 500 (#355). Neither the driver's text nor
+    # the duplicated key values go back to the caller (#318).
     response = await http_client.post(
         f"/api/v1/accounts/register/user?tenant_id={tenant_id}",
         json={"username": sub_username, "password": "user-pw"},
         headers={"Authorization": f"Bearer {admin_token}"},
     )
-    assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR, response.text
+    assert response.status_code == status.HTTP_409_CONFLICT, response.text
+    assert response.json()["userError"]["code"] == "408001"
     assert response.json()["data"] is None
     assert "dup key" not in response.text
     assert sub_username not in response.text

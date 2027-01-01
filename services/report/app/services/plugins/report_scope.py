@@ -11,10 +11,20 @@ a date and an open counter. A settlement therefore passes:
   business_counter and the settlement's cutoff on ``created_at``;
 - ``unbounded``: drop the paging stages, so the frozen report holds everything.
 
-Callers that pass neither get the report exactly as before.
+A report asked for one session by its ``business_counter`` is narrowed the same
+way (#354), and ``NOTHING_IN_SCOPE`` gives the empty report.
 """
 
 from typing import Any, Optional
+
+_NO_DOCUMENT = {"_id": {"$in": []}}
+
+# generate_report arguments for a report over no log at all
+NOTHING_IN_SCOPE = {
+    "extra_match": _NO_DOCUMENT,
+    "cash_extra_match": _NO_DOCUMENT,
+    "open_close_extra_match": _NO_DOCUMENT,
+}
 
 
 def scope_pipeline(pipeline: list[dict], extra_match: Optional[dict], unbounded: bool) -> list[dict]:
@@ -44,11 +54,36 @@ def scope_filter(filter: dict, extra_match: Optional[dict]) -> dict:
     return {**filter, **extra_match} if extra_match else filter
 
 
-def scope_of(kwargs: dict[str, Any]) -> tuple[Optional[dict], bool]:
-    """Read the scope a caller passed through generate_report's keyword arguments."""
-    return kwargs.get("extra_match"), bool(kwargs.get("unbounded", False))
+def _with_session(match: Optional[dict], business_counter: Optional[int]) -> Optional[dict]:
+    """Add the session a report was asked for to the conditions, if one was named."""
+    if business_counter is None:
+        return match
+    return {"business_counter": business_counter, **(match or {})}
 
 
-def cash_scope_of(kwargs: dict[str, Any]) -> Optional[dict]:
+def scope_of(kwargs: dict[str, Any], business_counter: Optional[int]) -> tuple[Optional[dict], bool]:
+    """
+    Read the scope a caller passed through generate_report's keyword arguments.
+
+    Args:
+        kwargs: generate_report's further keyword arguments
+        business_counter: The session the report is for, or None for every session
+
+    Returns:
+        (conditions to add to the transactions' ``$match`` or None, unbounded)
+    """
+    return _with_session(kwargs.get("extra_match"), business_counter), bool(kwargs.get("unbounded", False))
+
+
+def cash_scope_of(kwargs: dict[str, Any], business_counter: Optional[int]) -> Optional[dict]:
     """The conditions for cash logs; a settlement names them apart from the transactions."""
-    return kwargs.get("cash_extra_match", kwargs.get("extra_match"))
+    return _with_session(kwargs.get("cash_extra_match", kwargs.get("extra_match")), business_counter)
+
+
+def open_close_scope_of(kwargs: dict[str, Any], business_counter: Optional[int]) -> Optional[dict]:
+    """
+    The conditions for open/close logs.
+
+    ``extra_match`` does not apply to them: a settlement's names transaction ids.
+    """
+    return _with_session(kwargs.get("open_close_extra_match"), business_counter)

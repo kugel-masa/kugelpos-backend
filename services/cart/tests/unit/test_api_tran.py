@@ -6,6 +6,7 @@ from httpx import AsyncClient, ASGITransport
 from fastapi import FastAPI
 
 from kugel_common.exceptions import register_exception_handlers
+from kugel_common.utils.service_auth import create_service_token
 from app.api.v1.tran import (
     router as tran_router,
     get_tran_service,
@@ -308,6 +309,11 @@ async def test_return_transaction_tenant_mismatch():
 # ---------------------------------------------------------------------------
 
 
+def _journal_token() -> dict:
+    """The service token journal sends with its acknowledgement (issue #391)."""
+    return {"Authorization": f"Bearer {create_service_token(tenant_id='tenant1', service_name='journal')}"}
+
+
 @pytest.mark.asyncio
 async def test_notify_delivery_status_success():
     app = _make_app()
@@ -320,6 +326,7 @@ async def test_notify_delivery_status_success():
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         resp = await client.post(
             f"{BASE_TRAN_PATH}/100/delivery-status",
+            headers=_journal_token(),
             json={
                 "event_id": "evt-001",
                 "service": "journal",
@@ -345,6 +352,7 @@ async def test_notify_delivery_status_error():
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         resp = await client.post(
             f"{BASE_TRAN_PATH}/100/delivery-status",
+            headers=_journal_token(),
             json={
                 "event_id": "evt-001",
                 "service": "journal",

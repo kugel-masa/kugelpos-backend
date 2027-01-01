@@ -603,22 +603,20 @@ async def _notify_pubsub_status_tranlog_async(tran_dict: dict, status: str, mess
     terminal_no_str = str(tran_dict.get("terminal_no"))
     transaction_no_str = str(tran_dict.get("transaction_no"))
 
-    # Try to use JWT token first
+    # Cart accepts only a service token for the log's tenant, naming this service
+    # (issue #391): there is no fallback to PUBSUB_NOTIFY_API_KEY, which cart refuses.
+    service_name = "stock"
     try:
-        service_name = "stock"
         service_token = create_service_token(tenant_id=tenant_id, service_name=service_name)
-        headers = {"Authorization": f"Bearer {service_token}"}
-        logger.debug("Using JWT token for pub/sub notification")
     except Exception as e:
-        # Fall back to API key for backward compatibility
-        logger.warning(f"Failed to create service token: {e}. Falling back to API key.")
-        from app.config.settings import settings
-
-        api_key = getattr(settings, "PUBSUB_NOTIFY_API_KEY", None)
-        if not api_key:
-            logger.warning("API key is not set. Cannot notify Pub/Sub service.")
-            api_key = ""
-        headers = {"X-API-Key": api_key}
+        logger.error(
+            f"Cannot acknowledge the tranlog to cart: failed to create a service token. "
+            f"event_id: {event_id}, tenant_id: {tenant_id}, error: {e}"
+        )
+        raise ExternalServiceError(
+            message="Failed to notify cart service", logger=logger, original_exception=e
+        ) from e
+    headers = {"Authorization": f"Bearer {service_token}"}
 
     payload = {"event_id": event_id, "service": service_name, "status": status, "message": message}
 

@@ -1533,7 +1533,17 @@ the whole request is refused with 400 and no payment is recorded.
 
 **POST** `/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}/transactions/{transaction_no}/delivery-status`
 
-配信状態を通知します。取引の配信状態を更新します。
+取引ログの配信状態を通知します。
+
+取引ログを受け取るサービス（report、journal、stock）が、受信したこと、または処理に失敗したことを記録します。すべてのサービスが受信すると、取引ログは配信済み（delivered）となり、再送されなくなります。
+
+リクエストには、取引ログのテナントに対して発行されたサービストークン（Authorization: Bearer）が必要です。ボディの `service` は、トークンに記載されたサービスと一致しなければなりません。このエンドポイントでは PUBSUB_NOTIFY_API_KEY は受け付けません。
+
+- 401: サービストークンがない（PUBSUB_NOTIFY_API_KEY のみ、または認証情報なし）
+- 400: パスの `tenant_id` がトークンのテナントと異なる
+- 403: ボディの `service` がトークンのサービスと異なる
+
+更新されるのはトークンのテナントの取引ログだけです。別のテナントの取引ログの `event_id` を指定しても一致しません。
 
 **パスパラメータ:**
 

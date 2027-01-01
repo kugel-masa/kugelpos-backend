@@ -8,12 +8,13 @@ records from its default reads. A report run after the sale names:
 - the payment method from master-data, else from the transaction log.
 """
 import os
-import uuid
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
+
+from .tenants import new_tenant_id, register_admin
 
 PROVISIONING_HEADERS = {
     "X-Provisioning-Key": os.environ.get(
@@ -33,9 +34,7 @@ def _client(url_env: str) -> httpx.Client:
 
 def _admin_token(tenant_id: str) -> str:
     with _client("URL_ACCOUNT") as c:
-        c.post("/api/v1/accounts/register", headers=PROVISIONING_HEADERS, json={
-            "username": "admin", "password": "admin", "tenant_id": tenant_id,
-        })
+        register_admin(c, PROVISIONING_HEADERS, tenant_id)
         resp = c.post("/api/v1/accounts/token", data={
             "username": "admin", "password": "admin", "client_id": tenant_id,
         })
@@ -108,7 +107,7 @@ def _report(tenant_id: str, headers: dict, report_type: str) -> dict:
 
 @pytest.mark.asyncio
 async def test_reports_name_masters_deleted_after_the_sale(wait_for, carrying_terminal):
-    tenant_id = "RNM" + uuid.uuid4().hex[:8].upper()
+    tenant_id = new_tenant_id("RNM")
     headers = {"Authorization": f"Bearer {_admin_token(tenant_id)}"}
     _sell(tenant_id, headers, carrying_terminal)
 

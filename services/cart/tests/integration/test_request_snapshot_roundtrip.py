@@ -378,6 +378,48 @@ async def test_retried_carried_finalize_is_idempotent(http_client, snapshot_keys
     assert await _delivery_status_count(cart_id) == 1
 
 
+@pytest.mark.asyncio
+async def test_a_finalize_with_another_basket_is_refused_and_recorded(http_client, snapshot_keys):
+    """Issue #193: two baskets branched from one snapshot, both finalized.
+
+    The second used to be answered 200 with the first one's transaction, and its
+    own contents were written nowhere.
+    """
+    terminal_id = _terminal_id()
+    headers = _api_headers()
+
+    cart_id, snapshot, _ = await _create_cart_with_items(http_client)
+    small = await _pay_off(http_client, cart_id, snapshot)
+    r = await http_client.post(
+        f"/api/v1/carts/{cart_id}/lineItems?terminal_id={terminal_id}",
+        json={"signedSnapshot": snapshot, "payload": [{"itemCode": "49-02", "quantity": 3}]},
+        headers=headers,
+    )
+    assert r.status_code == status.HTTP_200_OK, r.text
+    large = await _pay_off(http_client, cart_id, r.json()["data"]["signedSnapshot"])
+
+    url = f"/api/v1/carts/{cart_id}/bill?terminal_id={terminal_id}"
+    first = await http_client.post(url, json={"signedSnapshot": small, "payload": _numbering(9193)}, headers=headers)
+    assert first.status_code == status.HTTP_200_OK, first.text
+
+    # The same numbers on purpose: #190 compares those, and sees nothing here.
+    second = await http_client.post(url, json={"signedSnapshot": large, "payload": _numbering(9193)}, headers=headers)
+    assert second.status_code == status.HTTP_409_CONFLICT, second.text
+    assert "401511" in second.text
+    assert await _tranlog_count(cart_id) == 1
+
+    from kugel_common.database import database as db_helper
+
+    db = await db_helper.get_db_async(f"db_cart_{os.environ.get('TENANT_ID')}")
+    rows = await db["log_cart_restore"].find({"cart_id": cart_id}).to_list(length=10)
+    assert [row["result"] for row in rows] == ["finalize_contents_conflict"]
+    assert "line_items" in rows[0]["reject_reason"] and "total_amount_with_tax" in rows[0]["reject_reason"]
+
+    # The recorded sale is untouched: its own retry is still answered.
+    again = await http_client.post(url, json={"signedSnapshot": small, "payload": _numbering(9193)}, headers=headers)
+    assert again.status_code == status.HTTP_200_OK, again.text
+
+
 async def _delivery_status_count(cart_id: str) -> int:
     from kugel_common.database import database as db_helper
 

@@ -588,9 +588,13 @@ class FinalizeConflictException(ServiceException):
     """Raised when a cart_id is reused for a DIFFERENT finalize than the one already
     persisted (issue #156 / bug_008): e.g. a stale-snapshot cancel replayed over a
     completed sale. The existing record must NOT be borrowed as an idempotent result,
-    so this surfaces as a conflict instead of silently swallowing the new operation."""
+    so this surfaces as a conflict instead of silently swallowing the new operation.
 
-    def __init__(self, message, logger=None, original_exception=None):
+    ``differences`` names what differs when the operation is the same and its
+    contents are not (issue #193); it is empty for a different operation."""
+
+    def __init__(self, message, logger=None, original_exception=None, differences: dict[str, str] | None = None):
+        self.differences = differences or {}
         super().__init__(
             message,
             logger,
@@ -824,4 +828,36 @@ class ReturnAmountExceedsOriginalException(ServiceException):
             CartErrorCode.RETURN_AMOUNT_EXCEEDS_ORIGINAL,
             CartErrorMessage.get_message(CartErrorCode.RETURN_AMOUNT_EXCEEDS_ORIGINAL),
             status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+
+class DeliveryAckTenantMismatchException(ServiceException):
+    """Raised when a delivery acknowledgement names another tenant than its service token (issue #391)."""
+
+    def __init__(self, message, logger=None, original_exception=None):
+        super().__init__(
+            message,
+            logger,
+            original_exception,
+            CartErrorCode.DELIVERY_ACK_TENANT_MISMATCH,
+            CartErrorMessage.get_message(CartErrorCode.DELIVERY_ACK_TENANT_MISMATCH),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+
+class DeliveryAckServiceMismatchException(ServiceException):
+    """Raised when a delivery acknowledgement names another service than its service token (issue #391).
+
+    Once every consumer has acknowledged, the transaction log is marked delivered
+    and no longer republished, so a consumer may acknowledge only for itself.
+    """
+
+    def __init__(self, message, logger=None, original_exception=None):
+        super().__init__(
+            message,
+            logger,
+            original_exception,
+            CartErrorCode.DELIVERY_ACK_SERVICE_MISMATCH,
+            CartErrorMessage.get_message(CartErrorCode.DELIVERY_ACK_SERVICE_MISMATCH),
+            status_code=status.HTTP_403_FORBIDDEN,
         )
