@@ -10,10 +10,13 @@ import pytest
 from fastapi import status
 from httpx import AsyncClient
 
-# These tests drive the cart without carrying its snapshot (issue #156).
-pytestmark = pytest.mark.dual_only
-
 CASHLESS_LIMIT = 100000
+
+
+@pytest.fixture
+def http_client(carrying_client):
+    """Every cart in this module is carried, so it runs under REQUIRED too (#156)."""
+    return carrying_client
 
 
 def _terminal():

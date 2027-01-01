@@ -7,7 +7,6 @@ back to EnteringItem state, clearing payment information.
 """
 
 import pytest
-import pytest_asyncio
 import os
 from decimal import Decimal
 from httpx import AsyncClient
@@ -16,21 +15,11 @@ from fastapi import status
 from app.enums.cart_status import CartStatus
 from kugel_common.exceptions import EventBadSequenceException
 
-# Every test in this module drives the cart without carrying its snapshot, so it
-# depends on the phase 1 cache-authoritative fallback and cannot pass under
-# CART_REQUEST_SNAPSHOT_MODE=REQUIRED (issue #156). Deselected there with
-# `-m "not dual_only"`; the mark is also the inventory of what the migration to
-# REQUIRED still has to rewrite.
-pytestmark = pytest.mark.dual_only
 
-
-
-@pytest_asyncio.fixture
-async def async_client(set_env_vars):
-    """Create async HTTP client for testing."""
-    base_url = os.environ.get("BASE_URL_CART")
-    async with AsyncClient(base_url=base_url) as client:
-        yield client
+@pytest.fixture
+def async_client(carrying_client):
+    """Every cart in this module is carried, so it runs under REQUIRED too (#156)."""
+    return carrying_client
 
 
 @pytest.fixture

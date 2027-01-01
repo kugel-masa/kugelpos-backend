@@ -10,13 +10,11 @@ import os
 from fastapi import status
 from httpx import AsyncClient
 
-# Every test in this module drives the cart without carrying its snapshot, so it
-# depends on the phase 1 cache-authoritative fallback and cannot pass under
-# CART_REQUEST_SNAPSHOT_MODE=REQUIRED (issue #156). Deselected there with
-# `-m "not dual_only"`; the mark is also the inventory of what the migration to
-# REQUIRED still has to rewrite.
-pytestmark = pytest.mark.dual_only
 
+@pytest.fixture
+def http_client(carrying_client):
+    """Every cart in this module is carried, so it runs under REQUIRED too (#156)."""
+    return carrying_client
 
 
 # Helper - obtain admin auth token

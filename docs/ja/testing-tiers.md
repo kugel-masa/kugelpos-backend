@@ -142,10 +142,11 @@ cart は「サーバがカートを保持する方式」から「クライアン
 | `REQUIRED` | 通る | **422 / `401508` で拒否** |
 
 この拒否は REQUIRED の目的そのものであって不具合ではない。ただし cart の e2e の
-多く(2027-01-01 時点で 120 本中 54 本)はキャッシュ経路を前提に書かれているため、
-REQUIRED でそのまま全量を走らせると「半分壊れた」ように見える。
+一部(2027-01-01 時点で 120 本中 10 本)はキャッシュ経路そのものを確かめるため、
+REQUIRED では拒否される。
 
-それらのテストには `dual_only` マーカーが付いている。
+それらのテストには `dual_only` マーカーが付いている。`./scripts/run_e2e_tests.sh` は
+動いている cart のモードを調べ、REQUIRED なら自動で外す。pytest を直接使うときは次のとおり。
 
 ```bash
 # DUAL(既定) - 特別な指定は不要
@@ -165,10 +166,10 @@ cd services/cart && pipenv run pytest tests/e2e -m "not dual_only"
 cd services/cart
 pipenv run pytest tests/e2e --collect-only -q | tail -1                     # DUAL
 pipenv run pytest tests/e2e --collect-only -q -m "not dual_only" | tail -1  # REQUIRED
-pipenv run pytest tests/e2e --collect-only -q -m dual_only | tail -1        # 移行の残り
+pipenv run pytest tests/e2e --collect-only -q -m dual_only | tail -1        # DUAL だけ
 ```
 
-2027-01-01 時点では、上から 120、66、54。
+2027-01-01 時点では、上から 120、110、10。
 
 **抜けやすいのは再起動。**コンテナは起動時にしか環境変数を読まないので、動いている
 スタックの `.env` を書き換えても何も変わらない。テストは DUAL のまま全部通り、
@@ -181,9 +182,10 @@ docker exec services-cart-1 printenv CART_REQUEST_SNAPSHOT_MODE
 戻すときは `.env` の該当行を消して再起動する。`services/cart/.env` は gitignore 対象
 なのでローカル限定の変更で、設定項目自体は `.env.sample` に記載がある。
 
-REQUIRED は日常的に回すものではない。#156 の移行を進めるとき、`dual_only` のテストを
-書き直したとき、本番を切り替える前に回す。`dual_only` の本数がそのまま移行の残作業量で、
-移行が終わればマーカーごと消えるのが正しい終わり方になる。
+cart のリクエストの受け方を変えたときと、本番を切り替える前には、REQUIRED でも回す。
+新しいテストは `carrying_client` フィクスチャ(`services/cart/tests/e2e/carrying_client.py`)を
+使えば、両方のモードで通る。`dual_only` に残っているのはフォールバックそのものの確認で、
+フォールバックを撤去するときに一緒に消える。
 
 ## 書き分けの判断フロー
 

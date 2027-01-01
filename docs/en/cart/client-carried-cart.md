@@ -415,9 +415,9 @@ At the 4 MB default that is roughly 2,800 line items of distinct SKUs, with the 
 
 ## Testing in REQUIRED mode
 
-`CART_REQUEST_SNAPSHOT_MODE=REQUIRED` is where the migration ends up (FR-010), but the default is `DUAL` and much of the existing e2e drives the cart without carrying its snapshot, relying on the phase 1 fallback. Under REQUIRED those are refused with `422` (`401508`) — the designed behaviour, not a failure.
+`CART_REQUEST_SNAPSHOT_MODE=REQUIRED` is where the migration ends up (FR-010), but the default is `DUAL`, and some e2e tests check what cart does for a client that does not carry its snapshot (the phase 1 fallback). Under REQUIRED those are refused with `422` (`401508`) — the designed behaviour, not a failure.
 
-Tests that depend on the fallback carry a `dual_only` marker. Running under REQUIRED is a matter of deselecting it:
+Those tests carry a `dual_only` marker. `./scripts/run_e2e_tests.sh` leaves them out by itself when cart runs in REQUIRED; with pytest, deselect the marker:
 
 ```bash
 # reaches the container through the env_file: ./cart/.env the compose file already has
@@ -428,9 +428,9 @@ cd services/cart
 pipenv run pytest tests/e2e -m "not dual_only"
 ```
 
-Measured 2026-08-26: 40 passed, 45 deselected. The default `DUAL` run is unchanged — all 85 still selected.
+On 2027-01-01 that selects 110 of 120 tests and leaves out 10. The default `DUAL` run selects all of them.
 
-The `dual_only` marks double as the inventory of what the migration to REQUIRED still has to rewrite. The right end state is that the marker disappears entirely.
+The 10 check the fallback itself, so they go when the fallback is removed, and the marker with them.
 
 ## Removed APIs
 

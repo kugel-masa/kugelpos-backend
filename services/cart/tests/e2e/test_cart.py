@@ -12,6 +12,12 @@ from app.enums.cart_status import CartStatus
 from httpx import AsyncClient
 
 
+@pytest.fixture
+def http_client(carrying_client):
+    """Every cart in this module is carried, so it runs under REQUIRED too (#156)."""
+    return carrying_client
+
+
 # Helper - obtain admin auth token
 async def get_authentication_token():
     tenant_id = os.environ.get("TENANT_ID")
@@ -138,7 +144,6 @@ async def close_terminal(tenant_id=None):
 
 
 # Main test - basic cart operations
-@pytest.mark.dual_only  # no snapshot carried: needs the phase 1 fallback (#156)
 @pytest.mark.asyncio
 async def test_cart_operations(http_client):
     """Basic cart operations test"""
@@ -188,7 +193,6 @@ async def test_cart_operations(http_client):
 
 
 # Test - line item operations
-@pytest.mark.dual_only  # no snapshot carried: needs the phase 1 fallback (#156)
 @pytest.mark.asyncio
 async def test_line_item_operations(http_client):
     """Line item operations test (add, change quantity, cancel)"""
@@ -278,7 +282,6 @@ async def test_line_item_operations(http_client):
 
 
 # Test - discount operations
-@pytest.mark.dual_only  # no snapshot carried: needs the phase 1 fallback (#156)
 @pytest.mark.asyncio
 async def test_discount_operations(http_client):
     """Discount operations test (line discount, subtotal discount)"""
@@ -384,7 +387,6 @@ async def test_discount_operations(http_client):
 
 
 # Test - payment + bill flow
-@pytest.mark.dual_only  # no snapshot carried: needs the phase 1 fallback (#156)
 @pytest.mark.asyncio
 async def test_payment_process(http_client):
     """Payment and bill test"""
@@ -466,7 +468,6 @@ async def test_payment_process(http_client):
 
 
 # Test - bill rejected when balance is unpaid
-@pytest.mark.dual_only  # no snapshot carried: needs the phase 1 fallback (#156)
 @pytest.mark.asyncio
 async def test_bill_with_insufficient_balance(http_client):
     """Bill must be rejected if there is still an unpaid balance"""
@@ -521,7 +522,6 @@ async def test_bill_with_insufficient_balance(http_client):
 
 
 # Test - stamp duty
-@pytest.mark.dual_only  # no snapshot carried: needs the phase 1 fallback (#156)
 @pytest.mark.asyncio
 async def test_stamp_duty(http_client):
     # Verify stamp duty applies when a transaction is >= 50,000 yen
@@ -578,7 +578,6 @@ async def test_stamp_duty(http_client):
 
 
 # Test - transaction operations (return, void, etc.)
-@pytest.mark.dual_only  # no snapshot carried: needs the phase 1 fallback (#156)
 @pytest.mark.asyncio
 async def test_transaction_operations(http_client):
     """Transaction operations test (return, void, etc.)"""
@@ -735,7 +734,6 @@ async def test_transaction_operations(http_client):
 
 
 # Test - "Others" payment method
-@pytest.mark.dual_only  # no snapshot carried: needs the phase 1 fallback (#156)
 @pytest.mark.asyncio
 async def test_payment_by_others(http_client):
     """Test for the 'Others' payment method"""
@@ -827,7 +825,6 @@ async def test_payment_by_others(http_client):
 
 
 # Test - multiple payment methods combined
-@pytest.mark.dual_only  # no snapshot carried: needs the phase 1 fallback (#156)
 @pytest.mark.asyncio
 async def test_multiple_payment_methods(http_client):
     """Test combining multiple payment methods (cash, cashless, others)"""
@@ -989,9 +986,9 @@ async def test_unregistered_item_error(http_client):
         headers=header,
     )
 
-    # Unregistered items must return 404 Not Found or 422 Unprocessable Entity
-    assert response.status_code in [status.HTTP_404_NOT_FOUND, status.HTTP_422_UNPROCESSABLE_CONTENT]
-    res = response.json()
+    # 404 only: 422 is also how REQUIRED refuses a request with no snapshot,
+    # which never gets as far as the item
+    assert response.status_code == status.HTTP_404_NOT_FOUND, response.text
 
     # Cancel cart to clean up
     await http_client.post(f"/api/v1/carts/{cartId}/cancel?terminal_id={terminal_id}", headers=header)

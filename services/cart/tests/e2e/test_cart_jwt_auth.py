@@ -10,13 +10,11 @@ import os
 from fastapi import status
 from httpx import AsyncClient
 
-# Every test in this module drives the cart without carrying its snapshot, so it
-# depends on the phase 1 cache-authoritative fallback and cannot pass under
-# CART_REQUEST_SNAPSHOT_MODE=REQUIRED (issue #156). Deselected there with
-# `-m "not dual_only"`; the mark is also the inventory of what the migration to
-# REQUIRED still has to rewrite.
-pytestmark = pytest.mark.dual_only
 
+@pytest.fixture
+def http_client(carrying_client):
+    """Every cart in this module is carried, so it runs under REQUIRED too (#156)."""
+    return carrying_client
 
 
 async def get_terminal_jwt(terminal_id: str, api_key: str) -> str:
@@ -198,39 +196,23 @@ async def test_cart_full_transaction_with_jwt(http_client):
     )
     assert response.status_code == status.HTTP_200_OK, f"Subtotal failed: {response.text}"
     subtotal_data = response.json().get("data", {})
-    total_amount = subtotal_data.get("totalAmount", 0)
-    print(f"[3/5] Subtotal with JWT: totalAmount={total_amount}")
+    balance = subtotal_data["balanceAmount"]
+    print(f"[3/5] Subtotal with JWT: balanceAmount={balance}")
 
     # 4. Payment (PaymentMasterWebRepository → master-data)
     response = await http_client.post(
         f"/api/v1/carts/{cart_id}/payments",
-        json=[{"paymentCode": "01", "paymentAmount": total_amount}],
+        json=[{"paymentCode": "01", "amount": balance}],
         headers=jwt_header,
     )
-    if response.status_code == status.HTTP_200_OK:
-        print(f"[4/5] Payment with JWT: OK")
-    else:
-        # Payment code might not exist in test data - still proves JWT forwarding
-        print(f"[4/5] Payment response: {response.status_code} (payment code may not exist in test data)")
+    assert response.status_code == status.HTTP_200_OK, f"Payment failed: {response.text}"
+    print("[4/5] Payment with JWT: OK")
 
     # 5. Bill (finalizes transaction)
-    if response.status_code == status.HTTP_200_OK:
-        response = await http_client.post(
-            f"/api/v1/carts/{cart_id}/bill",
-            headers=jwt_header,
-        )
-        if response.status_code == status.HTTP_200_OK:
-            print(f"[5/5] Bill with JWT: OK - transaction complete!")
-        else:
-            print(f"[5/5] Bill response: {response.status_code} {response.text[:100]}")
-    else:
-        # Cancel cart if payment couldn't proceed
-        response = await http_client.post(
-            f"/api/v1/carts/{cart_id}/cancel",
-            headers=jwt_header,
-        )
-        assert response.status_code == status.HTTP_200_OK
-        print(f"[5/5] Cart cancelled (payment code unavailable) - JWT forwarding verified")
+    response = await http_client.post(f"/api/v1/carts/{cart_id}/bill", headers=jwt_header)
+    assert response.status_code == status.HTTP_200_OK, f"Bill failed: {response.text}"
+    assert response.json()["data"]["cartStatus"] == "Completed"
+    print("[5/5] Bill with JWT: OK - transaction complete!")
 
     print("Full transaction flow with JWT: ALL JWT forwarding paths exercised")
 

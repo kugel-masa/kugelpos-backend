@@ -50,6 +50,19 @@ async def http_client(_reset_db_client_per_test_e2e):
 
 
 @pytest_asyncio.fixture(scope="function")
+async def carrying_client(_reset_db_client_per_test_e2e):
+    """Like `http_client`, but it carries the carts it opens and numbers as a terminal does.
+
+    It opens its own connection rather than use `http_client`, so that a module
+    can put it in `http_client`'s place.
+    """
+    from tests.e2e.carrying_client import CarryingClient
+
+    async with AsyncClient(base_url=os.environ.get("BASE_URL_CART"), timeout=Timeout(timeout=None)) as client:
+        yield CarryingClient(client)
+
+
+@pytest_asyncio.fixture(scope="function")
 async def opened_terminal_id(set_env_vars):
     """The terminal the e2e session shares, guaranteed to be in the Opened state.
 
