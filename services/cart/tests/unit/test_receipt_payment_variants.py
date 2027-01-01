@@ -52,3 +52,29 @@ def test_cash_lines_of_one_variant_are_summed_as_before():
 
     cash = [line for line in lines if line.startswith("Cash")]
     assert len(cash) == 1 and "500" in cash[0]
+
+
+def test_a_voucher_that_gave_change_prints_its_face_value_and_the_change():
+    """Issue #358: 172 yen paid with a 1,000 yen voucher."""
+    lines = _payment_lines([_line("21", 172.0, "商品券", deposit=1000.0)], change=828.0)
+
+    assert [line.split()[0] for line in lines] == ["商品券", "お釣り（現金）"]
+    assert "1,000" in lines[0] and "828" in lines[1]
+
+
+def test_the_cash_block_does_not_claim_the_change_of_a_voucher():
+    lines = _payment_lines(
+        [_line("01", 100.0, "Cash", deposit=100.0), _line("21", 72.0, "商品券", deposit=1000.0)], change=928.0
+    )
+    shown = {line.split()[0]: line.split()[-1].lstrip("\\") for line in lines if line.split() and not line.startswith("-")}
+
+    assert shown["お預り"] == "100"
+    assert shown["お釣り"] == "0"
+    assert shown["商品券"] == "1,000"
+    assert shown["お釣り（現金）"] == "928"
+
+
+def test_an_excess_that_gave_no_change_prints_as_before():
+    lines = _payment_lines([_line("21", 172.0, "商品券", deposit=1000.0)], change=0.0)
+
+    assert len(lines) == 1 and "172" in lines[0]

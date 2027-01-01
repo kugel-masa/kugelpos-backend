@@ -9,6 +9,7 @@ from kugel_common.enums import TransactionType as tran_type
 
 from app.enums.discount_type import DiscountType as disc_type
 from app.models.receipt_types import VALID_ALIGNMENTS, DEFAULT_ALIGNMENT
+from app.services.logics.payment_variant_logic import non_cash_change_by_tender, non_cash_change_of
 
 logger = getLogger(__name__)
 
@@ -492,6 +493,8 @@ class ReceiptDataSample(AbstractReceiptData[BaseTransaction]):
         # お釣り                  999,999
         # キャッシュレス決済     9,999,999
         # その他                9,999,999
+        # 商品券                9,999,999
+        # お釣り（現金）          999,999
 
         # sum cash payment
         sum_list = []
@@ -517,6 +520,10 @@ class ReceiptDataSample(AbstractReceiptData[BaseTransaction]):
         # Deposit and change are the transaction's cash, printed once however many
         # cash variants it used (issue #311)
         cash_deposit = sum(p.deposit_amount for p in sum_list if p.payment_code == "01" and p.amount != 0)
+        # Change a payment other than cash gave is printed under that payment, and
+        # is not the cash block's (issue #358)
+        non_cash_change = non_cash_change_by_tender(tran.payments, tran.sales.change_amount)
+        cash_change = (tran.sales.change_amount or 0) - sum(non_cash_change.values())
         cash_block_printed = False
         for payment in sum_list:
             if payment.amount == 0:
@@ -529,15 +536,20 @@ class ReceiptDataSample(AbstractReceiptData[BaseTransaction]):
                 right_str = self.yen(cash_deposit) + self.space(2)
                 return_lines.append(self.line_split(left_str, right_str))
                 left_str = "お釣り"
-                right_str = self.yen(tran.sales.change_amount) + self.space(2)
+                right_str = self.yen(cash_change) + self.space(2)
                 return_lines.append(self.line_split(left_str, right_str))
                 # add boarder
                 return_lines.append(self.line_boarder())
 
             # all payment
+            change = non_cash_change_of(payment) if non_cash_change else 0
             left_str = payment.description
-            right_str = self.yen(payment.amount) + self.space(2)
+            right_str = self.yen(payment.amount + change) + self.space(2)
             return_lines.append(self.line_split(left_str, right_str))
+            if change:
+                left_str = "お釣り（現金）"
+                right_str = self.yen(change) + self.space(2)
+                return_lines.append(self.line_split(left_str, right_str))
 
         logger.debug(f"page add payment: {return_lines}")
         return return_lines

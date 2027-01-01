@@ -29,10 +29,18 @@ def test_total_is_cash_sales_plus_in_plus_out():
     result = expected_cash(3000, summary)
     assert result == {
         "cash_sales": 3000,
+        "non_cash_change": 0.0,
         "cash_in": {"amount": 10500, "count": 2},
         "cash_out": {"amount": -2000, "count": 1},
         "total": 11500,
     }
+
+
+def test_change_given_by_other_methods_is_taken_off():
+    """Issue #358: a 1,000 yen voucher for a 172 yen sale takes 828 yen out of the drawer."""
+    result = expected_cash(3000, summarize_cash_logs([10000]), 828)
+    assert result["non_cash_change"] == 828
+    assert result["total"] == 3000 - 828 + 10000
 
 
 def test_no_logs_and_no_sales():

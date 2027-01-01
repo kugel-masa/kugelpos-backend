@@ -86,6 +86,8 @@ class CashReportTemplate(BaseDocumentModel):
     """
 
     logical_amount: float  # Expected amount in cash drawer
+    # Net change given by payments other than cash, taken off logical_amount (#358)
+    non_cash_change: float = 0.0
     # None when the drawer was not counted: zero would read as "counted, and
     # empty". The terminal accepts a close without the counted amount.
     physical_amount: Optional[float] = None  # Actual counted amount in cash drawer
