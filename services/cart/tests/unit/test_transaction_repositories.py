@@ -491,6 +491,7 @@ class TestTranlogDeliveryStatusRepository:
 
         result = await repo.update_service_status(
             event_id="evt-001",
+            tenant_id="T001",
             service_name="report",
             status="delivered",
         )
@@ -499,8 +500,11 @@ class TestTranlogDeliveryStatusRepository:
         # Verify array filter was passed
         update_call = mock_collection.update_one.call_args
         assert update_call.kwargs["array_filters"] == [{"elem.service_name": "report"}]
+        # Held to the tenant: the collection is shared by all tenants (issue #391)
+        assert update_call.args[0] == {"event_id": "evt-001", "tenant_id": "T001"}
+        repo.find_by_event_id.assert_awaited_once_with("evt-001", tenant_id="T001")
         # Overall status should be set to delivered since all services are delivered
-        repo.update_delivery_status.assert_awaited_once_with("evt-001", "delivered")
+        repo.update_delivery_status.assert_awaited_once_with("evt-001", "delivered", tenant_id="T001")
 
     @pytest.mark.asyncio
     async def test_update_service_status_sets_partially_delivered_on_failure(self):
@@ -533,11 +537,12 @@ class TestTranlogDeliveryStatusRepository:
 
         await repo.update_service_status(
             event_id="evt-002",
+            tenant_id="T001",
             service_name="journal",
             status="failed",
         )
 
-        repo.update_delivery_status.assert_awaited_once_with("evt-002", "partially_delivered")
+        repo.update_delivery_status.assert_awaited_once_with("evt-002", "partially_delivered", tenant_id="T001")
 
     @pytest.mark.asyncio
     async def test_update_service_status_sets_published_when_pending_exists(self):
@@ -570,11 +575,12 @@ class TestTranlogDeliveryStatusRepository:
 
         await repo.update_service_status(
             event_id="evt-003",
+            tenant_id="T001",
             service_name="report",
             status="delivered",
         )
 
-        repo.update_delivery_status.assert_awaited_once_with("evt-003", "published")
+        repo.update_delivery_status.assert_awaited_once_with("evt-003", "published", tenant_id="T001")
 
     @pytest.mark.asyncio
     async def test_update_service_status_with_message(self):
@@ -588,6 +594,7 @@ class TestTranlogDeliveryStatusRepository:
 
         result = await repo.update_service_status(
             event_id="evt-004",
+            tenant_id="T001",
             service_name="journal",
             status="failed",
             message="Connection timeout",
@@ -610,6 +617,7 @@ class TestTranlogDeliveryStatusRepository:
 
         result = await repo.update_service_status(
             event_id="evt-005",
+            tenant_id="T001",
             service_name="report",
             status="delivered",
         )

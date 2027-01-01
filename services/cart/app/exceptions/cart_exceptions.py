@@ -825,3 +825,35 @@ class ReturnAmountExceedsOriginalException(ServiceException):
             CartErrorMessage.get_message(CartErrorCode.RETURN_AMOUNT_EXCEEDS_ORIGINAL),
             status_code=status.HTTP_400_BAD_REQUEST,
         )
+
+
+class DeliveryAckTenantMismatchException(ServiceException):
+    """Raised when a delivery acknowledgement names another tenant than its service token (issue #391)."""
+
+    def __init__(self, message, logger=None, original_exception=None):
+        super().__init__(
+            message,
+            logger,
+            original_exception,
+            CartErrorCode.DELIVERY_ACK_TENANT_MISMATCH,
+            CartErrorMessage.get_message(CartErrorCode.DELIVERY_ACK_TENANT_MISMATCH),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+
+class DeliveryAckServiceMismatchException(ServiceException):
+    """Raised when a delivery acknowledgement names another service than its service token (issue #391).
+
+    Once every consumer has acknowledged, the transaction log is marked delivered
+    and no longer republished, so a consumer may acknowledge only for itself.
+    """
+
+    def __init__(self, message, logger=None, original_exception=None):
+        super().__init__(
+            message,
+            logger,
+            original_exception,
+            CartErrorCode.DELIVERY_ACK_SERVICE_MISMATCH,
+            CartErrorMessage.get_message(CartErrorCode.DELIVERY_ACK_SERVICE_MISMATCH),
+            status_code=status.HTTP_403_FORBIDDEN,
+        )

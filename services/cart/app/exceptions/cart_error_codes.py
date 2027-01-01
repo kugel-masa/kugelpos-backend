@@ -82,6 +82,8 @@ class CartErrorCode:
     SIGN_IN_OUT_ERROR = "404002"  # サインイン・サインアウトエラー
     EXTERNAL_SERVICE_ERROR = "404003"  # 外部サービスエラー
     INTERNAL_ERROR = "404004"  # 内部処理エラー
+    DELIVERY_ACK_TENANT_MISMATCH = "404005"  # a delivery acknowledgement for another tenant than its token (issue #391)
+    DELIVERY_ACK_SERVICE_MISMATCH = "404006"  # a delivery acknowledgement for another service than its token (issue #391)
     UNEXPECTED_ERROR = "404999"  # 想定外のエラー
 
 
@@ -148,6 +150,8 @@ class CartErrorMessage:
             CartErrorCode.SIGN_IN_OUT_ERROR: "担当者の登録状況を確認してください",
             CartErrorCode.EXTERNAL_SERVICE_ERROR: "外部サービスエラーが発生しました",
             CartErrorCode.INTERNAL_ERROR: "内部処理エラーが発生しました",
+            CartErrorCode.DELIVERY_ACK_TENANT_MISMATCH: "配信状態の通知のテナントが認証トークンのテナントと一致しません",
+            CartErrorCode.DELIVERY_ACK_SERVICE_MISMATCH: "配信状態の通知のサービスが認証トークンのサービスと一致しません",
             CartErrorCode.UNEXPECTED_ERROR: "想定外のエラーが発生しました",
         },
         # 英語のエラーメッセージ
@@ -206,6 +210,8 @@ class CartErrorMessage:
             CartErrorCode.SIGN_IN_OUT_ERROR: "Check sign-in/out status",
             CartErrorCode.EXTERNAL_SERVICE_ERROR: "External service error occurred",
             CartErrorCode.INTERNAL_ERROR: "Internal processing error occurred",
+            CartErrorCode.DELIVERY_ACK_TENANT_MISMATCH: "The tenant of the delivery acknowledgement does not match its token",
+            CartErrorCode.DELIVERY_ACK_SERVICE_MISMATCH: "The service of the delivery acknowledgement does not match its token",
             CartErrorCode.UNEXPECTED_ERROR: "Unexpected error occurred",
         },
     }

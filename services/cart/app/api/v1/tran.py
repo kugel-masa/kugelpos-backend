@@ -3,11 +3,12 @@ from fastapi import APIRouter, status, Depends, Query, Path, HTTPException, Requ
 from logging import getLogger
 import inspect
 import uuid
+from typing import Optional
 
 from kugel_common.database import database as db_helper
 from kugel_common.schemas.api_response import ApiResponse
 from kugel_common.utils.log_utils import mask_sensitive_data
-from kugel_common.security import verify_path_binding, verify_pubsub_notification_auth
+from kugel_common.security import oauth2_scheme, verify_path_binding, verify_token
 from app.dependencies.terminal_info_dependency import get_terminal_info_with_jwt_or_apikey
 from kugel_common.status_codes import StatusCodes
 from kugel_common.models.documents.terminal_info_document import TerminalInfoDocument
@@ -38,6 +39,7 @@ from app.api.v1.schemas import (
 from app.api.v1.schemas_transformer import SchemasTransformerV1
 from app.config.settings import settings
 from app.exceptions import InvalidRequestDataException, InternalErrorException, SnapshotGenerationFailedException
+from app.exceptions.cart_exceptions import DeliveryAckTenantMismatchException, DeliveryAckServiceMismatchException
 from app.services import snapshot_service
 
 # create a router instance
@@ -47,22 +49,86 @@ router = APIRouter()
 logger = getLogger(__name__)
 
 
+async def verify_delivery_ack_auth(
+    delivery_status: DeliveryStatusUpdateRequest,
+    tenant_id: str = Path(...),
+    token: Optional[str] = Depends(oauth2_scheme),
+) -> dict:
+    """
+    Bind a delivery acknowledgement to the consumer and tenant of its service token (issue #391).
+
+    Once every consumer has acknowledged a transaction log, it is marked delivered
+    and no longer republished. So the acknowledgement must come from a service
+    token, for the tenant in the path, naming the service in the body. Checked
+    before the terminal is read or any document is touched.
+
+    Args:
+        delivery_status: The acknowledgement in the request body
+        tenant_id: The tenant ID from the path
+        token: The bearer token. Only the bearer scheme is read, so the OpenAPI
+            security of the endpoint lists the token alone, not the API key
+
+    Returns:
+        The service token's claims: auth_type, service and tenant_id
+
+    Raises:
+        HTTPException: 401 when there is no service token; PUBSUB_NOTIFY_API_KEY
+            names neither a tenant nor a service, and is refused here
+        DeliveryAckTenantMismatchException: 400 when the path names another tenant than the token
+        DeliveryAckServiceMismatchException: 403 when the body names another service than the token
+    """
+    user_info: dict = {}
+    if token:
+        try:
+            user_info = verify_token(token)
+        except HTTPException:
+            user_info = {}
+    token_service = user_info.get("service")
+    token_tenant_id = user_info.get("tenant_id")
+    if not user_info.get("is_service_account") or not token_service or not token_tenant_id:
+        logger.warning(
+            f"Delivery acknowledgement without a service token refused: bearer token->{'present' if token else 'absent'}, "
+            f"tenant_id->{tenant_id}, event_id->{delivery_status.event_id}"
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="A service token is required to acknowledge a delivery",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    if token_tenant_id != tenant_id:
+        message = (
+            f"Delivery acknowledgement for another tenant refused: token tenant_id->{token_tenant_id}, "
+            f"path tenant_id->{tenant_id}, service->{token_service}, event_id->{delivery_status.event_id}"
+        )
+        raise DeliveryAckTenantMismatchException(message, logger)
+    if delivery_status.service != token_service:
+        message = (
+            f"Delivery acknowledgement for another service refused: token service->{token_service}, "
+            f"body service->{delivery_status.service}, tenant_id->{tenant_id}, event_id->{delivery_status.event_id}"
+        )
+        raise DeliveryAckServiceMismatchException(message, logger)
+    return {"auth_type": "jwt", "service": token_service, "tenant_id": token_tenant_id}
+
+
 async def get_tran_service_for_pubsub_notification(
     request: Request,
     tenant_id: str = Path(...),
     store_code: str = Path(...),
     terminal_no: int = Path(...),
-    auth_info: dict = Depends(verify_pubsub_notification_auth),
+    auth_info: dict = Depends(verify_delivery_ack_auth),
 ):
     """
     Dependency injection helper for transaction service for pub/sub notifications.
     Creates and returns a configured TranService instance for delivery-status endpoints.
 
+    The caller is bound to the tenant in the path before the terminal is read
+    (verify_delivery_ack_auth, issue #391).
+
     Args:
         tenant_id: The tenant ID from the path
         store_code: The store code from the path
         terminal_no: The terminal number from the path
-        auth_info: Authentication information from JWT or API key
+        auth_info: The caller's service token claims, bound to tenant_id
 
     Returns:
         Configured TranService instance
@@ -79,12 +145,10 @@ async def get_tran_service_for_pubsub_notification(
 
     # Use pooled client for connection reuse (eliminates 50-100ms overhead per request)
     client = await get_pooled_client(service_name="terminal")
-    # Use the JWT token from the auth_info if available
-    headers = {}
-    if auth_info.get("auth_type") == "jwt":
-        # Create a service token for inter-service communication
-        service_token = create_service_token(tenant_id=tenant_id, service_name="cart-service")
-        headers["Authorization"] = f"Bearer {service_token}"
+    # The caller's token is for this tenant (verify_delivery_ack_auth), so cart
+    # reads the terminal with a service token of its own for the same tenant.
+    service_token = create_service_token(tenant_id=tenant_id, service_name="cart-service")
+    headers = {"Authorization": f"Bearer {service_token}"}
 
     try:
         response_data = await client.get(endpoint=f"/terminals/{terminal_id}", headers=headers)
@@ -683,9 +747,13 @@ async def return_transaction_by_transaction_no(
     "/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}/transactions/{transaction_no}/delivery-status",
     response_model=ApiResponse[DeliveryStatusUpdateResponse],
     status_code=status.HTTP_200_OK,
+    # Also reached through get_tran_service_for_pubsub_notification, and run once;
+    # listed here so that the check does not depend on how the service is built.
+    dependencies=[Depends(verify_delivery_ack_auth)],
     responses={
         status.HTTP_400_BAD_REQUEST: StatusCodes.get(status.HTTP_400_BAD_REQUEST),
         status.HTTP_401_UNAUTHORIZED: StatusCodes.get(status.HTTP_401_UNAUTHORIZED),
+        status.HTTP_403_FORBIDDEN: StatusCodes.get(status.HTTP_403_FORBIDDEN),
         status.HTTP_404_NOT_FOUND: StatusCodes.get(status.HTTP_404_NOT_FOUND),
         status.HTTP_422_UNPROCESSABLE_CONTENT: StatusCodes.get(status.HTTP_422_UNPROCESSABLE_CONTENT),
         status.HTTP_500_INTERNAL_SERVER_ERROR: StatusCodes.get(status.HTTP_500_INTERNAL_SERVER_ERROR),
@@ -701,8 +769,19 @@ async def notify_delivery_status(
     """
     Notify the delivery status of a transaction.
 
-    Updates the delivery status of a specific transaction based on the provided information.
-    The terminal making this request must be in the same store as the original transaction.
+    A consumer of the transaction log (report, journal, stock) records that it has
+    received or failed to process the log. Once every consumer has received it, the
+    log is marked delivered and is no longer republished.
+
+    The request must carry a service token (Authorization: Bearer) for the tenant
+    of the log, and `service` in the body must be the service named in the token.
+    PUBSUB_NOTIFY_API_KEY is not accepted on this endpoint.
+
+    - 401: no service token (PUBSUB_NOTIFY_API_KEY alone, or no credential)
+    - 400: `tenant_id` in the path differs from the token's tenant
+    - 403: `service` in the body differs from the token's service
+
+    Only the log of the token's tenant is updated: an `event_id` of another tenant's log does not match.
 
     Args:
         delivery_status: Delivery status update request containing event ID, service, status, and optional message
@@ -715,8 +794,9 @@ async def notify_delivery_status(
         API response with the updated delivery status
 
     Raises:
-        InvalidRequestDataException: If tenant_id doesn't match the authenticated terminal
-        HTTPException: If the transaction is not found or cannot be updated
+        HTTPException: 401 without a service token, 404 if the terminal is not found
+        DeliveryAckTenantMismatchException: 400 if tenant_id differs from the token
+        DeliveryAckServiceMismatchException: 403 if the body's service differs from the token
     """
 
     logger.debug(

@@ -96,17 +96,32 @@ class TranlogDeliveryStatusRepository(AbstractRepository[TranlogDeliveryStatus])
         # Save to database
         return await self.create_async(tranlog_delivery_status)
 
-    async def find_by_event_id(self, event_id: str) -> Optional[TranlogDeliveryStatus]:
+    @staticmethod
+    def _event_filter(event_id: str, tenant_id: Optional[str]) -> dict:
+        """
+        Filter for one event's document, held to a tenant when one is given
+
+        The collection is shared by all tenants (issue #391). A consumer's
+        acknowledgement names the tenant it was authenticated for, and only that
+        tenant's document may match. The publisher and the republish job leave
+        the tenant out: they work from documents they have already read.
+        """
+        if tenant_id is None:
+            return {"event_id": event_id}
+        return {"event_id": event_id, "tenant_id": tenant_id}
+
+    async def find_by_event_id(self, event_id: str, tenant_id: Optional[str] = None) -> Optional[TranlogDeliveryStatus]:
         """
         Find delivery status by event ID
 
         Args:
             event_id: Event ID to search for
+            tenant_id: When given, only that tenant's document matches (issue #391)
 
         Returns:
             TranlogDeliveryStatus: Matching document if found, None otherwise
         """
-        return await self.get_one_async({"event_id": event_id})
+        return await self.get_one_async(self._event_filter(event_id, tenant_id))
 
     async def find_by_transaction_info(
         self, tenant_id: str, store_code: str, terminal_no: int, transaction_no: int
@@ -170,12 +185,21 @@ class TranlogDeliveryStatusRepository(AbstractRepository[TranlogDeliveryStatus])
         return await self.get_list_async(filter_dict)
 
     async def update_service_status(
-        self, event_id: str, service_name: str, status: str, update_time: datetime = None, message: str = None
+        self,
+        event_id: str,
+        service_name: str,
+        status: str,
+        update_time: datetime = None,
+        message: str = None,
+        *,
+        tenant_id: str,
     ) -> bool:
         """
         Update the status of a specific service
 
-        Updates the status of a specific service for a given event.
+        Updates the status of a specific service for a given event. The document
+        must belong to ``tenant_id``: a consumer acknowledges only for the tenant
+        its token was issued for (issue #391).
 
         Args:
             event_id: Target event ID
@@ -183,6 +207,7 @@ class TranlogDeliveryStatusRepository(AbstractRepository[TranlogDeliveryStatus])
             status: New status (pending/delivered/failed)
             update_time: Update timestamp (current time if None)
             message: Additional message
+            tenant_id: Tenant the document must belong to
 
         Returns:
             bool: True if update was successful, False otherwise
@@ -209,23 +234,26 @@ class TranlogDeliveryStatusRepository(AbstractRepository[TranlogDeliveryStatus])
 
         try:
             result = await self.dbcollection.update_one(
-                {"event_id": event_id}, update_dict, array_filters=array_filters, session=self.session
+                self._event_filter(event_id, tenant_id),
+                update_dict,
+                array_filters=array_filters,
+                session=self.session,
             )
 
             # Check all service statuses to update overall status
             if result.modified_count > 0:
-                doc = await self.find_by_event_id(event_id)
+                doc = await self.find_by_event_id(event_id, tenant_id=tenant_id)
                 if doc:
                     all_delivered = all(service.status == "delivered" for service in doc.services)
                     any_failed = any(service.status == "failed" for service in doc.services)
                     any_pending = any(service.status == "pending" for service in doc.services)
 
                     if any_failed:
-                        await self.update_delivery_status(event_id, "partially_delivered")
+                        await self.update_delivery_status(event_id, "partially_delivered", tenant_id=tenant_id)
                     elif all_delivered:
-                        await self.update_delivery_status(event_id, "delivered")
+                        await self.update_delivery_status(event_id, "delivered", tenant_id=tenant_id)
                     elif any_pending:
-                        await self.update_delivery_status(event_id, "published")
+                        await self.update_delivery_status(event_id, "published", tenant_id=tenant_id)
 
             return result.modified_count > 0
         except Exception as e:
@@ -378,16 +406,17 @@ class TranlogDeliveryStatusRepository(AbstractRepository[TranlogDeliveryStatus])
         """
         return await self.update_one_async({"event_id": event_id}, {"republished_at": get_app_time()})
 
-    async def update_delivery_status(self, event_id: str, status: str) -> bool:
+    async def update_delivery_status(self, event_id: str, status: str, tenant_id: Optional[str] = None) -> bool:
         """
         Update overall delivery status
 
         Args:
             event_id: Target event ID
             status: New status (pending/publish_failed/published/delivered/partially_delivered/failed)
+            tenant_id: When given, only that tenant's document is updated (issue #391)
 
         Returns:
             bool: True if update was successful, False otherwise
         """
         update_dict = {"status": status, "last_updated_at": get_app_time()}
-        return await self.update_one_async({"event_id": event_id}, update_dict, max_retries=10)
+        return await self.update_one_async(self._event_filter(event_id, tenant_id), update_dict, max_retries=10)
