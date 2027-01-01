@@ -128,11 +128,11 @@ add_unhandled_error_middleware(app)
 # the caller's own Origin instead — so every origin was allowed to send
 # credentials, which is exactly what the rule exists to prevent.
 #
-# Narrowing allow_origins is a separate question, open until a browser client
-# exists and its origin is known (issue #199).
+# The origins come from CORS_ALLOW_ORIGINS: any, unless a deployment names its
+# own front ends (issue #199).
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Allow requests from any origin
+    allow_origins=settings.cors_allow_origin_list,
     allow_credentials=False,  # No cookie auth here - see the note above (issue #199)
     allow_methods=["*"],  # Allow all HTTP methods (GET, POST, etc.)
     allow_headers=["*"],  # Allow all HTTP headers
