@@ -73,11 +73,13 @@ accepted, and it changes which e2e tests can pass.
 | `DUAL` (default) | accepted | accepted, served from the cache |
 | `REQUIRED` | accepted | **refused, 422 / `401508`** |
 
-That refusal is the point of REQUIRED, not a failure. But many of cart's e2e
-tests (54 of 120 on 2027-01-01) were written against the cache path and hit it,
-so a plain run under REQUIRED looks like half the suite broke.
+That refusal is the point of REQUIRED, not a failure. A few of cart's e2e tests
+(10 of 120 on 2027-01-01) check the cache path itself and hit it.
 
-Those tests carry a `dual_only` mark, so the two runs are:
+Those tests carry a `dual_only` mark. The scripts that run e2e
+(`run_e2e_tests.sh`, `run_all_tests.sh`, `run_all_tests_with_progress.sh` and
+cart's `run_all_tests.sh`) ask the running cart for its mode and leave them out
+under REQUIRED. Running pytest directly, the two runs are:
 
 ```bash
 # DUAL - the default, nothing special
@@ -97,10 +99,10 @@ checkout and compare the run against that. Collecting needs no running stack:
 cd services/cart
 pipenv run pytest tests/e2e --collect-only -q | tail -1                     # DUAL
 pipenv run pytest tests/e2e --collect-only -q -m "not dual_only" | tail -1  # REQUIRED
-pipenv run pytest tests/e2e --collect-only -q -m dual_only | tail -1        # left to migrate
+pipenv run pytest tests/e2e --collect-only -q -m dual_only | tail -1        # DUAL only
 ```
 
-On 2027-01-01 these gave 120, 66 and 54.
+On 2027-01-01 these gave 120, 110 and 10.
 
 **The restart is the step that gets skipped.** A container reads its environment
 once, at start; editing `.env` under a running stack changes nothing, the suite
@@ -114,10 +116,10 @@ docker exec services-cart-1 printenv CART_REQUEST_SNAPSHOT_MODE
 Revert by deleting the line and restarting. `services/cart/.env` is gitignored,
 so this is a local change; the setting is documented in `.env.sample`.
 
-REQUIRED is not part of routine work — run it when moving #156 forward, after
-rewriting a `dual_only` test, or before switching a deployment over. The count of
-`dual_only` marks is what the migration has left to do, and the end state is that
-the mark disappears entirely.
+Run REQUIRED as well after changing how cart takes a request, and before
+switching a deployment over. A new test uses the `carrying_client` fixture
+(`services/cart/tests/e2e/carrying_client.py`) and passes in both modes. What is
+left under `dual_only` checks the fallback itself, and goes when the fallback does.
 
 ## Event Loop Closure Issue
 
@@ -153,8 +155,8 @@ For unit tests, this is overridden to a no-op (no DB to reset).
 - Test ordering for e2e (e.g. `test_setup_data` first) is enforced via
   `pytest_collection_modifyitems` in the tier's conftest, NOT by an
   explicit shell-level file list
-- `dual_only` (cart e2e only): the test drives the cart without carrying its
-  snapshot, so it needs the phase 1 fallback and cannot pass under
+- `dual_only` (cart and cross-service e2e): the test checks what cart does for a
+  client that does not carry its snapshot, so it cannot pass under
   `CART_REQUEST_SNAPSHOT_MODE=REQUIRED` - see the mode section above
 - Async: `pytest-asyncio`
 - Cross-service HTTP in integration: mock with `respx`

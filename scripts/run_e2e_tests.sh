@@ -24,6 +24,9 @@
 # Usage:
 #   ./scripts/run_e2e_tests.sh              # all e2e tests
 #   ./scripts/run_e2e_tests.sh cart account # specific services' e2e
+#
+# Against a cart running with CART_REQUEST_SNAPSHOT_MODE=REQUIRED the tests
+# marked `dual_only` are left out: see scripts/e2e_markers.sh.
 
 set -e
 
@@ -58,6 +61,9 @@ else
     SERVICES=("${ORDERED_SERVICES[@]}")
 fi
 
+# Sets E2E_MARKERS
+source "$PROJECT_ROOT/scripts/e2e_markers.sh"
+
 PASSED=()
 FAILED=()
 
@@ -76,7 +82,7 @@ for service in "${SERVICES[@]}"; do
     echo -e "${YELLOW}┌─ $service ─────────────────────────────────────────${NC}"
     cd "$service_dir"
 
-    if pipenv run pytest -m e2e --no-header -q 2>&1; then
+    if pipenv run pytest -m "$E2E_MARKERS" --no-header -q 2>&1; then
         echo -e "${GREEN}✓ $service e2e tests PASSED${NC}"
         PASSED+=("$service")
     else
@@ -100,7 +106,7 @@ if [ -d "$PROJECT_ROOT/tests/e2e" ] && \
     echo ""
     echo -e "${YELLOW}┌─ tests/e2e/ (cross-service scenarios) ────────────────${NC}"
     cd "$PROJECT_ROOT/tests/e2e"
-    if pipenv run pytest -m e2e --no-header -q 2>&1; then
+    if pipenv run pytest -m "$E2E_MARKERS" --no-header -q 2>&1; then
         echo -e "${GREEN}✓ Cross-service e2e tests PASSED${NC}"
         PASSED+=("tests/e2e")
     else

@@ -24,6 +24,12 @@ from httpx import AsyncClient
 from app.enums.cart_status import CartStatus
 
 
+@pytest.fixture
+def http_client(carrying_client):
+    """Every cart in this module is carried, so it runs under REQUIRED too (#156)."""
+    return carrying_client
+
+
 async def get_jwt_header() -> dict:
     """Get JWT auth header for the test terminal."""
     terminal_id = os.environ.get("TERMINAL_ID")
@@ -55,9 +61,6 @@ async def ensure_terminal_ready():
                 await client.post(f"/terminals/{terminal_id}/open", json={"initial_amount": 500000}, headers=header)
 
 
-@pytest.mark.dual_only  # no snapshot carried: needs the phase 1 fallback (#156)
-
-
 @pytest.mark.asyncio
 async def test_jwt_cart_operations(http_client):
     """Cart CRUD with JWT: create, get, cancel."""
@@ -81,9 +84,6 @@ async def test_jwt_cart_operations(http_client):
     assert response.status_code == status.HTTP_200_OK
     assert response.json().get("data").get("cartStatus") == CartStatus.Cancelled.value
     print("JWT cart operations: PASS")
-
-
-@pytest.mark.dual_only  # no snapshot carried: needs the phase 1 fallback (#156)
 
 
 @pytest.mark.asyncio
@@ -150,9 +150,6 @@ async def test_jwt_line_item_operations(http_client):
     print("JWT line item operations: PASS")
 
 
-@pytest.mark.dual_only  # no snapshot carried: needs the phase 1 fallback (#156)
-
-
 @pytest.mark.asyncio
 async def test_jwt_discount_operations(http_client):
     """Discount operations with JWT: line discount, subtotal discount."""
@@ -213,9 +210,6 @@ async def test_jwt_discount_operations(http_client):
     print("JWT discount operations: PASS")
 
 
-@pytest.mark.dual_only  # no snapshot carried: needs the phase 1 fallback (#156)
-
-
 @pytest.mark.asyncio
 async def test_jwt_payment_process(http_client):
     """Full payment process with JWT: add items, subtotal, partial payment, bill."""
@@ -266,9 +260,6 @@ async def test_jwt_payment_process(http_client):
     assert res.get("data").get("cartStatus") == CartStatus.Completed.value
     assert res.get("data").get("changeAmount") > 0
     print(f"JWT payment process: PASS (total={total_amount}, change={res.get('data').get('changeAmount')})")
-
-
-@pytest.mark.dual_only  # no snapshot carried: needs the phase 1 fallback (#156)
 
 
 @pytest.mark.asyncio
@@ -344,9 +335,6 @@ async def test_jwt_transaction_operations(http_client):
     assert response.status_code == status.HTTP_200_OK
     void_no = response.json().get("data").get("transactionNo")
     print(f"JWT void completed: void_no={void_no}")
-
-
-@pytest.mark.dual_only  # no snapshot carried: needs the phase 1 fallback (#156)
 
 
 @pytest.mark.asyncio
@@ -427,7 +415,8 @@ async def test_jwt_unregistered_item_error(http_client):
         json=[{"itemCode": "NONEXISTENT", "quantity": 1}],
         headers=header,
     )
-    assert response.status_code in [status.HTTP_404_NOT_FOUND, status.HTTP_422_UNPROCESSABLE_CONTENT]
+    # 404 only: 422 is also how REQUIRED refuses a request with no snapshot
+    assert response.status_code == status.HTTP_404_NOT_FOUND, response.text
 
     await http_client.post(f"/api/v1/carts/{cart_id}/cancel", headers=header)
     print("JWT unregistered item error: PASS")

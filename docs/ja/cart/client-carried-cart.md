@@ -313,11 +313,11 @@ Finalize numbered from the server-side series while the terminal has its own
 ## REQUIRED モードでテストする
 
 `CART_REQUEST_SNAPSHOT_MODE=REQUIRED` は移行の到達点（FR-010）だが、既定は `DUAL` で、
-既存の e2e の多くはスナップショットを携行せずフェーズ 1 のフォールバックに依存している。
+e2e の一部はスナップショットを携行しないクライアントへの応答（フェーズ 1 のフォールバック）を確かめる。
 REQUIRED ではそれらが `422`（`401508`）で拒否される — 設計どおりの挙動であってバグではない。
 
-フォールバックに依存するテストには `dual_only` マーカーが付いている。REQUIRED での実行は
-そのマーカーを外すだけでよい。
+それらのテストには `dual_only` マーカーが付いている。`./scripts/run_e2e_tests.sh` など e2e を流す
+スクリプトは、cart が REQUIRED で動いていれば自動で外す。pytest を直接使うときは、マーカーを指定して外す。
 
 ```bash
 # cart のコンテナに渡す（compose には env_file: ./cart/.env が既にある）
@@ -328,10 +328,9 @@ cd services/cart
 pipenv run pytest tests/e2e -m "not dual_only"
 ```
 
-実測（2026-08-26）: 40 passed / 45 deselected。既定の `DUAL` では全 85 本が対象のまま変わらない。
+2027-01-01 時点で、120 本のうち 110 本が対象になり、10 本が外れる。既定の `DUAL` では全件が対象になる。
 
-`dual_only` の付いたテストは、そのまま **REQUIRED 移行で書き直しが必要な箇所の一覧**でもある。
-移行が完了した時点でマーカーごと消えるのが正しい終わり方になる。
+この 10 本はフォールバックそのものを確かめるので、フォールバックを撤去するときにマーカーごと消える。
 
 ## 撤去された API
 

@@ -8,18 +8,15 @@ amount is 0 or less, and records none of its payments.
 import os
 
 import pytest
-import pytest_asyncio
 from httpx import AsyncClient
 
 from app.enums.cart_status import CartStatus
 
-pytestmark = pytest.mark.dual_only
 
-
-@pytest_asyncio.fixture
-async def async_client(set_env_vars):
-    async with AsyncClient(base_url=os.environ.get("BASE_URL_CART")) as client:
-        yield client
+@pytest.fixture
+def async_client(carrying_client):
+    """Every cart in this module is carried, so it runs under REQUIRED too (#156)."""
+    return carrying_client
 
 
 async def _paying_cart(client: AsyncClient, terminal_id: str, headers: dict) -> tuple[str, float]:
