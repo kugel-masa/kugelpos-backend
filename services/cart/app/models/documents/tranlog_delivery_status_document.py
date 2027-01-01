@@ -15,6 +15,23 @@ from kugel_common.utils.misc import to_lower_camel
 #: a consumer has read past without acknowledging it, which is sent once more.
 NOT_HANDED_TO_BROKER_STATUSES = ("pending", "publish_failed")
 
+# The fields of the document sent with the undelivered warning (issue #390), besides
+# the name and status of each consumer. The warning goes to Slack, so the tranlog
+# itself (``payload``) and the failure text a consumer reported are left out, and a
+# field added to the document is not sent unless it is added here.
+UNDELIVERED_WARNING_FIELDS = (
+    "event_id",
+    "tenant_id",
+    "store_code",
+    "terminal_no",
+    "open_counter",
+    "transaction_no",
+    "business_date",
+    "published_at",
+    "handed_off_at",
+    "status",
+)
+
 
 class TranlogDeliveryStatus(AbstractDocument):
     """
