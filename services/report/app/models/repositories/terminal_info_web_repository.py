@@ -4,6 +4,7 @@ from fastapi import Depends
 from kugel_common.exceptions import RepositoryException, NotFoundException
 from kugel_common.utils.http_client_helper import get_service_client
 from kugel_common.models.documents.terminal_info_document import TerminalInfoDocument
+from kugel_common.utils.list_query import MAX_LIST_LIMIT
 from kugel_common.utils.log_utils import mask_sensitive_data
 from app.config.settings import settings
 
@@ -46,7 +47,8 @@ class TerminalInfoWebRepository:
         Retrieve a list of all terminals for a store.
 
         This method fetches information about all terminals associated with
-        the store specified during repository initialization.
+        the store specified during repository initialization, page by page: the
+        terminal service answers at most MAX_LIST_LIMIT terminals at a time (issue #305).
 
         Returns:
             List of terminal information documents
@@ -57,7 +59,7 @@ class TerminalInfoWebRepository:
         """
         async with get_service_client("terminal") as client:
             headers = {}
-            params = {"store_code": self.store_code, "limit": 0, "page": 1, "sort": "terminal_no:1"}
+            params = {"store_code": self.store_code, "limit": MAX_LIST_LIMIT, "page": 1, "sort": "terminal_no:1"}
             if self.api_key is not None and self.terminal_id is not None:
                 headers["X-API-KEY"] = self.api_key
                 params["terminal_id"] = self.terminal_id
@@ -69,28 +71,34 @@ class TerminalInfoWebRepository:
             # printing the mapping prints the credential (issue #211).
             logger.debug(f"endpoint: {endpoint}, params: {params}, headers: {mask_sensitive_data(headers)}")
 
-            try:
-                response_data = await client.get(endpoint, params=params, headers=headers)
-            except Exception as e:
-                if hasattr(e, "status_code") and e.status_code == 404:
-                    message = f"Terminal not found for store code {self.store_code}"
-                    raise NotFoundException(
-                        message=message,
-                        collection_name="terminal web",
-                        find_key=self.store_code,
-                        logger=logger,
-                        original_exception=e,
-                    )
-                else:
-                    message = f"Request error for store code {self.store_code}"
-                    raise RepositoryException(
-                        message=message, collection_name="terminal web", logger=logger, original_exception=e
-                    )
+            terminals: list[TerminalInfoDocument] = []
+            while True:
+                try:
+                    response_data = await client.get(endpoint, params=params, headers=headers)
+                except Exception as e:
+                    if hasattr(e, "status_code") and e.status_code == 404:
+                        message = f"Terminal not found for store code {self.store_code}"
+                        raise NotFoundException(
+                            message=message,
+                            collection_name="terminal web",
+                            find_key=self.store_code,
+                            logger=logger,
+                            original_exception=e,
+                        )
+                    else:
+                        message = f"Request error for store code {self.store_code}"
+                        raise RepositoryException(
+                            message=message, collection_name="terminal web", logger=logger, original_exception=e
+                        )
 
-            # A terminal comes back with its `api_key` and its staff's
-            # plaintext `pin` (issue #211).
-            logger.debug(f"response: {mask_sensitive_data(response_data)}")
-            return [TerminalInfoDocument(**terminal) for terminal in response_data.get("data")]
+                # A terminal comes back with its `api_key` and its staff's
+                # plaintext `pin` (issue #211).
+                logger.debug(f"response: {mask_sensitive_data(response_data)}")
+                page_data = response_data.get("data") or []
+                terminals.extend(TerminalInfoDocument(**terminal) for terminal in page_data)
+                if len(page_data) < MAX_LIST_LIMIT:
+                    return terminals
+                params["page"] += 1
 
     async def get_terminal_info_async(self, terminal_no: str) -> TerminalInfoDocument:
         """

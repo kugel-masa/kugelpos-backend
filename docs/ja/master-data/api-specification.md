@@ -156,9 +156,9 @@ Get Categoriesの情報を取得します。
 
 | パラメータ | 型 | 必須 | デフォルト | 説明 |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -495,9 +495,9 @@ Delete Categoryを削除します。対象をシステムから削除します�
 
 | パラメータ | 型 | 必須 | デフォルト | 説明 |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -1557,9 +1557,9 @@ the one in the security credentials.
 
 | パラメータ | 型 | 必須 | デフォルト | 説明 |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -1984,9 +1984,9 @@ Delete Item Master Asyncを削除します。対象をシステムから削除�
 
 | パラメータ | 型 | 必須 | デフォルト | 説明 |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -2686,11 +2686,11 @@ the one in the security credentials.
 
 | パラメータ | 型 | 必須 | デフォルト | 説明 |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 20 | - |
-| `page` | integer | No | 1 | - |
+| `limit` | integer | No | 20 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
 | `promotionType` | string | No | - | - |
 | `isActive` | string | No | - | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -3224,9 +3224,9 @@ the one in the security credentials.
 
 | パラメータ | 型 | 必須 | デフォルト | 説明 |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -3641,9 +3641,9 @@ Delete Settings Master Asyncを削除します。対象をシステムから削�
 
 | パラメータ | 型 | 必須 | デフォルト | 説明 |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -3780,9 +3780,9 @@ Delete Settings Master Asyncを削除します。対象をシステムから削�
 
 | パラメータ | 型 | 必須 | デフォルト | 説明 |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -4179,9 +4179,9 @@ Delete Item Store Master Asyncを削除します。対象をシステムから�
 
 | パラメータ | 型 | 必須 | デフォルト | 説明 |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 

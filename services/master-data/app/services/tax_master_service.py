@@ -3,6 +3,7 @@ from logging import getLogger
 from typing import Any
 
 from kugel_common.exceptions import DocumentNotFoundException
+from kugel_common.utils.list_query import sort_in_memory
 from app.models.documents.tax_master_document import TaxMasterDocument
 from app.models.repositories.tax_master_repository import TaxMasterRepository
 
@@ -77,11 +78,7 @@ class TaxMasterService:
         logger.debug(f"get_all_taxes_paginated_async: limit={limit}, page={page}, sort={sort}")
         all_taxes = await self.tax_master_repo.load_all_taxes()
 
-        # Apply sorting if specified
-        if sort:
-            for field, direction in reversed(sort):
-                reverse = direction == -1
-                all_taxes.sort(key=lambda x: getattr(x, field, ""), reverse=reverse)
+        all_taxes = sort_in_memory(all_taxes, sort)
 
         # Calculate pagination
         total_count = len(all_taxes)

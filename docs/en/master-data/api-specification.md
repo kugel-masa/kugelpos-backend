@@ -167,9 +167,9 @@ the one in the security credentials.
 
 | Parameter | Type | Required | Default | Description |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -543,9 +543,9 @@ the one in the security credentials.
 
 | Parameter | Type | Required | Default | Description |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -1661,9 +1661,9 @@ the one in the security credentials.
 
 | Parameter | Type | Required | Default | Description |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -2122,9 +2122,9 @@ the one in the security credentials.
 
 | Parameter | Type | Required | Default | Description |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -2859,11 +2859,11 @@ the one in the security credentials.
 
 | Parameter | Type | Required | Default | Description |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 20 | - |
-| `page` | integer | No | 1 | - |
+| `limit` | integer | No | 20 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
 | `promotionType` | string | No | - | - |
 | `isActive` | string | No | - | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -3404,9 +3404,9 @@ the one in the security credentials.
 
 | Parameter | Type | Required | Default | Description |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -3869,9 +3869,9 @@ the one in the security credentials.
 
 | Parameter | Type | Required | Default | Description |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -4022,9 +4022,9 @@ the one in the security credentials.
 
 | Parameter | Type | Required | Default | Description |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -4468,9 +4468,9 @@ the one in the security credentials.
 
 | Parameter | Type | Required | Default | Description |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 

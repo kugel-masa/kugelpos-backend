@@ -9,6 +9,7 @@ tenants and stores in the Terminal service.
 
 from logging import getLogger
 
+from kugel_common.schemas.pagination import PaginatedResult
 from app.models.repositories.tenant_info_repository import TenantInfoRepository
 from app.models.documents.tenant_info_document import TenantInfoDocument, StoreInfo
 from app.enums.store_status import StoreStatus
@@ -171,7 +172,9 @@ class TenantService:
             message = f"Cannot add store info: tenant_id->{self.tenant_id}"
             raise TenantUpdateException(message=message, logger=logger, original_exception=e) from e
 
-    async def get_stores_async(self, limit: int, page: int, sort: list[tuple[str, int]]) -> list[StoreInfo]:
+    async def get_stores_async(
+        self, limit: int, page: int, sort: list[tuple[str, int]]
+    ) -> PaginatedResult[StoreInfo]:
         """
         Get a paginated list of stores for the tenant
 
@@ -181,7 +184,7 @@ class TenantService:
             sort: List of tuples containing field name and sort direction (1 for asc, -1 for desc)
 
         Returns:
-            list[StoreInfo]: List of store information
+            PaginatedResult[StoreInfo]: The page's stores, and the total in the metadata
 
         Raises:
             TenantNotFoundException: If the tenant is not found

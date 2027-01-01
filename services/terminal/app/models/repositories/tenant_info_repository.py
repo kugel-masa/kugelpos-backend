@@ -19,6 +19,9 @@ from kugel_common.exceptions import (
     CannotDeleteException,
     AlreadyExistException,
 )
+from kugel_common.schemas.base_schemas import Metadata
+from kugel_common.schemas.pagination import PaginatedResult
+from kugel_common.utils.list_query import sort_in_memory
 from kugel_common.utils.misc import get_app_time
 
 from app.config.settings import settings
@@ -186,9 +189,13 @@ class TenantInfoRepository(AbstractRepository[TenantInfoDocument]):
             raise UpdateNotWorkException(message, self.collection_name, search_dict, logger)
         return tenant_doc
 
-    async def get_stores_async(self, limit: int, page: int, sort: list[tuple[str, int]]) -> list[StoreInfo]:
+    async def get_stores_async(self, limit: int, page: int, sort: list[tuple[str, int]]) -> PaginatedResult[StoreInfo]:
         """
-        Get a list of stores for the tenant with sorting options
+        Get one page of the tenant's stores
+
+        The stores are one array in the tenant's document, so they are sorted
+        and cut here. ``limit`` and ``page`` were accepted and ignored before
+        (issue #305).
 
         Args:
             limit: Maximum number of results to return per page
@@ -196,7 +203,7 @@ class TenantInfoRepository(AbstractRepository[TenantInfoDocument]):
             sort: List of tuples containing field name and sort direction (1 for asc, -1 for desc)
 
         Returns:
-            List of store information objects
+            The page's stores, and the total in the metadata
 
         Raises:
             NotFoundException: If the tenant is not found
@@ -208,12 +215,18 @@ class TenantInfoRepository(AbstractRepository[TenantInfoDocument]):
             message = f"Tenant Info Not found. tenant_id->{self.tenant_id}"
             raise NotFoundException(message, self.collection_name, search_dict, logger)
 
-        if sort:
-            for field, order in reversed(sort):
-                reverse = order == -1
-                tenant_doc.stores.sort(key=lambda x: getattr(x, field), reverse=reverse)
-
-        return tenant_doc.stores
+        stores = sort_in_memory(tenant_doc.stores, sort)
+        skip = (page - 1) * limit
+        return PaginatedResult(
+            metadata=Metadata(
+                total=len(stores),
+                page=page,
+                limit=limit,
+                sort=", ".join(f"{field}:{order}" for field, order in sort or [] if field != "_id"),
+                filter=search_dict,
+            ),
+            data=stores[skip : skip + limit],
+        )
 
     async def get_store_async(self, store_code: str) -> StoreInfo:
         """

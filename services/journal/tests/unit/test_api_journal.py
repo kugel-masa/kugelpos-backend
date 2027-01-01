@@ -192,7 +192,7 @@ class TestParseSort:
 
     def test_custom_sort(self):
         result = parse_sort(sort="amount:-1,receipt_no:1")
-        assert result == [("amount", -1), ("receipt_no", 1)]
+        assert result == [("amount", -1), ("receipt_no", 1), ("_id", 1)]
 
 
 # ---------------------------------------------------------------------------

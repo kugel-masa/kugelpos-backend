@@ -2250,9 +2250,13 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Records per page, 1 to 1000",
               "default": 100,
               "title": "Limit"
-            }
+            },
+            "description": "Records per page, 1 to 1000"
           },
           {
             "name": "page",
@@ -2260,9 +2264,12 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "minimum": 1,
+              "description": "Page number, from 1",
               "default": 1,
               "title": "Page"
-            }
+            },
+            "description": "Page number, from 1"
           },
           {
             "name": "include_cancelled",
@@ -2279,11 +2286,19 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "description": "?sort=field1:1,field2:-1",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: transaction_no, transaction_type, business_date, open_counter, business_counter, receipt_no, receipt_counter, generate_date_time, terminal_no, store_code, cart_id, created_at, updated_at",
               "title": "Sort"
             },
-            "description": "?sort=field1:1,field2:-1"
+            "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: transaction_no, transaction_type, business_date, open_counter, business_counter, receipt_no, receipt_counter, generate_date_time, terminal_no, store_code, cart_id, created_at, updated_at"
           },
           {
             "name": "terminal_id",
@@ -5335,7 +5350,7 @@
         "flows": {
           "password": {
             "scopes": {},
-            "tokenUrl": "http://account:8000/api/v1/accounts/token"
+            "tokenUrl": "http://localhost:8000/api/v1/accounts/token"
           }
         }
       }
