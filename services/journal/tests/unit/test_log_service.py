@@ -11,6 +11,8 @@ from app.models.repositories.tranlog_repository import TranlogRepository
 from app.models.repositories.cash_in_out_log_repository import CashInOutLogRepository
 from app.models.repositories.open_close_log_repository import OpenCloseLogRepository
 from app.services.journal_service import JournalService
+from app.models.documents.cash_in_out_log import CashInOutLog
+from app.models.documents.open_close_log import OpenCloseLog
 
 
 class TestLogService:
@@ -333,8 +335,6 @@ class TestLogService:
         assert journal_call_args["transaction_type"] == expected_type
 
 
-from app.models.documents.cash_in_out_log import CashInOutLog
-from app.models.documents.open_close_log import OpenCloseLog
 
 
 class TestLogServiceCashlog:

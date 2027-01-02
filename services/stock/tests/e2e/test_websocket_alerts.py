@@ -84,7 +84,7 @@ async def test_websocket_reorder_alert(http_client: AsyncClient, test_auth_heade
         # Skip any initial alerts that were sent on connection
         while True:
             try:
-                msg = await asyncio.wait_for(websocket.recv(), timeout=0.5)
+                await asyncio.wait_for(websocket.recv(), timeout=0.5)
                 # Continue reading until we get a timeout (no more initial messages)
             except asyncio.TimeoutError:
                 break
@@ -353,7 +353,7 @@ async def test_websocket_multiple_clients(http_client: AsyncClient, test_auth_he
         for ws in [ws1, ws2]:
             while True:
                 try:
-                    message = await asyncio.wait_for(ws.recv(), timeout=0.5)
+                    await asyncio.wait_for(ws.recv(), timeout=0.5)
                 except asyncio.TimeoutError:
                     break
 
@@ -413,7 +413,7 @@ async def test_websocket_unauthorized_connection(websocket_base_url: str):
     uri = f"{websocket_base_url}/api/v1/ws/{tenant_id}/{test_store_code}"
 
     try:
-        async with websockets.connect(uri) as websocket:
+        async with websockets.connect(uri):
             # Connection should be closed by server with policy violation
             pass
     except websockets.exceptions.ConnectionClosedError as e:
@@ -427,7 +427,7 @@ async def test_websocket_unauthorized_connection(websocket_base_url: str):
     uri = f"{websocket_base_url}/api/v1/ws/{tenant_id}/{test_store_code}?token=invalid_token"
 
     try:
-        async with websockets.connect(uri) as websocket:
+        async with websockets.connect(uri):
             # Connection should be closed by server with policy violation
             pass
     except websockets.exceptions.ConnectionClosedError as e:

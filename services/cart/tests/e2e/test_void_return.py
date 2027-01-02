@@ -119,9 +119,6 @@ async def test_duplicate_void_prevention(http_client: AsyncClient):
     res = response.json()
     assert res.get("success") is True
 
-    # Get the void transaction number
-    void_transaction_no = res.get("data", {}).get("transactionNo")
-
     # Verify the void transaction doesn't have is_voided flag set
     # (void transactions themselves don't have these flags)
     assert res.get("data", {}).get("status", {}).get("isVoided") is False
@@ -177,9 +174,6 @@ async def test_duplicate_return_prevention(http_client: AsyncClient):
     assert response.status_code == status.HTTP_200_OK
     res = response.json()
     assert res.get("success") is True
-
-    # Get the return transaction number
-    return_transaction_no = res.get("data", {}).get("transactionNo")
 
     # Second return attempt on the same original transaction - should fail
     response = await http_client.post(

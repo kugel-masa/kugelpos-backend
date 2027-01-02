@@ -130,7 +130,7 @@ class TestTransactionStatusRepository:
         repo.get_one_async = AsyncMock(side_effect=[existing, updated])
         repo.update_one_async = AsyncMock(return_value=True)
 
-        result = await repo.mark_as_voided_async(
+        await repo.mark_as_voided_async(
             tenant_id="T001",
             store_code="S001",
             terminal_no=1,
@@ -194,7 +194,7 @@ class TestTransactionStatusRepository:
         repo.get_one_async = AsyncMock(side_effect=[existing, updated])
         repo.update_one_async = AsyncMock(return_value=True)
 
-        result = await repo.mark_as_refunded_async(
+        await repo.mark_as_refunded_async(
             tenant_id="T001",
             store_code="S001",
             terminal_no=1,
@@ -279,7 +279,7 @@ class TestTransactionStatusRepository:
         repo.get_one_async = AsyncMock(side_effect=[existing, updated])
         repo.update_one_async = AsyncMock(return_value=True)
 
-        result = await repo.reset_refund_status_async(
+        await repo.reset_refund_status_async(
             tenant_id="T001", store_code="S001", terminal_no=1, transaction_no=100
         )
 

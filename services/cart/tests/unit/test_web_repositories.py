@@ -15,6 +15,7 @@ import pytest
 from kugel_common.models.documents.terminal_info_document import TerminalInfoDocument
 from kugel_common.models.documents.staff_master_document import StaffMasterDocument
 from kugel_common.exceptions import RepositoryException, NotFoundException
+from kugel_common.utils.cache.in_memory_cache_backend import InMemoryCacheBackend
 
 
 from app.models.repositories.item_master_web_repository import ItemMasterWebRepository
@@ -48,9 +49,6 @@ def _make_terminal_info(**overrides) -> TerminalInfoDocument:
 # and verified in test_abstract_master_data_repository.py. The tests below
 # focus on what the Web subclass is uniquely responsible for: building the
 # upstream URL/auth correctly and mapping responses & errors.
-
-from kugel_common.utils.cache.in_memory_cache_backend import InMemoryCacheBackend
-
 
 def _make_item_web_repo(**overrides):
     terminal = overrides.pop("terminal_info", _make_terminal_info())

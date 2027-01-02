@@ -4,9 +4,6 @@ from logging import getLogger
 import copy
 import math
 
-# Get logger instance
-logger = getLogger(__name__)
-
 from app.config.settings import settings
 from kugel_common.models.documents.terminal_info_document import TerminalInfoDocument
 from kugel_common.utils.log_utils import describe_exception
@@ -77,6 +74,8 @@ from app.services.strategies.sales_promo.abstract_sales_promo import AbstractSal
 from app.services.tran_service import TranService
 from app.enums.cart_status import CartStatus
 from app.utils.settings import get_setting_value
+
+logger = getLogger(__name__)
 
 
 # Define CartService class

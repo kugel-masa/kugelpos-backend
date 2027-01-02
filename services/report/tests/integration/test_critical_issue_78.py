@@ -16,7 +16,6 @@ from app.models.repositories.tranlog_repository import TranlogRepository
 from app.models.repositories.cash_in_out_log_repository import CashInOutLogRepository
 from app.models.repositories.open_close_log_repository import OpenCloseLogRepository
 from app.services.report_service import ReportService
-from app.models.repositories.daily_info_document_repository import DailyInfoDocumentRepository
 from app.models.repositories.terminal_info_web_repository import TerminalInfoWebRepository
 
 
@@ -48,7 +47,6 @@ async def test_store_wide_multi_terminal_with_cartesian_product_risk(set_env_var
     tran_repo = TranlogRepository(db, os.environ.get("TENANT_ID"))
     cash_repo = CashInOutLogRepository(db, os.environ.get("TENANT_ID"))
     open_close_repo = OpenCloseLogRepository(db, os.environ.get("TENANT_ID"))
-    daily_info_repo = DailyInfoDocumentRepository(db, os.environ.get("TENANT_ID"))
     terminal_info_repo = TerminalInfoWebRepository(os.environ.get("TENANT_ID"), "STORE001")
 
     collection = db[tran_repo.collection_name]
@@ -215,7 +213,6 @@ async def test_extreme_split_payments_with_multiple_taxes(set_env_vars):
     tran_repo = TranlogRepository(db, os.environ.get("TENANT_ID"))
     cash_repo = CashInOutLogRepository(db, os.environ.get("TENANT_ID"))
     open_close_repo = OpenCloseLogRepository(db, os.environ.get("TENANT_ID"))
-    daily_info_repo = DailyInfoDocumentRepository(db, os.environ.get("TENANT_ID"))
     terminal_info_repo = TerminalInfoWebRepository(os.environ.get("TENANT_ID"), "STORE001")
 
     collection = db[tran_repo.collection_name]
@@ -381,7 +378,6 @@ async def test_payment_equals_sales_plus_tax_always(set_env_vars):
     tran_repo = TranlogRepository(db, os.environ.get("TENANT_ID"))
     cash_repo = CashInOutLogRepository(db, os.environ.get("TENANT_ID"))
     open_close_repo = OpenCloseLogRepository(db, os.environ.get("TENANT_ID"))
-    daily_info_repo = DailyInfoDocumentRepository(db, os.environ.get("TENANT_ID"))
     terminal_info_repo = TerminalInfoWebRepository(os.environ.get("TENANT_ID"), "STORE001")
 
     collection = db[tran_repo.collection_name]

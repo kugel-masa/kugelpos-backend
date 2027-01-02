@@ -2,8 +2,6 @@
 from typing import Any, Optional
 from logging import getLogger
 
-logger = getLogger(__name__)
-
 from kugel_common.exceptions import ServiceException
 from kugel_common.utils.misc import get_app_time_str
 from kugel_common.utils.http_client_helper import get_service_client, HttpClientError
@@ -24,6 +22,8 @@ from app.exceptions import (
     ReportGenerationException,
     ReportDateException,
 )
+
+logger = getLogger(__name__)
 
 
 def _refuse_half_date_range(business_date_from: str | None, business_date_to: str | None) -> None:
@@ -619,7 +619,7 @@ class ReportService:
             headers = {"Authorization": f"Bearer {service_token}"}
 
             async with get_service_client("journal") as client:
-                response = await client.post(endpoint, json=journal_data, headers=headers)
+                await client.post(endpoint, json=journal_data, headers=headers)
                 logger.info(
                     f"Report sent to journal successfully: {report_type} ({report_scope}) for {store_code}/{terminal_no or 'store'} (requested by terminal {journal_terminal_no})"
                 )

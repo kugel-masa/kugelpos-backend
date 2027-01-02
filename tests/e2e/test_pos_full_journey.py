@@ -178,8 +178,6 @@ async def test_pos_full_journey(wait_for, carrying_terminal):
             json={"initial_amount": 0.0}, headers=signed_in_headers,
         )
         assert resp.status_code == 200, resp.text
-        opened_jwt = resp.headers.get("x-new-token", signed_in_jwt)
-        opened_headers = {"Authorization": f"Bearer {opened_jwt}"}
 
     # 7. Cart flow: create -> add item -> subtotal -> pay -> bill
     with _client("URL_CART") as c:

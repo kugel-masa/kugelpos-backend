@@ -1,4 +1,3 @@
-from urllib.parse import unquote
 """Unit tests split out from test_repositories.py.
 
 Shared helpers / imports preserved as-is from the original
@@ -7,6 +6,7 @@ each file under ~700 lines and lets pytest-xdist parallelise faster.
 """
 from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock, patch
+from urllib.parse import unquote
 
 import pytest
 

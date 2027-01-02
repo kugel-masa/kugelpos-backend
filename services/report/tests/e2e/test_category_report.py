@@ -329,7 +329,6 @@ async def test_category_report_format_verification(http_client):
     
     assert response.status_code == status.HTTP_200_OK
     res = response.json()
-    receipt_text = res.get("data").get("receiptText")
     
     # Verify receipt format
     journal_text = res.get("data").get("journalText")

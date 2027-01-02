@@ -4,7 +4,14 @@ from kugel_common.utils.log_utils import mask_api_key, mask_loggable
 from app.models.documents.terminal_info_document import TerminalInfoDocument
 from app.models.documents.tenant_info_document import TenantInfoDocument, StoreInfo
 from app.models.documents.open_close_log import OpenCloseLog
-from app.api.common.schemas import *
+from app.api.common.schemas import (
+    BaseStaff,
+    BaseStore,
+    BaseTenant,
+    BaseTerminal,
+    BaseTerminalCloseResponse,
+    BaseTerminalOpenResponse,
+)
 
 logger = getLogger(__name__)
 

@@ -11,7 +11,6 @@ from app.models.repositories.tranlog_repository import TranlogRepository
 from app.models.repositories.cash_in_out_log_repository import CashInOutLogRepository
 from app.models.repositories.open_close_log_repository import OpenCloseLogRepository
 from app.services.report_service import ReportService
-from app.models.repositories.daily_info_document_repository import DailyInfoDocumentRepository
 from app.models.repositories.terminal_info_web_repository import TerminalInfoWebRepository
 
 
@@ -113,7 +112,6 @@ async def test_split_payment_count_bug(set_env_vars):
     await collection.insert_one(tran1.model_dump())
 
     # Initialize service
-    daily_info_repo = DailyInfoDocumentRepository(db, os.environ.get("TENANT_ID"))
     terminal_info_repo = TerminalInfoWebRepository(os.environ.get("TENANT_ID"), test_store)
     service = ReportService(
         tran_repository=tran_repo,
@@ -270,7 +268,6 @@ async def test_sales_report_amount_bug(set_env_vars):
     await collection.insert_one(tran1.model_dump())
 
     # Initialize service
-    daily_info_repo = DailyInfoDocumentRepository(db, os.environ.get("TENANT_ID"))
     terminal_info_repo = TerminalInfoWebRepository(os.environ.get("TENANT_ID"), test_store)
     service = ReportService(
         tran_repository=tran_repo,

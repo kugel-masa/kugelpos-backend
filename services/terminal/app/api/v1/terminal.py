@@ -12,7 +12,23 @@ from kugel_common.status_codes import StatusCodes
 from kugel_common.utils.terminal_auth import create_terminal_token
 from kugel_common.utils.log_utils import mask_loggable
 from app.api.v1.schemas_transformer import SchemasTransformerV1
-from app.api.v1.schemas import *
+from app.api.v1.schemas import (
+    CashInOutRequest,
+    CashInOutResponse,
+    DeliveryStatusUpdateRequest,
+    DeliveryStatusUpdateResponse,
+    Terminal,
+    TerminalClosePreviewResponse,
+    TerminalCloseRequest,
+    TerminalCloseResponse,
+    TerminalCreateRequest,
+    TerminalDeleteResponse,
+    TerminalOpenRequest,
+    TerminalOpenResponse,
+    TerminalSignInRequest,
+    TerminalUpdateRequest,
+    UpdateFunctionModeRequest,
+)
 from app.dependencies.get_terminal_service import (
     get_terminal_service_async,
     parse_sort,

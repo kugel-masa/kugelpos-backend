@@ -19,7 +19,6 @@ class TestJournalIntegration:
         mock_tran_repo = AsyncMock()
         mock_cash_repo = AsyncMock()
         mock_open_close_repo = AsyncMock()
-        mock_daily_info_repo = AsyncMock()
         mock_terminal_repo = AsyncMock()
 
         mock_tran_repo.tenant_id = "tenant123"
@@ -95,7 +94,6 @@ class TestJournalIntegration:
         mock_tran_repo = AsyncMock()
         mock_cash_repo = AsyncMock()
         mock_open_close_repo = AsyncMock()
-        mock_daily_info_repo = AsyncMock()
         mock_terminal_repo = AsyncMock()
 
         mock_tran_repo.tenant_id = "tenant123"
@@ -170,7 +168,6 @@ class TestJournalIntegration:
         mock_tran_repo = AsyncMock()
         mock_cash_repo = AsyncMock()
         mock_open_close_repo = AsyncMock()
-        mock_daily_info_repo = AsyncMock()
         mock_terminal_repo = AsyncMock()
 
         mock_tran_repo.tenant_id = "tenant123"
@@ -220,7 +217,6 @@ class TestJournalIntegration:
         mock_tran_repo = AsyncMock()
         mock_cash_repo = AsyncMock()
         mock_open_close_repo = AsyncMock()
-        mock_daily_info_repo = AsyncMock()
         mock_terminal_repo = AsyncMock()
 
         mock_tran_repo.tenant_id = "tenant123"
@@ -273,7 +269,6 @@ class TestJournalIntegration:
         mock_tran_repo = AsyncMock()
         mock_cash_repo = AsyncMock()
         mock_open_close_repo = AsyncMock()
-        mock_daily_info_repo = AsyncMock()
         mock_terminal_repo = AsyncMock()
 
         mock_tran_repo.tenant_id = "tenant123"
@@ -314,13 +309,11 @@ class TestJournalIntegration:
         mock_tran_repo = AsyncMock()
         mock_cash_repo = AsyncMock()
         mock_open_close_repo = AsyncMock()
-        mock_daily_info_repo = AsyncMock()
         mock_terminal_repo = AsyncMock()
 
         mock_tran_repo.tenant_id = "tenant123"
 
-        # Mock plugin manager and report maker
-        mock_plugin_manager = MagicMock()
+        # Mock report maker
         mock_report_maker = AsyncMock()
         mock_report_data = MagicMock()
         mock_report_data.receipt_text = "Test Receipt"
@@ -363,12 +356,11 @@ class TestJournalIntegration:
         mock_tran_repo = AsyncMock()
         mock_cash_repo = AsyncMock()
         mock_open_close_repo = AsyncMock()
-        mock_daily_info_repo = AsyncMock()
         mock_terminal_repo = AsyncMock()
 
         mock_tran_repo.tenant_id = "tenant123"
 
-        # Mock plugin manager and report maker
+        # Mock report maker
         mock_report_maker = AsyncMock()
         mock_report_data = MagicMock()
         mock_report_data.receipt_text = "Test Receipt"

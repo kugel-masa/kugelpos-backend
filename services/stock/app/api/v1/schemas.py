@@ -4,7 +4,8 @@ from datetime import datetime
 from pydantic import Field, ConfigDict
 
 from app.enums.update_type import UpdateType
-from app.api.common.schemas import *
+from app.api.common.schemas import BaseSchemaModel, BaseTenantCreateRequest, BaseTenantCreateResponse
+from kugel_common.utils.misc import to_lower_camel
 
 
 # Request schemas

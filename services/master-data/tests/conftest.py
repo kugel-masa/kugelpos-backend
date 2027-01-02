@@ -1,4 +1,6 @@
 # Copyright 2025 masa@kugel
+# The environment and logging are set up before the other imports, which read them on import.
+# ruff: noqa: E402
 import logging
 import logging.config
 import os

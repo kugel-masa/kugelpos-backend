@@ -11,6 +11,9 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+
+# The environment and logging are set up before the other imports, which read them on import.
+# ruff: noqa: E402
 """
 Top-level conftest for account service tests.
 

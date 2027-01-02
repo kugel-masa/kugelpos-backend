@@ -66,7 +66,7 @@ class TestCategoryMasterService:
     @pytest.mark.asyncio
     async def test_get_categories(self, service, repo):
         repo.get_category_by_filter_async.return_value = []
-        result = await service.get_categories_async(limit=10, page=1, sort=[])
+        await service.get_categories_async(limit=10, page=1, sort=[])
         repo.get_category_by_filter_async.assert_called_once()
 
     @pytest.mark.asyncio

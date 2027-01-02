@@ -3,7 +3,13 @@ from kugel_common.models.documents.base_tranlog import BaseTransaction
 
 from app.api.common.schemas import BaseTranResponse
 from app.api.common.schemas_transformer import SchemasTransformer
-from app.api.v1.schemas import *
+from app.api.v1.schemas import (
+    CategoryReportResponse,
+    ItemReportResponse,
+    PaymentReportResponse,
+    PromotionReportResponse,
+    SalesReportResponse,
+)
 from app.models.documents.sales_report_document import SalesReportDocument
 from app.models.documents.category_report_document import CategoryReportDocument
 from app.models.documents.item_report_document import ItemReportDocument

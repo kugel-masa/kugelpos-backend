@@ -21,7 +21,6 @@ from kugel_common.models.documents.base_tranlog import BaseTransaction
 from app.models.repositories.tranlog_repository import TranlogRepository
 from app.models.repositories.cash_in_out_log_repository import CashInOutLogRepository
 from app.models.repositories.open_close_log_repository import OpenCloseLogRepository
-from app.models.repositories.daily_info_document_repository import DailyInfoDocumentRepository
 from app.models.repositories.terminal_info_web_repository import TerminalInfoWebRepository
 
 
@@ -48,7 +47,6 @@ async def test_internal_tax_not_deducted_from_sales_net(set_env_vars):
     tran_repo = TranlogRepository(db, tenant_id)
     cash_repo = CashInOutLogRepository(db, tenant_id)
     open_close_repo = OpenCloseLogRepository(db, tenant_id)
-    daily_info_repo = DailyInfoDocumentRepository(db, tenant_id)
     terminal_info_repo = TerminalInfoWebRepository(tenant_id, "TEST_ISSUE90")
 
     collection = db[tran_repo.collection_name]
@@ -167,8 +165,6 @@ async def test_internal_tax_not_deducted_from_sales_net(set_env_vars):
     expected_sales_gross = 1100.0
     expected_returns = 0.0
     expected_discounts = 0.0
-    expected_internal_tax = 100.0
-    expected_external_tax = 0.0
     expected_total_tax = 100.0
 
     # Expected sales_net (tax-exclusive):
@@ -233,7 +229,6 @@ async def test_mixed_tax_scenario(set_env_vars):
     tran_repo = TranlogRepository(db, tenant_id)
     cash_repo = CashInOutLogRepository(db, tenant_id)
     open_close_repo = OpenCloseLogRepository(db, tenant_id)
-    daily_info_repo = DailyInfoDocumentRepository(db, tenant_id)
     terminal_info_repo = TerminalInfoWebRepository(tenant_id, "TEST_ISSUE90")
 
     collection = db[tran_repo.collection_name]
@@ -362,7 +357,6 @@ async def test_mixed_tax_scenario(set_env_vars):
     print(f"純売上 (sales_net): {report.sales_net.amount}円")
 
     expected_sales_gross = 2200.0
-    expected_total_tax = 200.0  # 100 external + 100 internal
     expected_sales_net = 2000.0  # 2200 - 200
 
     assert report.sales_gross.amount == expected_sales_gross
@@ -401,7 +395,6 @@ async def test_internal_tax_with_return(set_env_vars):
     tran_repo = TranlogRepository(db, tenant_id)
     cash_repo = CashInOutLogRepository(db, tenant_id)
     open_close_repo = OpenCloseLogRepository(db, tenant_id)
-    daily_info_repo = DailyInfoDocumentRepository(db, tenant_id)
     terminal_info_repo = TerminalInfoWebRepository(tenant_id, "TEST_ISSUE90")
 
     collection = db[tran_repo.collection_name]
@@ -599,7 +592,6 @@ async def test_multiple_internal_tax_rates(set_env_vars):
     tran_repo = TranlogRepository(db, tenant_id)
     cash_repo = CashInOutLogRepository(db, tenant_id)
     open_close_repo = OpenCloseLogRepository(db, tenant_id)
-    daily_info_repo = DailyInfoDocumentRepository(db, tenant_id)
     terminal_info_repo = TerminalInfoWebRepository(tenant_id, "TEST_ISSUE90")
 
     collection = db[tran_repo.collection_name]
@@ -722,7 +714,6 @@ async def test_multiple_internal_tax_rates(set_env_vars):
     print(f"純売上 (sales_net): {report.sales_net.amount}円")
 
     expected_sales_gross = 2180.0
-    expected_total_tax = 180.0  # 80 + 100
     expected_sales_net = 2000.0  # 2180 - 180
 
     assert report.sales_gross.amount == expected_sales_gross

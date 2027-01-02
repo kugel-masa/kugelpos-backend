@@ -202,7 +202,7 @@ class TestTerminalServiceList:
         svc, repos = make_service()
         repos["terminal_info_repo"].get_terminal_info_list_async.return_value = [make_terminal()]
 
-        result = await svc.get_terminal_info_list_async(limit=10, page=1, sort=[], store_code="S001")
+        await svc.get_terminal_info_list_async(limit=10, page=1, sort=[], store_code="S001")
 
         repos["terminal_info_repo"].get_terminal_info_list_async.assert_called_once_with(
             limit=10, page=1, sort=[], store_code="S001"

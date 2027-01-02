@@ -10,7 +10,6 @@ from app.models.repositories.tranlog_repository import TranlogRepository
 from app.models.repositories.cash_in_out_log_repository import CashInOutLogRepository
 from app.models.repositories.open_close_log_repository import OpenCloseLogRepository
 from app.services.report_service import ReportService
-from app.models.repositories.daily_info_document_repository import DailyInfoDocumentRepository
 from app.models.repositories.terminal_info_web_repository import TerminalInfoWebRepository
 
 
@@ -38,7 +37,6 @@ async def test_return_transaction_basic(set_env_vars):
     tran_repo = TranlogRepository(db, os.environ.get("TENANT_ID"))
     cash_repo = CashInOutLogRepository(db, os.environ.get("TENANT_ID"))
     open_close_repo = OpenCloseLogRepository(db, os.environ.get("TENANT_ID"))
-    daily_info_repo = DailyInfoDocumentRepository(db, os.environ.get("TENANT_ID"))
     terminal_info_repo = TerminalInfoWebRepository(db, os.environ.get("TENANT_ID"))
 
     collection = db[tran_repo.collection_name]
@@ -170,7 +168,6 @@ async def test_return_exceeds_sales(set_env_vars):
     tran_repo = TranlogRepository(db, os.environ.get("TENANT_ID"))
     cash_repo = CashInOutLogRepository(db, os.environ.get("TENANT_ID"))
     open_close_repo = OpenCloseLogRepository(db, os.environ.get("TENANT_ID"))
-    daily_info_repo = DailyInfoDocumentRepository(db, os.environ.get("TENANT_ID"))
     terminal_info_repo = TerminalInfoWebRepository(db, os.environ.get("TENANT_ID"))
 
     collection = db[tran_repo.collection_name]
@@ -297,7 +294,6 @@ async def test_multiple_returns_same_day(set_env_vars):
     tran_repo = TranlogRepository(db, os.environ.get("TENANT_ID"))
     cash_repo = CashInOutLogRepository(db, os.environ.get("TENANT_ID"))
     open_close_repo = OpenCloseLogRepository(db, os.environ.get("TENANT_ID"))
-    daily_info_repo = DailyInfoDocumentRepository(db, os.environ.get("TENANT_ID"))
     terminal_info_repo = TerminalInfoWebRepository(db, os.environ.get("TENANT_ID"))
 
     collection = db[tran_repo.collection_name]

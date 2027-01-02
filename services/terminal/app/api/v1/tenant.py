@@ -20,7 +20,16 @@ from kugel_common.security import bind_store_filter, oauth2_scheme
 from app.database import database_setup
 from app.config.settings import settings
 from app.api.v1.schemas_transformer import SchemasTransformerV1
-from app.api.v1.schemas import *
+from app.api.v1.schemas import (
+    Store,
+    StoreCreateRequest,
+    StoreDeleteResponse,
+    StoreUpdateRequest,
+    Tenant,
+    TenantCreateRequest,
+    TenantDeleteResponse,
+    TenantUpdateRequest,
+)
 from app.dependencies.get_tenant_service import (
     get_tenant_service_async,
     parse_sort_stores as parse_sort,

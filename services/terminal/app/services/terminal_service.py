@@ -259,7 +259,7 @@ class TerminalService:
             raise TerminalNotFoundException(message=message, logger=logger)
 
         update_dict = {"description": description}
-        result = await self.terminal_info_repo.update_terminal_info_async(self.terminal_id, update_dict)
+        await self.terminal_info_repo.update_terminal_info_async(self.terminal_id, update_dict)
         return await self.terminal_info_repo.get_terminal_info_by_id_async(self.terminal_id)
 
     async def update_terminal_function_mode_async(self, function_mode: str) -> TerminalInfoDocument:
@@ -290,7 +290,7 @@ class TerminalService:
             raise TerminalStatusException(message=error_message, logger=logger)
 
         update_dict = {"function_mode": function_mode}
-        result = await self.terminal_info_repo.update_terminal_info_async(self.terminal_id, update_dict)
+        await self.terminal_info_repo.update_terminal_info_async(self.terminal_id, update_dict)
         return await self.terminal_info_repo.get_terminal_info_by_id_async(self.terminal_id)
 
     async def __check_terminal_status(self, function_mode: str) -> str:
@@ -395,7 +395,7 @@ class TerminalService:
             ) from e
         terminal.staff = staff
 
-        result = await self.terminal_info_repo.replace_terminal_info_async(self.terminal_id, terminal)
+        await self.terminal_info_repo.replace_terminal_info_async(self.terminal_id, terminal)
         return await self.terminal_info_repo.get_terminal_info_by_id_async(self.terminal_id)
 
     async def sign_out_terminal_async(self) -> tuple[TerminalInfoDocument, Optional[str]]:
@@ -428,7 +428,7 @@ class TerminalService:
         # remove staff info
         terminal.staff = None
 
-        result = await self.terminal_info_repo.replace_terminal_info_async(self.terminal_id, terminal)
+        await self.terminal_info_repo.replace_terminal_info_async(self.terminal_id, terminal)
         updated = await self.terminal_info_repo.get_terminal_info_by_id_async(self.terminal_id)
         return updated, previous_staff_id
 

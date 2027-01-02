@@ -12,6 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # setup logging 
+
+# Logging is set up before the other imports.
+# ruff: noqa: E402
 import logging
 import logging.config
 logging.config.fileConfig("app/logging.conf")
