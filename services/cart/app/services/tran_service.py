@@ -319,6 +319,7 @@ class TranService:
             raise InternalErrorException(message, logger, e) from e
         tranlog.receipt_text = print_data.receipt_text
         tranlog.journal_text = print_data.journal_text
+        tranlog.receipts = print_data.receipts
 
         logger.debug(f"TranService.create_tranlog: tranlog->{tranlog}")
 
@@ -936,6 +937,7 @@ class TranService:
             raise InternalErrorException(message, logger, e) from e
         tran.receipt_text = print_data.receipt_text
         tran.journal_text = print_data.journal_text
+        tran.receipts = print_data.receipts
 
         # set event_id for tranlog
         event_id = str(uuid.uuid4())
@@ -1261,6 +1263,7 @@ class TranService:
         print_data = self.receipt_data_strategy.make_receipt_data(tran)
         tran.receipt_text = print_data.receipt_text
         tran.journal_text = print_data.journal_text
+        tran.receipts = print_data.receipts
 
         # set event_id for tranlog
         event_id = str(uuid.uuid4())
@@ -1496,6 +1499,7 @@ class TranService:
         cart.staff = tranlog.staff
         cart.receipt_text = tranlog.receipt_text
         cart.journal_text = tranlog.journal_text
+        cart.receipts = tranlog.receipts
         return tranlog
 
     async def __recover_concurrent_finalize(self, tranlog: BaseTransaction) -> BaseTransaction:

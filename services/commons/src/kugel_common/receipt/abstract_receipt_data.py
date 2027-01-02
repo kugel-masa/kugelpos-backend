@@ -19,7 +19,7 @@ import json
 import locale
 
 import wcwidth
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, model_validator
 
 from kugel_common.receipt.print_document_model import (
     Column,
@@ -30,6 +30,7 @@ from kugel_common.receipt.print_document_model import (
     TextElement,
 )
 from kugel_common.receipt.receipt_data_model import Line, Page
+from kugel_common.receipt.receipt_document import CUSTOMER, ReceiptDocument, receipts_from_text
 from kugel_common.utils.text_helper import TextHelper
 
 logger = getLogger(__name__)
@@ -40,10 +41,21 @@ T = TypeVar("T", bound=BaseModel)
 class ReceiptData(BaseModel):
     """Result of a receipt strategy: ``receipt_text`` holds the device-agnostic
     print document serialized as a JSON string; ``journal_text`` is the
-    plain-text electronic journal."""
+    plain-text electronic journal. ``receipts`` is the list of documents to
+    print (issue #207): the customer's first, with the content ``receipt_text``
+    holds. A strategy that gives no list prints that one document."""
 
     receipt_text: str
     journal_text: str
+    receipts: list[ReceiptDocument] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _customer_document_first(self):
+        if not self.receipts:
+            self.receipts = receipts_from_text(self.receipt_text)
+        elif self.receipts[0].type != CUSTOMER or self.receipts[0].content != self.receipt_text:
+            raise ValueError("receipts must start with the customer's document, whose content is receipt_text")
+        return self
 
 
 class AbstractReceiptData(ABC, Generic[T]):

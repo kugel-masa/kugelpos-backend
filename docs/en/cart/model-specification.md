@@ -47,6 +47,7 @@ Document storing state machine-managed active shopping carts.
 | masters | ReferenceMasters | - | Master data cache |
 | receipt_text | string | - | Receipt text |
 | journal_text | string | - | Journal text |
+| receipts | array[ReceiptDocument] | - | Documents to print, the customer's first; see [Documents to Print](../commons/common-function-spec.md#documents-to-print-receipt_documentpy) |
 | seq | integer | - | Per-open-session transaction sequence; 0 until the first finalize (#156) |
 | revision | integer | - | Monotonic cart revision, incremented once per issued snapshot (#165) |
 | carry_snapshot | boolean | - | Which way the client opened this cart (#192); see below |

@@ -27,6 +27,8 @@ from app.exceptions import (
     ReturnTenderNotAllowedException,
 )
 from kugel_common.enums import TransactionType
+from kugel_common.receipt.abstract_receipt_data import ReceiptData
+from kugel_common.receipt.receipt_document import ReceiptDocument
 from kugel_common.models.documents.base_tranlog import BaseTransaction
 
 
@@ -377,6 +379,7 @@ class TestVoidAsync:
         svc = _make_tran_service()
         tran = _make_base_transaction(transaction_type=TransactionType.ReturnSales.value, transaction_no=7)
         tran.user = None
+        tran.receipts = [ReceiptDocument(content="the original")]
         svc.transaction_status_repo.get_status_by_transaction_async = AsyncMock(return_value=None)
         pay_doc = MagicMock(
             payment_code="01", description="Cash", can_deposit_over=False, can_change=False,
@@ -385,7 +388,7 @@ class TestVoidAsync:
         svc.payment_master_repo.get_payment_by_code_async = AsyncMock(return_value=pay_doc)
         svc._resolve_carried_finalize = AsyncMock(return_value=("void-cart", 8, 300, "2025-01-01T13:00:00", None))
         svc.receipt_data_strategy = MagicMock()
-        svc.receipt_data_strategy.make_receipt_data.return_value = MagicMock(receipt_text="r", journal_text="j")
+        svc.receipt_data_strategy.make_receipt_data.return_value = ReceiptData(receipt_text="r", journal_text="j")
         svc.tranlog_repository.start_transaction = AsyncMock()
         svc.tranlog_repository.commit_transaction = AsyncMock()
         svc.tranlog_repository.create_tranlog_async = AsyncMock(side_effect=lambda t: t)
@@ -413,6 +416,8 @@ class TestVoidAsync:
         svc.transaction_status_repo.reset_refund_status_async.assert_awaited_once_with(
             tenant_id="test_tenant", store_code="S0009", terminal_no=3, transaction_no=42, business_counter=5
         )
+        # The void's own document, not the one the original printed (issue #207)
+        assert tran.receipts == [ReceiptDocument(content="r", format="text")]
 
 
 class TestVoidIgnoresTheRefundSettings:
@@ -430,7 +435,7 @@ class TestVoidIgnoresTheRefundSettings:
         )
         svc._resolve_carried_finalize = AsyncMock(return_value=("void-cart", 8, 300, "2025-01-01T13:00:00", None))
         svc.receipt_data_strategy = MagicMock()
-        svc.receipt_data_strategy.make_receipt_data.return_value = MagicMock(receipt_text="r", journal_text="j")
+        svc.receipt_data_strategy.make_receipt_data.return_value = ReceiptData(receipt_text="r", journal_text="j")
         svc.tranlog_repository.start_transaction = AsyncMock()
         svc.tranlog_repository.commit_transaction = AsyncMock()
         svc.tranlog_repository.create_tranlog_async = AsyncMock(side_effect=lambda t: t)
@@ -786,7 +791,7 @@ class TestVoidAndReturnCarryNoStamp:
 
         def receipt(t):
             printed["stamp"] = (t.sales.is_stamp_duty_applied, t.sales.stamp_duty_amount)
-            return MagicMock(receipt_text="r", journal_text="j")
+            return ReceiptData(receipt_text="r", journal_text="j")
 
         svc.receipt_data_strategy.make_receipt_data.side_effect = receipt
         svc.tranlog_repository.start_transaction = AsyncMock()

@@ -155,7 +155,7 @@
 - `taxes`: 税金集計リスト
 - `payments`: 決済集計リスト。各行に `payment_code` とサブコード別の内訳 `variants`（`variant_code`・`variant_name`・`amount`・`count`）を持つ（issue #311）
 - `cash`: 現金入出金サマリー
-- `receipt_text`, `journal_text`: フォーマット済みテキスト
+- `receipt_text`, `journal_text`: フォーマット済みテキスト。API の応答には、`receipt_text` から作る `receipts` も入る（[印刷する文書の一覧](../commons/common-function-spec.md#印刷する文書の一覧-receipt_documentpy)）
 
 ## インデックス定義
 

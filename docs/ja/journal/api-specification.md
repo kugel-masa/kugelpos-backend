@@ -161,7 +161,7 @@ generate_date_time_from と generate_date_time_to には YYYYMMDDTHHMMSS（例: 
 
 **レスポンス:**
 
-**dataフィールド:** `array[JournalSchema]`
+**dataフィールド:** `array[JournalResponse]`
 
 | フィールド | 型 | 必須 | 説明 |
 |------------|------|------|------|
@@ -183,6 +183,7 @@ generate_date_time_from と generate_date_time_to には YYYYMMDDTHHMMSS（例: 
 | `content` | string | No | delete in future |
 | `journalText` | string | Yes | journal text |
 | `receiptText` | string | Yes | receipt text |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 
 **レスポンス例:**
 ```json

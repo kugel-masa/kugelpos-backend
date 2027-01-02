@@ -49,6 +49,7 @@
 | masters | ReferenceMasters | - | マスターデータキャッシュ |
 | receipt_text | string | - | レシートテキスト |
 | journal_text | string | - | ジャーナルテキスト |
+| receipts | array[ReceiptDocument] | - | 印刷する文書の一覧。1件目はお客様用。[印刷する文書の一覧](../commons/common-function-spec.md#印刷する文書の一覧-receipt_documentpy)を参照 |
 | seq | integer | - | オープンセッション内の取引連番。最初の finalize まで 0（#156） |
 | revision | integer | - | 単調増加のカートリビジョン。スナップショット発行のたびに進む（#165） |
 | carry_snapshot | boolean | - | 作成時にクライアントが宣言した経路（#192）。下記参照 |

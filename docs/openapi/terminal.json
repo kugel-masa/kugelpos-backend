@@ -4659,6 +4659,14 @@
           "journalText": {
             "type": "string",
             "title": "Journaltext"
+          },
+          "receipts": {
+            "items": {
+              "$ref": "#/components/schemas/ReceiptDocumentSchema"
+            },
+            "type": "array",
+            "title": "Receipts",
+            "description": "Documents to print, the customer's first"
           }
         },
         "type": "object",
@@ -4908,6 +4916,61 @@
         ],
         "title": "Metadata",
         "description": "Metadata Model\n\nRepresents metadata for paginated API responses.\nIncludes total count, current page, items per page, sort criteria,\nand filter conditions."
+      },
+      "ReceiptDocumentSchema": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type",
+            "description": "Who the document is for",
+            "default": "customer"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content",
+            "description": "The document: a print document as JSON, or plain text; see format"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "json",
+              "text"
+            ],
+            "title": "Format",
+            "description": "What content holds",
+            "default": "json"
+          },
+          "printRequired": {
+            "type": "boolean",
+            "title": "Printrequired",
+            "description": "Whether to print it when it is issued",
+            "default": true
+          },
+          "printCopies": {
+            "type": "integer",
+            "title": "Printcopies",
+            "description": "Number of copies to print",
+            "default": 1
+          },
+          "printerType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printertype",
+            "description": "Which printer to use; null leaves it to the client"
+          }
+        },
+        "type": "object",
+        "required": [
+          "content"
+        ],
+        "title": "ReceiptDocumentSchema",
+        "description": "One document to print, on a sheet of paper of its own."
       },
       "Store": {
         "properties": {
@@ -5621,6 +5684,14 @@
             "type": "string",
             "title": "Journaltext"
           },
+          "receipts": {
+            "items": {
+              "$ref": "#/components/schemas/ReceiptDocumentSchema"
+            },
+            "type": "array",
+            "title": "Receipts",
+            "description": "Documents to print, the customer's first"
+          },
           "physicalAmount": {
             "anyOf": [
               {
@@ -5835,6 +5906,14 @@
           "journalText": {
             "type": "string",
             "title": "Journaltext"
+          },
+          "receipts": {
+            "items": {
+              "$ref": "#/components/schemas/ReceiptDocumentSchema"
+            },
+            "type": "array",
+            "title": "Receipts",
+            "description": "Documents to print, the customer's first"
           }
         },
         "type": "object",

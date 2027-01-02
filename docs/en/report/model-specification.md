@@ -256,6 +256,9 @@ Generic collection storing aggregated data. Stores both flash and daily reports.
 }
 ```
 
+API responses also carry `receipts`, made from `receipt_text`
+([Documents to Print](../commons/common-function-spec.md#documents-to-print-receipt_documentpy)).
+
 ## Index Definitions
 
 ### report_transactions

@@ -234,3 +234,54 @@ class TestKeywordBounds:
 
         assert response.status_code == 422, response.text
         service.get_journals_paginated_async.assert_not_awaited()
+
+
+# ---------------------------------------------------------------------------
+# The documents to print (issue #207)
+# ---------------------------------------------------------------------------
+
+
+class TestReceipts:
+    async def _list(self, *journals):
+        mock_service = AsyncMock()
+        mock_service.get_journals_paginated_async.return_value = PaginatedResult(
+            metadata=Metadata(total=len(journals), page=1, limit=100, sort="", filter={}), data=list(journals)
+        )
+        app = make_app()
+        app.dependency_overrides[get_tenant_id_with_security_by_query_optional] = lambda: "T001"
+        app.dependency_overrides[get_journal_service] = lambda: mock_service
+        app.dependency_overrides[parse_sort] = lambda: []
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            response = await client.get("/api/v1/tenants/T001/stores/S001/journals")
+        assert response.status_code == 200, response.text
+        return response.json()["data"]
+
+    @pytest.mark.asyncio
+    async def test_a_journal_stored_without_a_list_answers_with_one_document(self):
+        (journal,) = await self._list(_sample_journal_doc())
+
+        assert journal["receiptText"] == "receipt text"
+        assert journal["receipts"] == [
+            {
+                "type": "customer",
+                "content": "receipt text",
+                "format": "text",
+                "printRequired": True,
+                "printCopies": 1,
+                "printerType": None,
+            }
+        ]
+
+    @pytest.mark.asyncio
+    async def test_a_stored_list_is_answered_as_it_is(self):
+        stored = [
+            {"type": "customer", "content": "receipt text", "format": "text"},
+            {"type": "merchant", "content": "copy", "format": "text", "print_copies": 2, "printer_type": "receipt"},
+        ]
+
+        (journal,) = await self._list(_sample_journal_doc(receipts=stored))
+
+        assert [(d["type"], d["printCopies"], d["printerType"]) for d in journal["receipts"]] == [
+            ("customer", 1, None),
+            ("merchant", 2, "receipt"),
+        ]

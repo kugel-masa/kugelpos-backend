@@ -36,6 +36,7 @@
 | generate_date_time | string | ✓ | 生成日時（ISO 8601形式） |
 | journal_text | string | ✓ | 人間が読める形式のジャーナルテキスト |
 | receipt_text | string | ✓ | フォーマット済みレシートテキスト |
+| receipts | array[ReceiptDocument] | - | 印刷する文書の一覧。1件目はお客様用。[印刷する文書の一覧](../commons/common-function-spec.md#印刷する文書の一覧-receipt_documentpy)を参照。保存するのは取引のものだけ |
 | receipts | array[ReceiptDocument] | - | 複数レシートドキュメント（顧客控え、店舗控え等） |
 
 **インデックス:**
@@ -214,6 +215,7 @@
 | generateDateTime | string | 生成日時 |
 | journalText | string | ジャーナルテキスト |
 | receiptText | string | レシートテキスト |
+| receipts | array[ReceiptDocument] | 印刷する文書の一覧。1件目はお客様用。[印刷する文書の一覧](../commons/common-function-spec.md#印刷する文書の一覧-receipt_documentpy)を参照 |
 
 ## イベント駆動アーキテクチャ
 

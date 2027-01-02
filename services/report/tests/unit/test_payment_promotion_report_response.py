@@ -88,3 +88,22 @@ def test_a_plugin_answering_a_dict_gets_the_same_shape():
     assert paid["paymentSummary"][0]["paymentName"] == "Cash"
     assert "shardKey" not in paid and "shard_key" not in paid
     assert promoted["reportType"] == "promotion" and "shardKey" not in promoted
+
+
+def test_a_report_lists_its_text_as_one_document():
+    # The payment report prints a print document, the promotion report plain text (issue #207)
+    payment = PaymentReportDocument(
+        tenant_id="T1", store_code="S1", report_scope="flash", receipt_text='{"schemaVersion": "1.0", "elements": []}',
+        total=PaymentReportDocument.PaymentTotal(count=0, amount=0.0),
+    )
+    promotion = PromotionReportDocument(tenant_id="T1", store_code="S1", report_scope="flash", receipt_text="a\nb")
+    transformer = SchemasTransformerV1()
+
+    for answer, expected in (
+        (transformer.transform_payment_report_response(payment), "json"),
+        (transformer.transform_promotion_report_response(promotion), "text"),
+        (transformer.transform_promotion_report_dict(promotion.model_dump()), "text"),
+    ):
+        data = answer.model_dump(by_alias=True)
+        (document,) = data["receipts"]
+        assert (document["content"], document["format"]) == (data["receiptText"], expected)

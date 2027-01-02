@@ -2,6 +2,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 from typing import Optional, TypeVar
 
+from kugel_common.schemas.receipt_document import Receipts, ReceiptsResponse
 from kugel_common.utils.misc import to_lower_camel
 
 
@@ -122,7 +123,7 @@ class MissingRangeTemplate(BaseSchemaModel):
     last: int
 
 
-class BaseSalesReportResponse(BaseSchemaModel):
+class BaseSalesReportResponse(BaseSchemaModel, ReceiptsResponse):
     """
     Base schema for comprehensive sales report responses.
 
@@ -148,6 +149,7 @@ class BaseSalesReportResponse(BaseSchemaModel):
     cash: CashBalanceReportTemplate  # Cash balance and movements
     receipt_text: Optional[str] = None  # Formatted receipt text (if available)
     journal_text: Optional[str] = None  # Formatted journal text (if available)
+    receipts: Receipts
     # Daily reports only: what had not arrived when the sessions were settled (#343)
     missing_count: Optional[int] = None
     missing_ranges: Optional[list[MissingRangeTemplate]] = None
@@ -193,7 +195,7 @@ class CategoryReportItem(BaseSchemaModel):
     return_transaction_count: Optional[int] = None
 
 
-class BaseCategoryReportResponse(BaseSchemaModel):
+class BaseCategoryReportResponse(BaseSchemaModel, ReceiptsResponse):
     """
     Base schema for category-based sales report responses.
     Contains sales metrics aggregated by product category for a specific reporting period.
@@ -218,6 +220,7 @@ class BaseCategoryReportResponse(BaseSchemaModel):
     total_return_transaction_count: Optional[int] = None
     receipt_text: Optional[str] = None
     journal_text: Optional[str] = None
+    receipts: Receipts
     # Daily reports only: what had not arrived when the sessions were settled (#343)
     missing_count: Optional[int] = None
     missing_ranges: Optional[list[MissingRangeTemplate]] = None
@@ -254,7 +257,7 @@ class CategoryWithItems(BaseSchemaModel):
     category_total_return_transaction_count: Optional[int] = None
 
 
-class BaseItemReportResponse(BaseSchemaModel):
+class BaseItemReportResponse(BaseSchemaModel, ReceiptsResponse):
     """
     Base schema for item-based sales report responses grouped by categories.
     Contains detailed sales metrics for individual items organized by their product categories.
@@ -279,6 +282,7 @@ class BaseItemReportResponse(BaseSchemaModel):
     total_return_transaction_count: Optional[int] = None
     receipt_text: Optional[str] = None
     journal_text: Optional[str] = None
+    receipts: Receipts
     # Daily reports only: what had not arrived when the sessions were settled (#343)
     missing_count: Optional[int] = None
     missing_ranges: Optional[list[MissingRangeTemplate]] = None
@@ -300,7 +304,7 @@ class PaymentTotal(BaseSchemaModel):
     amount: float
 
 
-class BasePaymentReportResponse(BaseSchemaModel):
+class BasePaymentReportResponse(BaseSchemaModel, ReceiptsResponse):
     """
     Base schema for payment report responses (issue #329).
 
@@ -322,6 +326,7 @@ class BasePaymentReportResponse(BaseSchemaModel):
     total: PaymentTotal
     receipt_text: Optional[str] = None
     journal_text: Optional[str] = None
+    receipts: Receipts
     # Daily reports only: what had not arrived when the sessions were settled (#343)
     missing_count: Optional[int] = None
     missing_ranges: Optional[list[MissingRangeTemplate]] = None
@@ -344,7 +349,7 @@ class PromotionReportItem(BaseSchemaModel):
     return_transaction_count: Optional[int] = None
 
 
-class BasePromotionReportResponse(BaseSchemaModel):
+class BasePromotionReportResponse(BaseSchemaModel, ReceiptsResponse):
     """
     Base schema for promotion report responses (issue #329).
 
@@ -374,6 +379,7 @@ class BasePromotionReportResponse(BaseSchemaModel):
     total_return_transaction_count: Optional[int] = None
     receipt_text: Optional[str] = None
     journal_text: Optional[str] = None
+    receipts: Receipts
     # Daily reports only: what had not arrived when the sessions were settled (#343)
     missing_count: Optional[int] = None
     missing_ranges: Optional[list[MissingRangeTemplate]] = None

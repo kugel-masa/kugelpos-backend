@@ -1169,6 +1169,7 @@ and generates a receipt for the transaction.
 | `description` | string | Yes | - |
 | `receiptText` | string | Yes | - |
 | `journalText` | string | Yes | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 
 **Response Example:**
 ```json
@@ -1185,7 +1186,17 @@ and generates a receipt for the transaction.
     "amount": 0.0,
     "description": "string",
     "receiptText": "string",
-    "journalText": "string"
+    "journalText": "string",
+    "receipts": [
+      {
+        "type": "customer",
+        "content": "string",
+        "format": "json",
+        "printRequired": true,
+        "printCopies": 1,
+        "printerType": "string"
+      }
+    ]
   },
   "metadata": {
     "total": 0,
@@ -1239,6 +1250,7 @@ and generates a receipt for the transaction.
 | `description` | string | Yes | - |
 | `receiptText` | string | Yes | - |
 | `journalText` | string | Yes | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 
 **Response Example:**
 ```json
@@ -1255,7 +1267,17 @@ and generates a receipt for the transaction.
     "amount": 0.0,
     "description": "string",
     "receiptText": "string",
-    "journalText": "string"
+    "journalText": "string",
+    "receipts": [
+      {
+        "type": "customer",
+        "content": "string",
+        "format": "json",
+        "printRequired": true,
+        "printCopies": 1,
+        "printerType": "string"
+      }
+    ]
   },
   "metadata": {
     "total": 0,
@@ -1316,6 +1338,7 @@ Returns an X-New-Token header with updated JWT reflecting closed state.
 Represents termin |
 | `receiptText` | string | Yes | - |
 | `journalText` | string | Yes | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `physicalAmount` | number | No | - |
 | `expectedCashTotal` | number | No | - |
 | `difference` | number | No | - |
@@ -1353,8 +1376,17 @@ Represents termin |
     },
     "receiptText": "string",
     "journalText": "string",
-    "physicalAmount": 0.0,
-    "expectedCashTotal": 0.0
+    "receipts": [
+      {
+        "type": "customer",
+        "content": "string",
+        "format": "json",
+        "printRequired": true,
+        "printCopies": 1,
+        "printerType": "string"
+      }
+    ],
+    "physicalAmount": 0.0
   },
   "metadata": {
     "total": 0,
@@ -1730,6 +1762,7 @@ Returns an X-New-Token header with updated JWT reflecting opened state.
 Represents termin |
 | `receiptText` | string | Yes | - |
 | `journalText` | string | Yes | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 
 **Response Example:**
 ```json
@@ -1760,7 +1793,17 @@ Represents termin |
       "businessCounter": 0
     },
     "receiptText": "string",
-    "journalText": "string"
+    "journalText": "string",
+    "receipts": [
+      {
+        "type": "customer",
+        "content": "string",
+        "format": "json",
+        "printRequired": true,
+        "printCopies": 1,
+        "printerType": "string"
+      }
+    ]
   },
   "metadata": {
     "total": 0,

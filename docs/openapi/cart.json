@@ -4447,6 +4447,14 @@
             ],
             "title": "Journaltext"
           },
+          "receipts": {
+            "items": {
+              "$ref": "#/components/schemas/ReceiptDocumentSchema"
+            },
+            "type": "array",
+            "title": "Receipts",
+            "description": "Documents to print, the customer's first"
+          },
           "staff": {
             "anyOf": [
               {
@@ -5031,6 +5039,61 @@
         "title": "PaymentRequest",
         "description": "API v1 model for payment processing requests.\nContains information needed to process a payment against a cart."
       },
+      "ReceiptDocumentSchema": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type",
+            "description": "Who the document is for",
+            "default": "customer"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content",
+            "description": "The document: a print document as JSON, or plain text; see format"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "json",
+              "text"
+            ],
+            "title": "Format",
+            "description": "What content holds",
+            "default": "json"
+          },
+          "printRequired": {
+            "type": "boolean",
+            "title": "Printrequired",
+            "description": "Whether to print it when it is issued",
+            "default": true
+          },
+          "printCopies": {
+            "type": "integer",
+            "title": "Printcopies",
+            "description": "Number of copies to print",
+            "default": 1
+          },
+          "printerType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printertype",
+            "description": "Which printer to use; null leaves it to the client"
+          }
+        },
+        "type": "object",
+        "required": [
+          "content"
+        ],
+        "title": "ReceiptDocumentSchema",
+        "description": "One document to print, on a sheet of paper of its own."
+      },
       "SnapshotEnvelope": {
         "properties": {
           "schemaVersion": {
@@ -5266,6 +5329,14 @@
               }
             ],
             "title": "Journaltext"
+          },
+          "receipts": {
+            "items": {
+              "$ref": "#/components/schemas/ReceiptDocumentSchema"
+            },
+            "type": "array",
+            "title": "Receipts",
+            "description": "Documents to print, the customer's first"
           },
           "staff": {
             "anyOf": [

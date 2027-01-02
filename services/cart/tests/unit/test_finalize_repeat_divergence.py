@@ -20,6 +20,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from kugel_common.receipt.abstract_receipt_data import ReceiptData
 
 from app.services.tran_service import TranService
 
@@ -283,7 +284,7 @@ class TestTheConcurrentRaceReportsItToo:
         )
         service._publish_tranlog_async = AsyncMock()
         service.receipt_data_strategy = MagicMock()
-        service.receipt_data_strategy.make_receipt_data.return_value = MagicMock(receipt_text="R", journal_text="J")
+        service.receipt_data_strategy.make_receipt_data.return_value = ReceiptData(receipt_text="R", journal_text="J")
         return service
 
     def _winner(self):
