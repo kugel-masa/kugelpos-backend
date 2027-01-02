@@ -206,6 +206,25 @@ class TestTenantInfoRepository:
         assert pages[1].metadata.sort == "store_name:1, store_code:-1"
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("store_code, expected", [("S2", ["S2"]), ("S9", []), (None, ["S1", "S2"])])
+    async def test_get_stores_of_one_store(self, store_code, expected):
+        repo = self._make_repo("T1")
+        doc = _tenant_info_doc(stores=[_store_info(store_code="S1"), _store_info(store_code="S2")])
+        with patch.object(repo, "get_one_async", new_callable=AsyncMock, return_value=doc):
+            result = await repo.get_stores_async(limit=10, page=1, sort=[], store_code=store_code)
+        assert [store.store_code for store in result.data] == expected
+        assert result.metadata.total == len(expected)
+
+    @pytest.mark.asyncio
+    async def test_the_store_is_picked_before_the_page_is_cut(self):
+        """A register's own store is on page 1, wherever it stands in the tenant's list."""
+        repo = self._make_repo("T1")
+        doc = _tenant_info_doc(stores=[_store_info(store_code=f"S{i}") for i in range(5)])
+        with patch.object(repo, "get_one_async", new_callable=AsyncMock, return_value=doc):
+            result = await repo.get_stores_async(limit=2, page=1, sort=[("store_code", 1)], store_code="S4")
+        assert [store.store_code for store in result.data] == ["S4"]
+
+    @pytest.mark.asyncio
     async def test_get_stores_tenant_not_found(self):
         repo = self._make_repo("T1")
         with patch.object(repo, "get_one_async", new_callable=AsyncMock, return_value=None):

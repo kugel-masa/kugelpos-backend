@@ -170,6 +170,8 @@ This operation requires OAuth2 token authentication.
 Get tenant information
 
 This endpoint retrieves detailed information about a specific tenant.
+The stores it carries are limited to a terminal credential's own store (issue #334);
+a user JWT gets them all.
 This operation can be authenticated using either:
 - OAuth2 token, or
 - Terminal ID + API key combination
@@ -386,6 +388,7 @@ This operation requires OAuth2 token authentication.
 Get a list of stores for a tenant
 
 This endpoint retrieves a paginated list of stores for the specified tenant.
+A terminal credential gets its own store only (issue #334); a user JWT is not limited.
 This operation can be authenticated using either:
 - OAuth2 token, or
 - Terminal ID + API key combination
@@ -758,6 +761,8 @@ Get a list of terminals
 
 This endpoint retrieves a paginated list of terminals for the authenticated tenant.
 Optional filtering by store code is supported.
+A terminal credential lists its own store only: another store_code answers 403,
+and none means its own store (issue #334). A user JWT is not limited.
 
 **Query Parameters:**
 

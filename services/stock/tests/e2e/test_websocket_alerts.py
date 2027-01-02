@@ -440,3 +440,29 @@ async def test_websocket_unauthorized_connection(websocket_base_url: str):
 
 
 # Cleanup is now done in each individual test
+
+
+@pytest.mark.asyncio
+async def test_websocket_is_closed_when_its_token_expires(websocket_base_url: str):
+    """The connection ends with its token instead of outliving it (issue #334)."""
+    import jwt
+    import time
+
+    from kugel_common.config.settings import settings
+
+    token = jwt.encode(
+        {"sub": "admin", "tenant_id": tenant_id, "is_superuser": True, "exp": int(time.time()) + 5},
+        settings.SECRET_KEY,
+        algorithm=settings.ALGORITHM,
+    )
+    uri = f"{websocket_base_url}/api/v1/ws/{tenant_id}/{test_store_code}?token={token}"
+
+    async with websockets.connect(uri) as websocket:
+        assert json.loads(await websocket.recv())["status"] == "connected"
+        await websocket.send("ping")
+        with pytest.raises(websockets.exceptions.ConnectionClosed):
+            # Alerts for items already low may come first; then the server closes.
+            while True:
+                await asyncio.wait_for(websocket.recv(), timeout=15)
+    assert websocket.close_code == 1008
+    assert websocket.close_reason == "Token expired"

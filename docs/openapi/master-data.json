@@ -3058,7 +3058,7 @@
           "Item Book Master"
         ],
         "summary": "Get Item Book By Id",
-        "description": "Retrieve an item book record by its ID.\n\nThis endpoint retrieves the details of an item book identified by its unique ID.\nAuthentication is required via token or API key. The tenant ID in the path must match\nthe one in the security credentials.\n\nArgs:\n    item_book_id: The unique ID of the item book to retrieve\n    tenant_id: The tenant identifier from the path\n    store_code: The store code for store-specific operations (optional)\n    tenant_id_with_security: The tenant ID from security credentials\n\nReturns:\n    ApiResponse[ItemBookResponse]: Standard API response with the item book data\n\nRaises:\n    Exception: If there's an error during the retrieval process",
+        "description": "Retrieve an item book record by its ID.\n\nThis endpoint retrieves the details of an item book identified by its unique ID.\nAuthentication is required via token or API key. The tenant ID in the path must match\nthe one in the security credentials. A terminal credential reads its own\nstore only: another store_code answers 403, and none means its own store (issue #334).\nA user JWT is not limited.\n\nArgs:\n    item_book_id: The unique ID of the item book to retrieve\n    tenant_id: The tenant identifier from the path\n    store_code: The store code for store-specific operations (optional)\n    tenant_id_with_security: The tenant ID from security credentials\n\nReturns:\n    ApiResponse[ItemBookResponse]: Standard API response with the item book data\n\nRaises:\n    Exception: If there's an error during the retrieval process",
         "operationId": "get_item_book_by_id_api_v1_tenants__tenant_id__item_books__item_book_id__get",
         "security": [
           {
@@ -3568,7 +3568,7 @@
           "Item Book Master"
         ],
         "summary": "Get Item Book Detail By Id",
-        "description": "Retrieve detailed information of an item book by its ID.\n\nThis endpoint retrieves detailed information of an item book identified by its unique ID.\nAuthentication is required via token or API key. The tenant ID in the path must match\nthe one in the security credentials.\n\nArgs:\n    item_book_id: The unique ID of the item book to retrieve\n    tenant_id: The tenant identifier from the path\n    store_code: The store code for store-specific operations\n    tenant_id_with_security: The tenant ID from security credentials\n\nReturns:\n    ApiResponse[ItemBookResponse]: Standard API response with the detailed item book data\n\nRaises:\n    Exception: If there's an error during the retrieval process",
+        "description": "Retrieve detailed information of an item book by its ID.\n\nThis endpoint retrieves detailed information of an item book identified by its unique ID.\nAuthentication is required via token or API key. The tenant ID in the path must match\nthe one in the security credentials. A terminal credential reads its own\nstore only: another store_code answers 403 (issue #334). A user JWT is not limited.\n\nArgs:\n    item_book_id: The unique ID of the item book to retrieve\n    tenant_id: The tenant identifier from the path\n    store_code: The store code for store-specific operations\n    tenant_id_with_security: The tenant ID from security credentials\n\nReturns:\n    ApiResponse[ItemBookResponse]: Standard API response with the detailed item book data\n\nRaises:\n    Exception: If there's an error during the retrieval process",
         "operationId": "get_item_book_detail_by_id_api_v1_tenants__tenant_id__item_books__item_book_id__detail_get",
         "security": [
           {
@@ -6433,7 +6433,7 @@
           "Settings Master"
         ],
         "summary": "Get Settings Master Async",
-        "description": "Retrieve all system settings for a tenant.\n\nThis endpoint returns a paginated list of all settings for the specified tenant.\nThe results can be sorted and paginated as needed. This is typically used by\nadministrative interfaces to view and manage all system settings.\n\nAuthentication is required via token or API key. The tenant ID in the path must match\nthe one in the security credentials.\n\nArgs:\n    tenant_id: The tenant identifier from the path\n    limit: Maximum number of settings to return (default: 100)\n    page: Page number for pagination (default: 1)\n    sort: Sorting criteria (default: name ascending)\n    tenant_id_in_token: The tenant ID from security credentials\n\nReturns:\n    ApiResponse[list[SettingsMasterResponse]]: Standard API response with a list of settings data and pagination metadata\n\nRaises:\n    RepositoryException: If there's an error during database operations",
+        "description": "Retrieve all system settings for a tenant.\n\nThis endpoint returns a paginated list of all settings for the specified tenant.\nThe results can be sorted and paginated as needed. This is typically used by\nadministrative interfaces to view and manage all system settings.\n\nAuthentication is required via token or API key. The tenant ID in the path must match\nthe one in the security credentials. For a terminal credential, values\nholds the values of its own store and those of no store; other stores' values are\nleft out (issue #334). A user JWT gets them all.\n\nArgs:\n    tenant_id: The tenant identifier from the path\n    limit: Maximum number of settings to return (default: 100)\n    page: Page number for pagination (default: 1)\n    sort: Sorting criteria (default: name ascending)\n    tenant_id_in_token: The tenant ID from security credentials\n\nReturns:\n    ApiResponse[list[SettingsMasterResponse]]: Standard API response with a list of settings data and pagination metadata\n\nRaises:\n    RepositoryException: If there's an error during database operations",
         "operationId": "get_settings_master_async_api_v1_tenants__tenant_id__settings_get",
         "security": [
           {
@@ -6629,7 +6629,7 @@
           "Settings Master"
         ],
         "summary": "Get Settings Master By Name Async",
-        "description": "Retrieve a specific system setting by its name.\n\nThis endpoint retrieves the details of a setting identified by its unique name.\nIt returns the complete setting information including default value and all specific\nvalues configured for different store/terminal combinations.\n\nAuthentication is required via token or API key. The tenant ID in the path must match\nthe one in the security credentials.\n\nArgs:\n    name: The unique name of the setting to retrieve\n    tenant_id: The tenant identifier from the path\n    tenant_id_in_token: The tenant ID from security credentials\n\nReturns:\n    ApiResponse[SettingsMasterResponse]: Standard API response with the setting data\n\nRaises:\n    DocumentNotFoundException: If the setting with the given name is not found\n    RepositoryException: If there's an error during database operations",
+        "description": "Retrieve a specific system setting by its name.\n\nThis endpoint retrieves the details of a setting identified by its unique name.\nIt returns the complete setting information including default value and all specific\nvalues configured for different store/terminal combinations.\n\nAuthentication is required via token or API key. The tenant ID in the path must match\nthe one in the security credentials. For a terminal credential, values\nholds the values of its own store and those of no store; other stores' values are\nleft out (issue #334). A user JWT gets them all.\n\nArgs:\n    name: The unique name of the setting to retrieve\n    tenant_id: The tenant identifier from the path\n    tenant_id_in_token: The tenant ID from security credentials\n\nReturns:\n    ApiResponse[SettingsMasterResponse]: Standard API response with the setting data\n\nRaises:\n    DocumentNotFoundException: If the setting with the given name is not found\n    RepositoryException: If there's an error during database operations",
         "operationId": "get_settings_master_by_name_async_api_v1_tenants__tenant_id__settings__name__get",
         "security": [
           {
@@ -7118,7 +7118,7 @@
           "Settings Master"
         ],
         "summary": "Get Settings Value By Name Async",
-        "description": "Retrieve the effective value of a setting for a specific store and terminal.\n\nThis endpoint is critical for runtime configuration, as it resolves the effective\nvalue of a setting for a specific store/terminal combination. It first looks for\na value specific to the store and terminal, then for a store-wide value, and finally\nfalls back to the default value.\n\nThis is typically used by the POS terminals to get their configuration values at startup\nor when refreshing settings.\n\nAuthentication is required via token or API key. The tenant ID in the path must match\nthe one in the security credentials.\n\nArgs:\n    name: The name of the setting to retrieve\n    store_code: The store code to get the setting value for\n    terminal_no: The terminal number to get the setting value for\n    tenant_id: The tenant identifier from the path\n    tenant_id_in_token: The tenant ID from security credentials\n\nReturns:\n    ApiResponse[SettingsMasterValueResponse]: Standard API response with the resolved setting value\n\nRaises:\n    DocumentNotFoundException: If the setting with the given name is not found\n    RepositoryException: If there's an error during database operations",
+        "description": "Retrieve the effective value of a setting for a specific store and terminal.\n\nThis endpoint is critical for runtime configuration, as it resolves the effective\nvalue of a setting for a specific store/terminal combination. It first looks for\na value specific to the store and terminal, then for a store-wide value, and finally\nfalls back to the default value.\n\nThis is typically used by the POS terminals to get their configuration values at startup\nor when refreshing settings.\n\nAuthentication is required via token or API key. The tenant ID in the path must match\nthe one in the security credentials. A terminal credential reads its own\nstore only: another store_code answers 403 (issue #334). A user JWT is not limited.\n\nArgs:\n    name: The name of the setting to retrieve\n    store_code: The store code to get the setting value for\n    terminal_no: The terminal number to get the setting value for\n    tenant_id: The tenant identifier from the path\n    tenant_id_in_token: The tenant ID from security credentials\n\nReturns:\n    ApiResponse[SettingsMasterValueResponse]: Standard API response with the resolved setting value\n\nRaises:\n    DocumentNotFoundException: If the setting with the given name is not found\n    RepositoryException: If there's an error during database operations",
         "operationId": "get_settings_value_by_name_async_api_v1_tenants__tenant_id__settings__name__value_get",
         "security": [
           {
@@ -8695,7 +8695,7 @@
           "Promotion Master"
         ],
         "summary": "Get Promotions",
-        "description": "Retrieve all promotions for a tenant with pagination.\n\nThis endpoint returns a paginated list of all promotions for the specified tenant.\nThe results can be filtered by promotion type and active status.\n\nAuthentication is required via token or API key. The tenant ID in the path must match\nthe one in the security credentials.",
+        "description": "Retrieve all promotions for a tenant with pagination.\n\nThis endpoint returns a paginated list of all promotions for the specified tenant.\nThe results can be filtered by promotion type and active status.\n\nAuthentication is required via token or API key. The tenant ID in the path must match\nthe one in the security credentials. A terminal credential lists the\npromotions for its own store or for all stores (issue #334). A user JWT is not limited.",
         "operationId": "get_promotions_api_v1_tenants__tenant_id__promotions_get",
         "security": [
           {
@@ -8913,7 +8913,7 @@
           "Promotion Master"
         ],
         "summary": "Get Active Promotions",
-        "description": "Retrieve currently active promotions.\n\nThis endpoint returns promotions that are currently active based on:\n- is_active = True\n- is_deleted = False\n- Current time is within start_datetime and end_datetime\n\nOptional filters:\n- storeCode: Filter by store (returns promotions targeting that store or all stores)\n- categoryCode: Filter by category\n- promotionType: Filter by promotion type\n\nAuthentication is required via token or API key.",
+        "description": "Retrieve currently active promotions.\n\nThis endpoint returns promotions that are currently active based on:\n- is_active = True\n- not logically deleted\n- Current time is within start_datetime and end_datetime\n\nOptional filters:\n- storeCode: Filter by store (returns promotions targeting that store or all stores)\n- categoryCode: Filter by category\n- promotionType: Filter by promotion type\n\nAuthentication is required via token or API key. A terminal credential gets the\npromotions of its own store only: another storeCode answers 403, and none means\nits own store (issue #334). A user JWT is not limited.",
         "operationId": "get_active_promotions_api_v1_tenants__tenant_id__promotions_active_get",
         "security": [
           {
@@ -9101,7 +9101,7 @@
           "Promotion Master"
         ],
         "summary": "Get Promotion",
-        "description": "Retrieve a specific promotion by its code.\n\nThis endpoint retrieves the details of a promotion identified by its unique code.\n\nAuthentication is required via token or API key. The tenant ID in the path must match\nthe one in the security credentials.",
+        "description": "Retrieve a specific promotion by its code.\n\nThis endpoint retrieves the details of a promotion identified by its unique code.\n\nAuthentication is required via token or API key. The tenant ID in the path must match\nthe one in the security credentials. For a terminal credential, a promotion\nthat is only for other stores answers 404 (issue #334). A user JWT is not limited.",
         "operationId": "get_promotion_api_v1_tenants__tenant_id__promotions__promotion_code__get",
         "security": [
           {

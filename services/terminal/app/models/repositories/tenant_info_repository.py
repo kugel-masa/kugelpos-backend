@@ -9,6 +9,7 @@ within tenants.
 """
 
 from logging import getLogger
+from typing import Optional
 from pymongo.asynchronous.database import AsyncDatabase
 
 from kugel_common.models.repositories.abstract_repository import AbstractRepository
@@ -189,7 +190,9 @@ class TenantInfoRepository(AbstractRepository[TenantInfoDocument]):
             raise UpdateNotWorkException(message, self.collection_name, search_dict, logger)
         return tenant_doc
 
-    async def get_stores_async(self, limit: int, page: int, sort: list[tuple[str, int]]) -> PaginatedResult[StoreInfo]:
+    async def get_stores_async(
+        self, limit: int, page: int, sort: list[tuple[str, int]], store_code: Optional[str] = None
+    ) -> PaginatedResult[StoreInfo]:
         """
         Get one page of the tenant's stores
 
@@ -201,6 +204,7 @@ class TenantInfoRepository(AbstractRepository[TenantInfoDocument]):
             limit: Maximum number of results to return per page
             page: Page number to return
             sort: List of tuples containing field name and sort direction (1 for asc, -1 for desc)
+            store_code: Only this store, when given
 
         Returns:
             The page's stores, and the total in the metadata
@@ -215,7 +219,13 @@ class TenantInfoRepository(AbstractRepository[TenantInfoDocument]):
             message = f"Tenant Info Not found. tenant_id->{self.tenant_id}"
             raise NotFoundException(message, self.collection_name, search_dict, logger)
 
-        stores = sort_in_memory(tenant_doc.stores, sort)
+        # The store is picked before the page is cut, or a terminal's own store
+        # could fall outside the page
+        stores = tenant_doc.stores
+        if store_code is not None:
+            stores = [store for store in stores if store.store_code == store_code]
+            search_dict = {**search_dict, "stores.store_code": store_code}
+        stores = sort_in_memory(stores, sort)
         skip = (page - 1) * limit
         return PaginatedResult(
             metadata=Metadata(

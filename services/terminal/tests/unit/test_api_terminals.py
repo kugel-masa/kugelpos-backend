@@ -9,7 +9,7 @@ import pytest
 from unittest.mock import AsyncMock, patch, MagicMock
 from datetime import datetime
 from httpx import AsyncClient, ASGITransport
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, status, Request
 
 from app.api.v1.terminal import router
 from app.dependencies.get_terminal_service import (
@@ -90,6 +90,11 @@ def _make_cash_log(**overrides) -> CashInOutLog:
     defaults.update(overrides)
     return CashInOutLog(**defaults)
 
+def _as_user(request: Request) -> str:
+    """Stands in for the auth dependency as a user JWT, which no store limits (issue #334)."""
+    request.state.store_caller = None
+    return TENANT_ID
+
 
 def make_app(auth_type: str = "user_jwt"):
     """Build a FastAPI app with auth deps overridden.
@@ -102,7 +107,7 @@ def make_app(auth_type: str = "user_jwt"):
     # Override auth dependencies
     app.dependency_overrides[get_tenant_id_with_token_wrapper] = lambda: TENANT_ID
     app.dependency_overrides[get_tenant_id_with_security_wrapper] = lambda: TENANT_ID
-    app.dependency_overrides[get_tenant_id_with_security_by_query_optional_wrapper] = lambda: TENANT_ID
+    app.dependency_overrides[get_tenant_id_with_security_by_query_optional_wrapper] = _as_user
     app.dependency_overrides[get_tenant_id_for_pubsub_notification] = lambda: TENANT_ID
     app.dependency_overrides[get_auth_context_with_path_terminal] = lambda: {
         "tenant_id": TENANT_ID,
