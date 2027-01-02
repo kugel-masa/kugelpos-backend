@@ -231,7 +231,7 @@ Collection storing automatic snapshot schedule configuration.
 ### Stock Update Atomicity
 - Atomic updates using MongoDB `findOneAndUpdate`
 - Consistency guarantee between updates and history records
-- Concurrent update control through optimistic locking
+- Concurrent changes to one item add up: each is an atomic `$inc`, without a lock or a version check
 
 ### Idempotency
 - Duplicate processing prevention by event_id

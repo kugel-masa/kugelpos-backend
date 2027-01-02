@@ -36,7 +36,7 @@ services:
         "-dapr-http-port", "3501",
         "-dapr-grpc-port", "50002",
         "-metrics-port", "9091",
-        "-components-path", "/components",
+        "-resources-path", "/components",
         "-log-level", "info"
       ]
     depends_on:

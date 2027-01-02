@@ -259,11 +259,11 @@ POS画面のUI階層（カテゴリー/タブ/ボタン）を管理するドキ�
 | フィールド名 | 型 | 必須 | 説明 |
 |------------|------|----------|-------------|
 | tax_code | string | - | 税コード |
-| tax_type | string | - | 税タイプ（sales/vat等） |
+| tax_type | string | - | 税タイプ（External = 外税 / Internal = 内税 / Exempt = 非課税） |
 | tax_name | string | - | 税名称 |
-| rate | float | - | 税率（デフォルト: 0.0、例: 0.10 = 10%） |
-| round_digit | integer | - | 丸め桁数（デフォルト: 0） |
-| round_method | string | - | 丸め方法（up/down/nearest） |
+| rate | float | - | 税率（%。デフォルト: 0.0、例: 10.0 = 10%） |
+| round_digit | integer | - | 税額に残す小数の桁数（デフォルト: 0）。0 と負の値は1円単位、1 なら小数第1位まで |
+| round_method | string | - | 丸め方法（Floor = 切り捨て / Round = 四捨五入 / Ceil = 切り上げ）。未設定なら丸めない |
 
 **注:** 税マスターはテナント横断で共有されるため、`tenant_id`フィールドを持ちません。
 

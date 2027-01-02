@@ -144,7 +144,7 @@ class AbstractRepository(ABC, Generic[Tdocument]):
 
 **特徴:**
 - ジェネリック型サポート
-- 楽観的ロック with リトライ
+- `update_one_async` は MongoDB の書き込み競合（コード 112）で再試行する
 - ページネーション対応
 
 ### 4. サーキットブレーカーパターン

@@ -128,12 +128,13 @@ def __round(round_method: str, value: Decimal, round_digit: int) -> float:
     Round a decimal value using the specified rounding method and precision.
 
     Applies one of three rounding methods (floor, round, ceiling) to the specified
-    number of decimal places.
+    number of decimal places. Any other method leaves the value as it is.
 
     Args:
         round_method: Rounding method to use (floor, round, ceiling)
         value: Decimal value to round
-        round_digit: Number of decimal places to round to
+        round_digit: Decimal places to keep. 0 and every negative value round to
+            a whole yen; the tax masters use -1 for that, which does not mean tens
 
     Returns:
         float: The rounded value as a float

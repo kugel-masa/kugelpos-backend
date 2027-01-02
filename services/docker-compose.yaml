@@ -291,7 +291,7 @@ services:
   dapr_account:
     image: daprio/daprd:1.18.10
     logging: *default-logging
-    command: ["./daprd", "-app-id", "account", "-app-port", "8000", "-dapr-http-port", "3500", "-config", "/dapr/config.yaml", "-components-path", "./dapr/components"]
+    command: ["./daprd", "-app-id", "account", "-app-port", "8000", "-dapr-http-port", "3500", "-config", "/dapr/config.yaml", "-resources-path", "./dapr/components"]
     depends_on:
       account:
         condition: service_started
@@ -307,7 +307,7 @@ services:
   dapr_terminal:
     image: daprio/daprd:1.18.10
     logging: *default-logging
-    command: ["./daprd", "-app-id", "terminal", "-app-port", "8000", "-dapr-http-port", "3500", "-config", "/dapr/config.yaml", "-components-path", "./dapr/components"]
+    command: ["./daprd", "-app-id", "terminal", "-app-port", "8000", "-dapr-http-port", "3500", "-config", "/dapr/config.yaml", "-resources-path", "./dapr/components"]
     depends_on:
       terminal:
         condition: service_started
@@ -323,7 +323,7 @@ services:
   dapr_master_data:
     image: daprio/daprd:1.18.10
     logging: *default-logging
-    command: ["./daprd", "-app-id", "master-data", "-app-port", "8000", "-dapr-http-port", "3500", "-config", "/dapr/config.yaml", "-components-path", "./dapr/components"]
+    command: ["./daprd", "-app-id", "master-data", "-app-port", "8000", "-dapr-http-port", "3500", "-config", "/dapr/config.yaml", "-resources-path", "./dapr/components"]
     depends_on:
       master-data:
         condition: service_started
@@ -339,7 +339,7 @@ services:
   dapr_cart:
     image: daprio/daprd:1.18.10
     logging: *default-logging
-    command: ["./daprd", "-app-id", "cart", "-app-port", "8000", "-dapr-http-port", "3500", "-config", "/dapr/config.yaml", "-components-path", "./dapr/components"]
+    command: ["./daprd", "-app-id", "cart", "-app-port", "8000", "-dapr-http-port", "3500", "-config", "/dapr/config.yaml", "-resources-path", "./dapr/components"]
     depends_on:
       cart:
         condition: service_started
@@ -357,7 +357,7 @@ services:
   dapr_report:
     image: daprio/daprd:1.18.10
     logging: *default-logging
-    command: ["./daprd", "-app-id", "report", "-app-port", "8000", "-dapr-http-port", "3500", "-config", "/dapr/config.yaml", "-components-path", "./dapr/components"]
+    command: ["./daprd", "-app-id", "report", "-app-port", "8000", "-dapr-http-port", "3500", "-config", "/dapr/config.yaml", "-resources-path", "./dapr/components"]
     depends_on:
       report:
         condition: service_started
@@ -377,7 +377,7 @@ services:
   dapr_journal:
     image: daprio/daprd:1.18.10
     logging: *default-logging
-    command: ["./daprd", "-app-id", "journal", "-app-port", "8000", "-dapr-http-port", "3500", "-config", "/dapr/config.yaml", "-components-path", "./dapr/components"]
+    command: ["./daprd", "-app-id", "journal", "-app-port", "8000", "-dapr-http-port", "3500", "-config", "/dapr/config.yaml", "-resources-path", "./dapr/components"]
     depends_on:
       journal:
         condition: service_started
@@ -397,7 +397,7 @@ services:
   dapr_stock:
     image: daprio/daprd:1.18.10
     logging: *default-logging
-    command: ["./daprd", "-app-id", "stock", "-app-port", "8000", "-dapr-http-port", "3500", "-config", "/dapr/config.yaml", "-components-path", "./dapr/components"]
+    command: ["./daprd", "-app-id", "stock", "-app-port", "8000", "-dapr-http-port", "3500", "-config", "/dapr/config.yaml", "-resources-path", "./dapr/components"]
     depends_on:
       stock:
         condition: service_started

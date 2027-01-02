@@ -13,8 +13,8 @@ class TaxMasterDocument(AbstractDocument):
     """
 
     tax_code: Optional[str] = None  # Unique code identifying this tax rule
-    tax_type: Optional[str] = None  # Type of tax (e.g., sales tax, VAT)
+    tax_type: Optional[str] = None  # External (added to the price), Internal (included) or Exempt
     tax_name: Optional[str] = None  # Display name of the tax
-    rate: Optional[float] = 0.0  # Tax rate as a decimal (e.g., 0.10 for 10%)
-    round_digit: Optional[int] = 0  # Decimal position for rounding (e.g., 0 for whole numbers, -2 for hundreds)
-    round_method: Optional[str] = None  # Rounding method (e.g., up, down, nearest)
+    rate: Optional[float] = 0.0  # Tax rate in percent (10.0 = 10%)
+    round_digit: Optional[int] = 0  # Decimal places kept: 1 = one tenth of a yen; 0 or any negative value = whole yen
+    round_method: Optional[str] = None  # Floor, Round (half up) or Ceil; any other value = no rounding

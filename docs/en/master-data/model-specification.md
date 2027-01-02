@@ -275,11 +275,11 @@ Document managing tax rates and calculation rules.
 | Field Name | Type | Required | Description |
 |------------|------|----------|-------------|
 | tax_code | string | ✓ | Tax code |
-| tax_type | string | ✓ | Tax type |
+| tax_type | string | ✓ | Tax type: External (added to the price), Internal (included in it) or Exempt |
 | tax_name | string | ✓ | Tax name |
-| rate | float | ✓ | Tax rate (%) |
-| round_digit | integer | - | Rounding digits (default: 0) |
-| round_method | string | - | Rounding method |
+| rate | float | ✓ | Tax rate in percent (default: 0.0; 10.0 = 10%) |
+| round_digit | integer | - | Decimal places kept in the tax amount (default: 0). 0 and negative values give whole yen, 1 gives one decimal |
+| round_method | string | - | Rounding method: Floor, Round (half up) or Ceil. Not rounded when unset |
 
 **Indexes:**
 - tax_code (unique)
