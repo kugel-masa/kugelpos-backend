@@ -40,7 +40,7 @@ Main document storing unified journal entries for all POS operations.
 **Indexes:**
 - Unique compound: (tenant_id, store_code, terminal_no, transaction_type, generate_date_time)
 - Compound: (tenant_id, store_code, business_date)
-- Compound: (tenant_id, store_code, terminal_no, business_date)
+- Compound: (tenant_id, store_code, terminal_no, business_date, receipt_no, _id)
 - transaction_type
 - receipt_no
 - journal_text (text)

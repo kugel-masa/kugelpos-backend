@@ -740,7 +740,7 @@
         "kugel-common": {
             "file": "commons/dist/kugel_common-0.1.126-py3-none-any.whl",
             "hashes": [
-                "sha256:ad1f7c3e8bf3c70b919a0076f6ee0f0c6a7f962f527222e3ea2ea9e8dd9fe085"
+                "sha256:d7d10fdea1bb4f6c359d70885178efcbd851ab9597e7114400b1315713e1c613"
             ]
         },
         "multidict": {

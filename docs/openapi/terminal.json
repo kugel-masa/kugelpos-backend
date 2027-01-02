@@ -6002,7 +6002,7 @@
         "flows": {
           "password": {
             "scopes": {},
-            "tokenUrl": "http://localhost:8000/api/v1/accounts/token"
+            "tokenUrl": "http://account:8000/api/v1/accounts/token"
           }
         }
       },

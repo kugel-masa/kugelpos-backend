@@ -43,7 +43,6 @@ def make_sort_parser(
     sortable_fields: Iterable[str],
     default: list[tuple[str, int]],
     unique_field: Optional[str] = None,
-    default_is_indexed: bool = False,
 ) -> Callable[..., list[tuple[str, int]]]:
     """
     Build the FastAPI dependency that reads ``?sort=field1:1,field2:-1``.
@@ -63,8 +62,6 @@ def make_sort_parser(
         sortable_fields: Names of the fields the endpoint can be sorted by
         default: The order used when the request names none
         unique_field: A field no two records of the list share, if there is one
-        default_is_indexed: An index gives the default order. It gives ties in
-            one order too, and ``_id`` would make MongoDB sort every match itself.
 
     Returns:
         A dependency giving the (field, 1 or -1) pairs, ``_id`` last
@@ -92,7 +89,7 @@ def make_sort_parser(
         ),
     ) -> list[tuple[str, int]]:
         if sort is None:
-            return list(default) if default_is_indexed else total_order(default)
+            return total_order(default)
         pairs = []
         for item in sort.split(","):
             field, separator, order = item.partition(":")

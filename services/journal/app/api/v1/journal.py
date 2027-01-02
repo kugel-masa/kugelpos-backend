@@ -52,8 +52,8 @@ parse_sort = make_sort_parser(
         "created_at",
         "updated_at",
     ),
+    # With the _id added to it, this is the order of an index (see create_journal_collection)
     default=[("terminal_no", 1), ("business_date", 1), ("receipt_no", 1)],
-    default_is_indexed=True,
 )
 
 

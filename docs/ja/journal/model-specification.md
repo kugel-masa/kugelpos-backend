@@ -41,7 +41,7 @@
 **インデックス:**
 - ユニーク複合: (tenant_id, store_code, terminal_no, transaction_type, generate_date_time)
 - 複合: (tenant_id, store_code, business_date)
-- 複合: (tenant_id, store_code, terminal_no, business_date)
+- 複合: (tenant_id, store_code, terminal_no, business_date, receipt_no, _id)
 - transaction_type
 - receipt_no
 - journal_text (text)

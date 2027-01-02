@@ -41,12 +41,6 @@ def test_a_sort_by_a_unique_field_needs_no_tie_breaker():
     assert parse(sort="name:1") == [("name", 1), ("_id", 1)]
 
 
-def test_an_indexed_default_is_passed_on_as_it_is():
-    parse = make_sort_parser(("code", "name"), default=[("code", 1)], default_is_indexed=True)
-    assert parse(sort=None) == [("code", 1)]
-    assert parse(sort="code:1") == [("code", 1), ("_id", 1)]
-
-
 @pytest.mark.parametrize(
     "sort",
     ["", "code", "code:", "code:x", "code:0", "code:2", "code:+1", "code: 1", "code:1:1", "code:1,", ":1", "pin:1", "$where:1", "_id:1"],
