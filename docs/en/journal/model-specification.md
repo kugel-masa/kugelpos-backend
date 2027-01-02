@@ -36,6 +36,7 @@ Main document storing unified journal entries for all POS operations.
 | generate_date_time | datetime | ✓ | Generation date/time |
 | journal_text | string | ✓ | Human-readable journal text |
 | receipt_text | string | - | Formatted receipt text |
+| receipts | array[ReceiptDocument] | - | Documents to print, the customer's first; see [Documents to Print](../commons/common-function-spec.md#documents-to-print-receipt_documentpy). Stored for transactions only |
 
 **Indexes:**
 - Unique compound: (tenant_id, store_code, terminal_no, transaction_type, generate_date_time)
@@ -209,6 +210,7 @@ Individual journal entry response.
 | generateDateTime | string | Generation date/time |
 | journalText | string | Journal text |
 | receiptText | string | Receipt text |
+| receipts | array[ReceiptDocument] | Documents to print, the customer's first; see [Documents to Print](../commons/common-function-spec.md#documents-to-print-receipt_documentpy) |
 
 ## Event-Driven Architecture
 

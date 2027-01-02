@@ -599,12 +599,64 @@ class ReceiptData(BaseModel):
 
     receipt_text: str   # device-agnostic print document, serialized as a JSON string
     journal_text: str   # plain-text electronic journal
+    receipts: list[ReceiptDocument]  # documents to print; one made from receipt_text when not given
 ```
 
 **Note:** `receipt_text` carries the device-agnostic print document (the
 `print_document` schema) serialized with `json.dumps`. The field name and `str`
 type are unchanged; only the content format moved from XML to JSON (feature
 #139). `journal_text` remains plain text.
+
+### Documents to Print (`receipt_document.py`)
+
+A transaction carries the list of documents to print in `receipts` (issue #207).
+Today every strategy gives one, the customer's.
+
+```python
+class ReceiptDocument(BaseDocumentModel):
+    type: str = "customer"               # who the document is for
+    content: str                         # the document itself
+    format: Literal["json", "text"] = "json"
+    print_required: bool = True
+    print_copies: int = 1
+    printer_type: Optional[str] = None
+```
+
+The API answers the same fields in camelCase (`printRequired`, `printCopies`, `printerType`).
+
+**What the writer keeps to**
+
+- One document is one sheet of paper. What has to come out on a sheet of its own is a
+  document of its own.
+- The customer's document is the first, and its `content` equals `receipt_text`.
+  `ReceiptData` refuses a list for which that does not hold. Clients that read only
+  `receiptText` go on working.
+- `journal_text` is not a document to print and is not in the list.
+
+**How a client reads it**
+
+| Field | Meaning |
+|---|---|
+| `type` | Who the document is for. Print a document whose `type` you do not know like any other |
+| `format` | `json`: `content` is a print document (see below), serialized. `text`: print `content` as it is |
+| `printRequired` | `false`: do not print it when it is issued; it can still be shown, or printed on request |
+| `printCopies` | How many copies to print, 1 or more, each on a sheet of its own |
+| `printerType` | Which printer to use: `receipt`, `journal`, `kitchen`. `null`, or one the client does not have: the printer receipts normally go to |
+
+Print the documents in the order of the list.
+
+**Where the list comes from**
+
+- Transactions (cart) and the journals made from them store the list.
+- Cash in/out, terminal open/close and reports are always one document. They store only
+  `receipt_text`, and their responses make the list from it.
+- Records stored before the list existed are answered the same way: `receipts_of(record)`
+  gives the stored list or, without one, the one document of `receipt_text`. `format` is
+  `json` if the text is a JSON object and `text` otherwise. An empty `receipt_text` gives an
+  empty list.
+
+Responses declare `receipts: Receipts` and inherit `ReceiptsResponse`
+(`kugel_common.schemas.receipt_document`), which fills the list.
 
 ### Print Document JSON Model (`print_document_model.py`)
 

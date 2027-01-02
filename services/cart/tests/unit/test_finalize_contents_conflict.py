@@ -10,9 +10,12 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from kugel_common.exceptions import DuplicateKeyException
+from kugel_common.receipt.abstract_receipt_data import ReceiptData
+from kugel_common.receipt.receipt_document import ReceiptDocument
 from kugel_common.models.documents.base_tranlog import BaseTransaction
 from kugel_common.models.documents.user_info_document import UserInfoDocument
 
+from app.api.common.schemas_transformer import SchemasTransformer
 from app.exceptions import FinalizeConflictException
 from app.models.documents.cart_document import CartDocument
 from app.models.repositories.tranlog_repository import TranlogRepository
@@ -208,6 +211,7 @@ class TestWhatCountsAsTheSameFinalize:
             additional_info={"receipt_footers": [{"text": "New", "align": "left"}]},
             receipt_text="printed again",
             journal_text="printed again",
+            receipts=[ReceiptDocument(content="printed again")],
             sales=_sales(
                 reference_date_time="2026-12-31T11:00:00",
                 is_stamp_duty_applied=True,
@@ -270,7 +274,7 @@ def _armed(audit):
     svc._get_setting_value_async = AsyncMock(return_value=None)
     svc._publish_tranlog_async = AsyncMock()
     svc.receipt_data_strategy = MagicMock()
-    svc.receipt_data_strategy.make_receipt_data.return_value = MagicMock(receipt_text="R", journal_text="J")
+    svc.receipt_data_strategy.make_receipt_data.return_value = ReceiptData(receipt_text="R", journal_text="J")
     return svc
 
 
@@ -339,3 +343,30 @@ class TestARefusalIsWrittenDown:
         assert any("new-cart" in r.getMessage() and "#193" in r.getMessage() for r in caplog.records)
         svc.tranlog_repository.abort_transaction.assert_awaited_once()
         svc._publish_tranlog_async.assert_not_awaited()
+
+
+class TestTheDocumentsAreRecorded:
+    async def test_a_finalize_records_publishes_and_answers_with_them(self):
+        svc = _armed(None)
+        svc.tranlog_repository.create_tranlog_async = AsyncMock(side_effect=lambda tranlog: tranlog)
+        cart = _cart()
+
+        recorded = await svc.create_tranlog_async(cart)
+
+        expected = [ReceiptDocument(content="R", format="text")]
+        assert recorded.receipts == expected
+        assert cart.receipts == expected
+        (message,) = [a for a in svc._publish_tranlog_async.await_args.args if isinstance(a, dict)]
+        assert message["receipts"] == [expected[0].model_dump()]
+        assert message["receipt_text"] == "R"
+
+    @pytest.mark.parametrize("stored", [None, [], [ReceiptDocument(content="R", format="text")]])
+    async def test_a_transaction_answers_with_them_however_it_was_stored(self, stored):
+        # None and [] are a transaction recorded before the list existed
+        staff = BaseTransaction.Staff(id="S1", name="Staff")
+        recorded = _tranlog(receipt_no=7, receipt_text="R", receipts=stored, staff=staff, line_items=[], payments=[])
+
+        answer = SchemasTransformer().transform_tran(recorded).model_dump(by_alias=True)
+
+        assert answer["receiptText"] == "R"
+        assert [(d["type"], d["content"], d["format"]) for d in answer["receipts"]] == [("customer", "R", "text")]

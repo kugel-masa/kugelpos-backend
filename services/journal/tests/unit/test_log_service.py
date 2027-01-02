@@ -3,6 +3,7 @@ import pytest
 from unittest.mock import AsyncMock, patch
 
 from kugel_common.models.documents.base_tranlog import BaseTransaction
+from kugel_common.receipt.receipt_document import ReceiptDocument
 from kugel_common.enums import TransactionType
 from kugel_common.models.documents.user_info_document import UserInfoDocument
 
@@ -90,7 +91,23 @@ class TestLogService:
         journal_service.receive_journal_async.assert_called_once()
         journal_call_args = journal_service.receive_journal_async.call_args[0][0]
         assert journal_call_args["transaction_type"] == TransactionType.NormalSales.value
+        assert journal_call_args["receipts"] == []  # the event carried no list (issue #207)
         assert result == base_transaction
+
+    @pytest.mark.asyncio
+    async def test_the_documents_of_the_transaction_are_stored(self, log_service, base_transaction, mock_repositories):
+        tran_repo, _, _, journal_service = mock_repositories
+        tran_repo.start_transaction.return_value.__aenter__.return_value = AsyncMock()
+        tran_repo.create_tranlog_async.return_value = base_transaction
+        base_transaction.receipts = [
+            ReceiptDocument(content="Receipt text", format="text"),
+            ReceiptDocument(type="merchant", content="Copy", format="text", print_required=False),
+        ]
+
+        await log_service.receive_tranlog_async(base_transaction)
+
+        stored = journal_service.receive_journal_async.call_args[0][0]
+        assert stored["receipts"] == [document.model_dump() for document in base_transaction.receipts]
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("missing", ["user", "staff", "both"])

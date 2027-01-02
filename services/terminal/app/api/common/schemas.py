@@ -2,6 +2,7 @@
 from typing import Optional, TypeVar
 from pydantic import BaseModel, ConfigDict, Field
 
+from kugel_common.schemas.receipt_document import Receipts, ReceiptsResponse
 from kugel_common.utils.misc import to_lower_camel
 
 T = TypeVar("T")
@@ -279,7 +280,7 @@ class BaseCashInOutRequest(BaseSchemmaModel):
     description: Optional[str] = None
 
 
-class BaseCashInOutResponse(BaseSchemmaModel):
+class BaseCashInOutResponse(BaseSchemmaModel, ReceiptsResponse):
     """
     Cash In/Out Response Model
 
@@ -292,9 +293,10 @@ class BaseCashInOutResponse(BaseSchemmaModel):
     description: str
     receipt_text: str
     journal_text: str
+    receipts: Receipts
 
 
-class BaseTerminalOpenResponse(BaseSchemmaModel):
+class BaseTerminalOpenResponse(BaseSchemmaModel, ReceiptsResponse):
     """
     Terminal Opening Response Model
 
@@ -310,6 +312,7 @@ class BaseTerminalOpenResponse(BaseSchemmaModel):
     terminal_info: BaseTerminal
     receipt_text: str
     journal_text: str
+    receipts: Receipts
 
 
 class BaseTerminalCloseResponse(BaseTerminalOpenResponse):

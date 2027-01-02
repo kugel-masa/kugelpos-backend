@@ -1,6 +1,7 @@
 # Copyright 2025 masa@kugel  # # Licensed under the Apache License, Version 2.0 (the "License");  # you may not use this file except in compliance with the License.  # You may obtain a copy of the License at  # #     http://www.apache.org/licenses/LICENSE-2.0  # # Unless required by applicable law or agreed to in writing, software  # distributed under the License is distributed on an "AS IS" BASIS,  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  # See the License for the specific language governing permissions and  # limitations under the License.
 from typing import Optional, TypeVar
 from pydantic import BaseModel, ConfigDict
+from kugel_common.schemas.receipt_document import Receipts, ReceiptsResponse
 from kugel_common.utils.misc import to_lower_camel
 from kugel_common.enums import TransactionType
 
@@ -149,7 +150,7 @@ class BaseTranStatus(BaseSchemmaModel):
     is_refunded: bool = False
 
 
-class BaseTran(BaseSchemmaModel):
+class BaseTran(BaseSchemmaModel, ReceiptsResponse):
     """
     Model representing a transaction record.
     Contains comprehensive transaction data including line items,
@@ -178,6 +179,7 @@ class BaseTran(BaseSchemmaModel):
     subtotal_discounts: Optional[list[BaseDiscount]] = None
     receipt_text: Optional[str] = None
     journal_text: Optional[str] = None
+    receipts: Receipts
     staff: Optional[BaseTranStaff] = None
     status: Optional[BaseTranStatus] = None
 

@@ -1,5 +1,6 @@
 # Copyright 2025 masa@kugel  # # Licensed under the Apache License, Version 2.0 (the "License");  # you may not use this file except in compliance with the License.  # You may obtain a copy of the License at  # #     http://www.apache.org/licenses/LICENSE-2.0  # # Unless required by applicable law or agreed to in writing, software  # distributed under the License is distributed on an "AS IS" BASIS,  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  # See the License for the specific language governing permissions and  # limitations under the License.
 from kugel_common.models.documents.base_tranlog import BaseTransaction
+from kugel_common.receipt.receipt_document import receipts_of
 
 from app.models.documents.cart_document import CartDocument
 from app.api.common.schemas import (
@@ -184,6 +185,7 @@ class SchemasTransformer:
             subtotal_discounts=self.transform_discounts(cart_doc.subtotal_discounts),
             receipt_text=cart_doc.receipt_text,
             journal_text=cart_doc.journal_text,
+            receipts=receipts_of(cart_doc),
             staff=BaseTranStaff(id=cart_doc.staff.id, name=cart_doc.staff.name),
         )
         return return_cart
@@ -226,6 +228,7 @@ class SchemasTransformer:
             subtotal_discounts=self.transform_discounts(tranlog.subtotal_discounts),
             receipt_text=tranlog.receipt_text,
             journal_text=tranlog.journal_text,
+            receipts=receipts_of(tranlog),
             staff=BaseTranStaff(id=tranlog.staff.id, name=tranlog.staff.name),
             status=BaseTranStatus(
                 is_cancelled=tranlog.sales.is_cancelled,

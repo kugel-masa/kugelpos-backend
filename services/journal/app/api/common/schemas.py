@@ -2,6 +2,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 from typing import TypeVar, Optional
 
+from kugel_common.schemas.receipt_document import Receipts, ReceiptsResponse
 from kugel_common.utils.misc import to_lower_camel
 
 
@@ -33,6 +34,12 @@ class BaseJournalSchema(BaseSchemaModel):
     content: Optional[str] = Field("please refer to journal_text.", description="delete in future")
     journal_text: str = Field(..., description="journal text")
     receipt_text: str = Field(..., description="receipt text")
+
+
+class BaseJournalResponse(BaseJournalSchema, ReceiptsResponse):
+    """A journal as it is answered. What is posted has no receipts: they are made from receipt_text."""
+
+    receipts: Receipts
 
 
 class BaseTenantCreateRequest(BaseSchemaModel):

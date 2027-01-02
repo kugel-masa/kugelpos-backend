@@ -115,6 +115,7 @@ class LogService:
             user_id=tran.user.id if tran.user else None,
             journal_text=tran.journal_text,
             receipt_text=tran.receipt_text,
+            receipts=tran.receipts,
         )
 
         attempt = 0

@@ -55,6 +55,7 @@ _NOT_COMPARED = frozenset(AbstractDocument.model_fields) | {
     # Printed from all of the above.
     "receipt_text",
     "journal_text",
+    "receipts",
     # Kept in the transaction status collection, never set by a finalize.
     "is_voided",
     "is_refunded",

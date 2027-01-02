@@ -18,6 +18,7 @@ from app.exceptions import FinalizeConflictException, InternalErrorException
 from app.models.documents.cart_document import CartDocument
 from app.services.tran_service import TranService
 from kugel_common.enums import TransactionType
+from kugel_common.receipt.abstract_receipt_data import ReceiptData
 from kugel_common.exceptions import CannotCreateException, DuplicateKeyException
 from kugel_common.models.documents.base_tranlog import BaseTransaction
 
@@ -153,7 +154,7 @@ class TestReachedFromBothFailureShapes:
         svc._get_setting_value_async = AsyncMock(return_value=None)
         svc._publish_tranlog_async = AsyncMock()
         svc.receipt_data_strategy = MagicMock()
-        svc.receipt_data_strategy.make_receipt_data.return_value = MagicMock(receipt_text="R", journal_text="J")
+        svc.receipt_data_strategy.make_receipt_data.return_value = ReceiptData(receipt_text="R", journal_text="J")
         return svc
 
     @pytest.mark.asyncio
@@ -211,7 +212,7 @@ class TestARepeatIsNotDeliveredAgain:
         svc._publish_tranlog_async = AsyncMock(side_effect=lambda msg: order.append(("publish", msg)))
         svc._TranService__report_finalize_repeat_async = AsyncMock()
         svc.receipt_data_strategy = MagicMock()
-        svc.receipt_data_strategy.make_receipt_data.return_value = MagicMock(receipt_text="R", journal_text="J")
+        svc.receipt_data_strategy.make_receipt_data.return_value = ReceiptData(receipt_text="R", journal_text="J")
         return svc, order
 
     @pytest.mark.asyncio

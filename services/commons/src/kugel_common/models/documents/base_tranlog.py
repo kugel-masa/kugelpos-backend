@@ -18,6 +18,7 @@ from kugel_common.models.documents.base_document_model import BaseDocumentModel
 from kugel_common.models.documents.abstract_document import AbstractDocument
 from kugel_common.utils.misc import to_lower_camel
 from kugel_common.models.documents.user_info_document import UserInfoDocument
+from kugel_common.receipt.receipt_document import ReceiptDocument
 
 class BaseTransaction(AbstractDocument):
     """
@@ -192,6 +193,10 @@ class BaseTransaction(AbstractDocument):
     staff: Optional[Staff] = None
     receipt_text: Optional[str] = None
     journal_text: Optional[str] = None
+    # The documents to print (issue #207), the customer's first; its content is
+    # receipt_text. Empty in a record stored before this field: read it with
+    # receipts_of(), which then makes the one document from receipt_text.
+    receipts: Optional[list[ReceiptDocument]] = []
     # Optional fields
     additional_info: Optional[Dict[str, Any]] = None
     

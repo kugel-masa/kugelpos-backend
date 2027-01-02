@@ -344,6 +344,7 @@ it for receipt generation and storage.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 | `cartId` | string | Yes | - |
@@ -445,6 +446,7 @@ Marks the cart as cancelled, preventing further modifications or processing.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 | `cartId` | string | Yes | - |
@@ -548,6 +550,7 @@ Applies one or more discounts at the cart level, affecting the total price.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 | `cartId` | string | Yes | - |
@@ -651,6 +654,7 @@ Adds one or more items to the specified cart.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 | `cartId` | string | Yes | - |
@@ -742,6 +746,7 @@ Marks the specified line item as cancelled without removing it from the cart.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 | `cartId` | string | Yes | - |
@@ -846,6 +851,7 @@ Applies one or more discounts to the specified item in the cart.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 | `cartId` | string | Yes | - |
@@ -950,6 +956,7 @@ Changes the quantity of the specified item in the cart.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 | `cartId` | string | Yes | - |
@@ -1054,6 +1061,7 @@ Changes the unit price of the specified item in the cart.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 | `cartId` | string | Yes | - |
@@ -1161,6 +1169,7 @@ the whole request is refused with 400 and no payment is recorded.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 | `cartId` | string | Yes | - |
@@ -1252,6 +1261,7 @@ clearing any payment information and allowing additional items to be added.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 | `cartId` | string | Yes | - |
@@ -1342,6 +1352,7 @@ Updates the cart with calculated subtotals and tax information.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 | `cartId` | string | Yes | - |
@@ -1445,6 +1456,7 @@ The tenant ID in the path must match the tenant ID from the authentication token
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 
@@ -1536,6 +1548,7 @@ The tenant ID in the path must match the tenant ID from the authentication token
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 
@@ -1726,6 +1739,7 @@ the return itself is booked against the terminal performing it.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 
@@ -1830,6 +1844,7 @@ The terminal making this request must match the terminal that created the transa
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 

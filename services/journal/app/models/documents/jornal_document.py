@@ -2,6 +2,7 @@
 from typing import Optional
 
 from kugel_common.models.documents.abstract_document import AbstractDocument
+from kugel_common.receipt.receipt_document import ReceiptDocument
 
 
 class JournalDocument(AbstractDocument):
@@ -29,3 +30,6 @@ class JournalDocument(AbstractDocument):
     generate_date_time: str  # Date and time when the journal was generated
     journal_text: str  # Formatted text for journal
     receipt_text: str  # Formatted text for receipt printing
+    # The documents a transaction printed (issue #207); empty for everything that is
+    # always one document and for older journals. Read it with receipts_of().
+    receipts: Optional[list[ReceiptDocument]] = []

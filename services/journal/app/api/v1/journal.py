@@ -15,7 +15,7 @@ from kugel_common.status_codes import StatusCodes
 from app.api.v1.schemas_transformer import SchemasTransformerV1
 from app.exceptions import JournalDateException
 from app.utils.date_time_param import parse_date_time_param
-from app.api.v1.schemas import JournalSchema
+from app.api.v1.schemas import JournalResponse, JournalSchema
 from app.services.journal_service import JournalService
 from app.dependencies.get_journal_service import get_journal_service
 
@@ -159,7 +159,7 @@ async def receive_journals(
 
 @router.get(
     "/tenants/{tenant_id}/stores/{store_code}/journals",
-    response_model=ApiResponse[list[JournalSchema]],
+    response_model=ApiResponse[list[JournalResponse]],
     status_code=status.HTTP_200_OK,
     responses={
         status.HTTP_400_BAD_REQUEST: StatusCodes.get(status.HTTP_400_BAD_REQUEST),
@@ -238,7 +238,7 @@ async def get_journals(
         journal_service: The injected journal service
 
     Returns:
-        ApiResponse[list[JournalSchema]]: Standard API response with matching journal entries
+        ApiResponse[list[JournalResponse]]: Standard API response with matching journal entries
     """
     logger.info(
         f"get_journals: tenant_id->{tenant_id}, store_code->{store_code}, terminals->{terminals}, transaction_types->{transaction_types}, business_date_from->{business_date_from}, business_date_to->{business_date_to}, generate_date_time_from->{generate_date_time_from}, generate_date_time_to->{generate_date_time_to}, receipt_no_from->{receipt_no_from}, receipt_no_to->{receipt_no_to}, keywords->{keywords}, limit->{limit}, page->{page}, sort->{sort}"

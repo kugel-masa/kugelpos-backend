@@ -335,6 +335,7 @@ the terminal it was issued to.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 | `cartId` | string | Yes | - |
@@ -434,6 +435,7 @@ the terminal it was issued to.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 | `cartId` | string | Yes | - |
@@ -537,6 +539,7 @@ Applies one or more discounts at the cart level, affecting the total price.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 | `cartId` | string | Yes | - |
@@ -638,6 +641,7 @@ Applies one or more discounts at the cart level, affecting the total price.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 | `cartId` | string | Yes | - |
@@ -727,6 +731,7 @@ Applies one or more discounts at the cart level, affecting the total price.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 | `cartId` | string | Yes | - |
@@ -829,6 +834,7 @@ Applies one or more discounts at the cart level, affecting the total price.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 | `cartId` | string | Yes | - |
@@ -931,6 +937,7 @@ Applies one or more discounts at the cart level, affecting the total price.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 | `cartId` | string | Yes | - |
@@ -1033,6 +1040,7 @@ Applies one or more discounts at the cart level, affecting the total price.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 | `cartId` | string | Yes | - |
@@ -1140,6 +1148,7 @@ the whole request is refused with 400 and no payment is recorded.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 | `cartId` | string | Yes | - |
@@ -1228,6 +1237,7 @@ the whole request is refused with 400 and no payment is recorded.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 | `cartId` | string | Yes | - |
@@ -1316,6 +1326,7 @@ the whole request is refused with 400 and no payment is recorded.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 | `cartId` | string | Yes | - |
@@ -1416,6 +1427,7 @@ the whole request is refused with 400 and no payment is recorded.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 
@@ -1504,6 +1516,7 @@ the whole request is refused with 400 and no payment is recorded.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 
@@ -1690,6 +1703,7 @@ the return itself is booked against the terminal performing it.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 
@@ -1791,6 +1805,7 @@ the return itself is booked against the terminal performing it.
 | `subtotalDiscounts` | array[BaseDiscount] | No | - |
 | `receiptText` | string | No | - |
 | `journalText` | string | No | - |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 | `staff` | BaseTranStaff | No | - |
 | `status` | BaseTranStatus | No | - |
 

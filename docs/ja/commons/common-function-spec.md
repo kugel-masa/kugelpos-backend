@@ -611,11 +611,54 @@ class AbstractReceiptData(ABC):
 class ReceiptData(BaseModel):
     """レシートデータクラス - 生成されたテキストを保持"""
 
-    receipt_text: str = ""   # レシート印刷用テキスト
-    journal_text: str = ""   # 電子ジャーナル用テキスト
+    receipt_text: str   # レシート印刷用テキスト
+    journal_text: str   # 電子ジャーナル用テキスト
+    receipts: list[ReceiptDocument]  # 印刷する文書の一覧。渡さなければ receipt_text から1件を作る
 ```
 
 **注:** `ReceiptData`は生成されたテキストのみを保持するシンプルな構造です。`receipt_text`は **device-agnostic な印字データ（`print_document`スキーマ）を `json.dumps` した JSON 文字列**を保持します（旧来の XML 文字列から移行）。フィールド名・型（`str`）は不変で、中身のフォーマットのみ XML→JSON に変わりました。`journal_text`は従来どおりプレーンテキストの電子ジャーナルです（feature #139）。
+
+### 印刷する文書の一覧 (`receipt_document.py`)
+
+取引は、印刷する文書の一覧を `receipts` に持ちます（issue #207）。現在はどの戦略も、お客様用の1件だけを返します。
+
+```python
+class ReceiptDocument(BaseDocumentModel):
+    type: str = "customer"               # 誰に渡す文書か
+    content: str                         # 文書の中身
+    format: Literal["json", "text"] = "json"
+    print_required: bool = True
+    print_copies: int = 1
+    printer_type: Optional[str] = None
+```
+
+API は同じ項目を camelCase（`printRequired`、`printCopies`、`printerType`）で返します。
+
+**作る側の決まり**
+
+- 1つの文書は紙1枚です。別の紙に出すものは、別の文書にします。
+- お客様用の文書を必ず1件目に置き、その `content` は `receipt_text` と同じ値にします。そうなっていない一覧は `ReceiptData` が拒否します。`receiptText` だけを読むクライアントは、そのまま動きます。
+- `journal_text` は印刷する文書ではないため、一覧には入りません。
+
+**読む側の扱い**
+
+| 項目 | 意味 |
+|---|---|
+| `type` | 誰に渡す文書か。知らない `type` の文書も、ほかの文書と同じように印刷する |
+| `format` | `json`: `content` は印字データ（後述）を文字列にしたもの。`text`: `content` をそのまま印刷する |
+| `printRequired` | `false`: 発行時には印刷しない。画面への表示や、求められたときの印刷はしてよい |
+| `printCopies` | 印刷する部数。1以上で、1部ごとに別の紙に出す |
+| `printerType` | 使うプリンタ。`receipt`、`journal`、`kitchen`。`null` のとき、または該当するプリンタがないときは、普段レシートを出すプリンタを使う |
+
+文書は一覧の順に印刷します。
+
+**一覧の出どころ**
+
+- 取引（cart）と、取引から作るジャーナルは、一覧を保存します。
+- 入出金、レジの開設・精算、レポートは、いつも1件です。`receipt_text` だけを保存し、応答を返すときに一覧を作ります。
+- 一覧ができる前に保存された記録も、同じ形で返します。`receipts_of(record)` は、保存された一覧を返し、なければ `receipt_text` の1件を返します。`format` は、文字列が JSON オブジェクトなら `json`、それ以外は `text` です。`receipt_text` が空なら一覧も空です。
+
+応答のスキーマは `receipts: Receipts` を宣言し、`ReceiptsResponse`（`kugel_common.schemas.receipt_document`）を継承します。一覧はこのクラスが埋めます。
 
 ### 印字データJSONモデル (`print_document_model.py`)
 

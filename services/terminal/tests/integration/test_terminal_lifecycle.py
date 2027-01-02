@@ -33,6 +33,14 @@ from fastapi import status
 _TERMINAL_NO_COUNTER = [50]  # Use distinct terminal_no per test to avoid 400 collisions
 
 
+def _assert_one_document(response):
+    """The slip is listed as one document for the customer (issue #207)."""
+    data = response.json()["data"]
+    (document,) = data["receipts"]
+    assert data["receiptText"] and document["content"] == data["receiptText"]
+    assert (document["type"], document["format"], document["printRequired"]) == ("customer", "json", True)
+
+
 async def _create_terminal(http_client, header, store_code="5678"):
     """Create a tenant + store + a fresh terminal; return (terminal_id, api_key).
 
@@ -321,6 +329,7 @@ async def test_cash_in(http_client, admin_header, mock_outbound_services):
         headers=admin_header,
     )
     assert response.status_code == status.HTTP_200_OK
+    _assert_one_document(response)
 
 
 @pytest.mark.asyncio
@@ -336,6 +345,7 @@ async def test_cash_out(http_client, admin_header, mock_outbound_services):
         headers=admin_header,
     )
     assert response.status_code == status.HTTP_200_OK
+    _assert_one_document(response)
 
 
 @pytest.mark.asyncio

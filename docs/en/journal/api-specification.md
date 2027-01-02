@@ -175,7 +175,7 @@ the one in the security credentials.
 
 **Response:**
 
-**data Field:** `array[JournalSchema]`
+**data Field:** `array[JournalResponse]`
 
 | Field | Type | Required | Description |
 |------------|------|------|------|
@@ -197,6 +197,7 @@ the one in the security credentials.
 | `content` | string | No | delete in future |
 | `journalText` | string | Yes | journal text |
 | `receiptText` | string | Yes | receipt text |
+| `receipts` | array[ReceiptDocumentSchema] | No | Documents to print, the customer's first |
 
 **Response Example:**
 ```json

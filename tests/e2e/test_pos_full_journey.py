@@ -209,6 +209,26 @@ async def test_pos_full_journey(wait_for, carrying_terminal):
         description=f"journal entry for transaction {transaction_no}",
     )
 
+    # The documents to print reach the journal as cart recorded them (issue #207)
+    with _client("URL_CART") as c:
+        resp = c.get(
+            f"/api/v1/tenants/{tenant_id}/stores/{store_code}/terminals/{terminal_no}/transactions/{transaction_no}",
+            params={"terminal_id": terminal_id}, headers={"X-API-KEY": api_key},
+        )
+        assert resp.status_code == 200, resp.text
+        sale = resp.json()["data"]
+    (document,) = sale["receipts"]
+    assert document["content"] == sale["receiptText"]
+    assert (document["type"], document["format"], document["printCopies"]) == ("customer", "json", 1)
+    with _client("URL_JOURNAL") as c:
+        resp = c.get(
+            f"/api/v1/tenants/{tenant_id}/stores/{store_code}/journals",
+            params={"business_date_from": business_date, "business_date_to": business_date}, headers=headers,
+        )
+        assert resp.status_code == 200, resp.text
+    (journal,) = [j for j in resp.json()["data"] if j.get("transactionNo") == transaction_no]
+    assert journal["receipts"] == sale["receipts"]
+
     # Verify report flash sales for the store reflects today's activity
     with _client("URL_REPORT") as c:
         resp = c.get(
