@@ -26,6 +26,7 @@ os.environ["BASE_URL_MASTER_DATA"] = "http://localhost:8002/api/v1"
 os.environ["TOKEN_URL"] = "http://localhost:8000/api/v1/accounts/token"
 import re
 from datetime import datetime, timedelta, timezone  # noqa: F401
+from kugel_common.grpc.item_service_pb2 import ItemDetailResponse
 from kugel_common.utils.misc import get_app_time
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -62,26 +63,20 @@ SYNTHETIC_PAYMENTS = {
 }
 
 
-def _make_grpc_item(item_code: str):
-    """Build a MagicMock matching the gRPC ItemDetailResponse shape."""
+def _make_grpc_item(item_code: str) -> ItemDetailResponse:
+    """The answer master-data gives over gRPC; empty for an unknown item, which cart reads as not found."""
     info = SYNTHETIC_ITEMS.get(item_code)
-    response = MagicMock()
-    if info:
-        response.item_code = item_code
-        response.item_name = info["item_name"]
-        response.price = info["price"]
-        response.tax_code = info["tax_code"]
-        response.category_code = info["category_code"]
-        response.is_active = True
-    else:
-        # NOT_FOUND case — empty item_code triggers cart's NotFoundException
-        response.item_code = ""
-        response.item_name = ""
-        response.price = 0
-        response.tax_code = ""
-        response.category_code = ""
-        response.is_active = False
-    return response
+    if info is None:
+        return ItemDetailResponse()
+    return ItemDetailResponse(
+        item_code=item_code,
+        item_name=info["item_name"],
+        price=int(info["price"]),
+        exact_price=info["price"],
+        tax_code=info["tax_code"],
+        category_code=info["category_code"],
+        is_active=True,
+    )
 
 
 # ---------------------------------------------------------------------------
