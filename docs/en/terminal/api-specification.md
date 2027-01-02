@@ -403,9 +403,9 @@ This operation can be authenticated using either:
 
 | Parameter | Type | Required | Default | Description |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | - |
 
 **Response:**
@@ -768,10 +768,10 @@ and none means its own store (issue #334). A user JWT is not limited.
 
 | Parameter | Type | Required | Default | Description |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | Limit the number of results |
-| `page` | integer | No | 1 | Page number |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
 | `store_code` | string | No | - | Filter by store code |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | - |
 
 **Response:**

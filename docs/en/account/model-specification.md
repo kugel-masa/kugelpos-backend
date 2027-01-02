@@ -173,7 +173,7 @@ All API responses inherit from `BaseSchemaModel` and automatically convert from 
 **Implementation File**: app/dependencies/auth.py:44-68
 - Hashed with bcrypt
 - Cost factor: Default (12)
-- Minimum length: No restriction (controlled at application level)
+- Minimum length: No restriction (controlled at application level), except that a changed or reset password may not be empty
 - Verification: Compare plain text with hash using `verify_password()` function
 
 ### Username
@@ -253,5 +253,6 @@ All API responses inherit from `BaseSchemaModel` and automatically convert from 
 3. **Deletion flag**: Logical deletion not implemented (managed with `is_active`)
 4. **Update history**: `updated_at` requires manual updating
 5. **Transactions**: Currently not implemented
-6. **Password change feature**: Currently not implemented
+6. **Password change**: A user changes their own with the current one; a superuser resets another user's
+7. **Deactivation**: A deactivated account cannot sign in, and this service refuses its tokens. The other services check only a token's signature and expiry, so they accept one already issued until it expires (`TOKEN_EXPIRE_MINUTES`, 30 by default). The same goes for a token issued before a password change, which this service accepts too
 7. **Migration**: Dedicated migration tool not implemented

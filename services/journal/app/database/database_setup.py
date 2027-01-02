@@ -194,12 +194,30 @@ async def create_journal_collection(tenant_id: str):
             "unique": False,
         },
         {
-            "keys": {"tenant_id": 1, "store_code": 1, "terminal_no": 1, "business_date": 1, "receipt_no": 1},
+            # The default order of the journal list. It ends with _id, as the list's
+            # sort does (issue #305): journals of cash in/out, open and close have no
+            # receipt number, so the other keys leave ties. Without _id here MongoDB
+            # would sort every match itself.
+            "keys": {
+                "tenant_id": 1,
+                "store_code": 1,
+                "terminal_no": 1,
+                "business_date": 1,
+                "receipt_no": 1,
+                "_id": 1,
+            },
             "unique": False,
         },
     ]
     await create_some_collection(
-        tenant_id=tenant_id, collection_name=name, index_keys_list=index_keys_list, index_name=name + "_index"
+        tenant_id=tenant_id,
+        collection_name=name,
+        index_keys_list=index_keys_list,
+        index_name=name + "_index",
+        # Retired on POST /api/v1/tenants; the additive startup ensure only logs it.
+        drop_indexes_by_keys=[
+            {"tenant_id": 1, "store_code": 1, "terminal_no": 1, "business_date": 1, "receipt_no": 1}
+        ],
     )
 
 

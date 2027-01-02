@@ -12,6 +12,7 @@ from logging import getLogger
 import httpx
 import inspect
 
+from kugel_common.utils.list_query import MAX_LIST_LIMIT
 from kugel_common.schemas.api_response import ApiResponse
 from kugel_common.status_codes import StatusCodes
 from kugel_common.security import bind_store_filter, oauth2_scheme
@@ -400,8 +401,8 @@ async def add_store(
 async def get_stores(
     request: Request,
     tenant_id: str = Path(...),
-    limit: int = Query(100),
-    page: int = Query(1),
+    limit: int = Query(100, ge=1, le=MAX_LIST_LIMIT, description="Records per page, 1 to 1000"),
+    page: int = Query(1, ge=1, description="Page number, from 1"),
     sort: list[tuple[str, int]] = Depends(parse_sort),
     tenant_id_by_auth: str = Depends(get_tenant_id_with_security_by_query_optional_wrapper),
 ):
@@ -435,8 +436,10 @@ async def get_stores(
 
     try:
         tenant_service = await get_tenant_service_async(tenant_id=tenant_id)
-        stores_list = await tenant_service.get_stores_async(limit, page, sort, store_code=own_store)
-        return_json = [SchemasTransformerV1().transform_store(store_doc).model_dump() for store_doc in stores_list]
+        paginated_result = await tenant_service.get_stores_async(limit, page, sort, store_code=own_store)
+        return_json = [
+            SchemasTransformerV1().transform_store(store_doc).model_dump() for store_doc in paginated_result.data
+        ]
     except Exception as e:
         raise e
 
@@ -445,6 +448,7 @@ async def get_stores(
         code=status.HTTP_200_OK,
         message=f"Stores info for tenant {tenant_id}",
         data=return_json,
+        metadata=paginated_result.metadata.model_dump(),
         operation=inspect.currentframe().f_code.co_name,
     )
     return response

@@ -10,6 +10,7 @@ tenants and stores in the Terminal service.
 from logging import getLogger
 from typing import Optional
 
+from kugel_common.schemas.pagination import PaginatedResult
 from app.models.repositories.tenant_info_repository import TenantInfoRepository
 from app.models.documents.tenant_info_document import TenantInfoDocument, StoreInfo
 from app.enums.store_status import StoreStatus
@@ -174,7 +175,7 @@ class TenantService:
 
     async def get_stores_async(
         self, limit: int, page: int, sort: list[tuple[str, int]], store_code: Optional[str] = None
-    ) -> list[StoreInfo]:
+    ) -> PaginatedResult[StoreInfo]:
         """
         Get a paginated list of stores for the tenant
 
@@ -185,7 +186,7 @@ class TenantService:
             store_code: Only this store, when given
 
         Returns:
-            list[StoreInfo]: List of store information
+            PaginatedResult[StoreInfo]: The page's stores, and the total in the metadata
 
         Raises:
             TenantNotFoundException: If the tenant is not found

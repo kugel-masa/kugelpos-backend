@@ -4,6 +4,7 @@ from logging import getLogger
 import inspect
 from typing import Optional
 
+from kugel_common.utils.list_query import MAX_LIST_LIMIT
 from kugel_common.schemas.api_response import ApiResponse
 from kugel_common.security import bind_store_filter
 from kugel_common.status_codes import StatusCodes
@@ -106,8 +107,8 @@ async def create_terminal(terminal: TerminalCreateRequest, tenant_id: str = Depe
 )
 async def get_terminals(
     request: Request,
-    limit: int = Query(100, description="Limit the number of results"),
-    page: int = Query(1, description="Page number"),
+    limit: int = Query(100, ge=1, le=MAX_LIST_LIMIT, description="Records per page, 1 to 1000"),
+    page: int = Query(1, ge=1, description="Page number"),
     sort: list[tuple[str, int]] = Depends(parse_sort),
     tenant_id: str = Depends(get_tenant_id_with_security_by_query_optional_wrapper),
     store_code: Optional[str] = Query(None, description="Filter by store code"),

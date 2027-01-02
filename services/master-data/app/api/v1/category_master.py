@@ -4,6 +4,8 @@ from logging import getLogger
 from typing import List
 import inspect
 
+from kugel_common.utils.list_query import MAX_LIST_LIMIT, make_sort_parser
+from app.dependencies.common import DEFAULT_SORT
 from kugel_common.database import database as db_helper
 from kugel_common.status_codes import StatusCodes
 from kugel_common.security import get_tenant_id_with_security_by_query_optional, verify_tenant_id, get_tenant_id_refusing_terminal
@@ -24,10 +26,24 @@ from app.api.v1.schemas import (
 )
 from app.api.v1.schemas_transformer import SchemasTransformerV1
 from app.dependencies.get_master_services import get_category_master_service_async
-from app.dependencies.common import parse_sort
 
 # Create a router instance for category master endpoints
 router = APIRouter()
+
+# The fields the list can be sorted by (issue #305)
+parse_sort = make_sort_parser(
+    (
+        "category_code",
+        "description",
+        "description_short",
+        "tax_code",
+        "is_deleted",
+        "created_at",
+        "updated_at",
+    ),
+    default=DEFAULT_SORT,
+    unique_field="category_code",
+)
 
 # Get a logger instance for this module
 logger = getLogger(__name__)
@@ -114,8 +130,8 @@ async def create_category(
 )
 async def get_categories(
     tenant_id: str = Path(...),
-    limit: int = Query(100),
-    page: int = Query(1),
+    limit: int = Query(100, ge=1, le=MAX_LIST_LIMIT, description="Records per page, 1 to 1000"),
+    page: int = Query(1, ge=1, description="Page number, from 1"),
     sort: list[tuple[str, int]] = Depends(parse_sort),
     include_deleted: bool = Query(False, description="Include logically deleted categories (issue #324)"),
     tenant_id_with_security: str = Depends(get_tenant_id_with_security_by_query_optional),

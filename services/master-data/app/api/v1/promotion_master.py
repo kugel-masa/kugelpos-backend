@@ -5,6 +5,8 @@ from typing import List, Optional
 from datetime import datetime
 import inspect
 
+from kugel_common.utils.list_query import MAX_LIST_LIMIT, make_sort_parser
+from app.dependencies.common import DEFAULT_SORT
 from kugel_common.status_codes import StatusCodes
 from kugel_common.security import (
     bind_store_filter,
@@ -22,9 +24,26 @@ from app.api.v1.schemas import (
 )
 from app.api.v1.schemas_transformer import SchemasTransformerV1
 from app.dependencies.get_master_services import get_promotion_master_service_async
-from app.dependencies.common import parse_sort
 
 router = APIRouter()
+
+# The fields the list can be sorted by (issue #305)
+parse_sort = make_sort_parser(
+    (
+        "promotion_code",
+        "promotion_type",
+        "name",
+        "description",
+        "start_datetime",
+        "end_datetime",
+        "is_active",
+        "is_deleted",
+        "created_at",
+        "updated_at",
+    ),
+    default=DEFAULT_SORT,
+    unique_field="promotion_code",
+)
 logger = getLogger(__name__)
 
 
@@ -112,8 +131,8 @@ async def get_promotions(
     request: Request,
     tenant_id: str = Path(...),
     include_deleted: bool = Query(False, description="Include logically deleted records (issue #324)"),
-    limit: int = Query(20),
-    page: int = Query(1),
+    limit: int = Query(20, ge=1, le=MAX_LIST_LIMIT, description="Records per page, 1 to 1000"),
+    page: int = Query(1, ge=1, description="Page number, from 1"),
     sort: list[tuple[str, int]] = Depends(parse_sort),
     promotion_type: Optional[str] = Query(None, alias="promotionType"),
     is_active: Optional[bool] = Query(None, alias="isActive"),

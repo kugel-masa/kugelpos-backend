@@ -370,10 +370,10 @@ Flash is computed live, as before.
 | `business_date_to` | string | No | - | End date for date range (YYYYMMDD format |
 | `open_counter` | integer | No | - | Open counter for flash and daily, None f |
 | `business_counter` | integer | No | - | Narrows the report to the session with this business counter. A daily report for a session that does not exist is empty |
-| `limit` | integer | No | 100 | Limit of the number of records to return |
-| `page` | integer | No | 1 | Page number to return |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
 | `is_terminal_service` | string | No | False | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 
 **Response:**
 
@@ -529,10 +529,10 @@ report, which carries missingCount and missingRanges. Flash is live.
 | `business_date_to` | string | No | - | End date for date range (YYYYMMDD format |
 | `open_counter` | integer | No | - | Open counter for flash and daily, None f |
 | `business_counter` | integer | No | - | Narrows the report to the session with this business counter. A daily report for a session that does not exist is empty |
-| `limit` | integer | No | 100 | Limit of the number of records to return |
-| `page` | integer | No | 1 | Page number to return |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
 | `is_terminal_service` | string | No | False | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 
 **Response:**
 

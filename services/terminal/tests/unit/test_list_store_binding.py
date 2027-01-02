@@ -43,7 +43,9 @@ def terminals():
 @pytest.fixture
 def stores():
     service = AsyncMock()
-    service.get_stores_async.return_value = []
+    service.get_stores_async.return_value = PaginatedResult(
+        data=[], metadata=Metadata(total=0, page=1, limit=100, sort=None, filter=None)
+    )
     with patch("app.api.v1.tenant.get_tenant_service_async", return_value=service):
         yield service.get_stores_async
 

@@ -217,7 +217,9 @@ class SettlementService:
         scope = {"extra_match": {"_id": {"$in": tran_ids}}, "cash_extra_match": {"_id": {"$in": cash_ids}}}
         names = await self._names_async(request.store_code)
         sales = await self._report_async("sales", request, scope, names)
-        expected = expected_cash(cash_sales_of(p.model_dump() for p in sales.payments), cash_summary)
+        expected = expected_cash(
+            cash_sales_of(p.model_dump() for p in sales.payments), cash_summary, sales.cash.non_cash_change
+        )
         difference = cash_difference(request.physical_amount, expected["total"])
 
         daily_reports: dict[str, dict] = {}
