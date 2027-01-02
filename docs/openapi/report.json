@@ -3004,6 +3004,11 @@
             "title": "Cashsales",
             "default": 0.0
           },
+          "nonCashChange": {
+            "type": "number",
+            "title": "Noncashchange",
+            "default": 0.0
+          },
           "cashIn": {
             "$ref": "#/components/schemas/CashMovementSchema",
             "default": {

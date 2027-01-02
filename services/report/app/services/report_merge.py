@@ -108,6 +108,7 @@ def merge_sales(reports: list[dict]) -> dict:
 
     cash = {
         "logical_amount": 0,
+        "non_cash_change": 0,
         "physical_amount": 0,
         "difference_amount": 0,
         "cash_in": {"amount": 0, "count": 0},
@@ -117,6 +118,8 @@ def merge_sales(reports: list[dict]) -> dict:
     for r in reports:
         c = r.get("cash") or {}
         cash["logical_amount"] += c.get("logical_amount") or 0
+        # Absent from the reports frozen before #358
+        cash["non_cash_change"] += c.get("non_cash_change") or 0
         if c.get("physical_amount") is None:
             uncounted = True
         else:

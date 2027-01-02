@@ -12935,7 +12935,14 @@
       "BaseSettingsMasterValue": {
         "properties": {
           "storeCode": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Storecode"
           },
           "terminalNo": {

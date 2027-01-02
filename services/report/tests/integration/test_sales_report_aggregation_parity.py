@@ -586,7 +586,12 @@ def _canonical_rows(rows: list[dict]) -> list[dict]:
     for row in rows:
         row = dict(row)
         row["taxes"] = _sorted(t for t in row.get("taxes", []) if t.get("tax_code") is not None)
-        row["payments"] = _sorted(p for p in row.get("payments", []) if p.get("payment_code") is not None)
+        # non_cash_change is newer than the pipeline compared with (#358)
+        row["payments"] = _sorted(
+            {k: v for k, v in p.items() if k != "non_cash_change"}
+            for p in row.get("payments", [])
+            if p.get("payment_code") is not None
+        )
         canonical.append(row)
     return _sorted(canonical)
 

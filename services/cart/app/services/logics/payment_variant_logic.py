@@ -132,6 +132,96 @@ def _sale_tenders(original_lines: Iterable[Any]) -> dict[tuple, dict]:
     return tenders
 
 
+def non_cash_change_of(line: Any) -> float:
+    """What a payment line other than cash took above its amount; 0 for cash.
+
+    It is change only when the transaction gave change (``non_cash_change_by_tender``).
+    """
+    if _field(line, "payment_code") == CASH_PAYMENT_CODE:
+        return 0.0
+    return max(0.0, (_field(line, "deposit_amount") or 0.0) - (_field(line, "amount") or 0.0))
+
+
+def non_cash_change_by_tender(lines: Iterable[Any], change_amount: Optional[float]) -> dict[tuple, float]:
+    """The change each tender other than cash gave, by ``(payment code, variant)`` (issue #358).
+
+    A deposit above the amount is change only when the transaction gave change: a
+    method that gives none keeps the excess on the line as deposit. Change given
+    for cash is left out, as the cash line's amount is already net of it.
+
+    Args:
+        lines: Payment lines of a transaction
+        change_amount: The transaction's change
+
+    Returns:
+        The tenders that gave change, each with how much
+    """
+    changes: dict[tuple, float] = {}
+    if not change_amount or change_amount <= 0:
+        return changes
+    for line in lines or []:
+        change = non_cash_change_of(line)
+        if change > 0:
+            key = _key(_field(line, "payment_code"), _field(line, "variant_code"))
+            changes[key] = changes.get(key, 0.0) + change
+    return changes
+
+
+def change_returned(
+    original_lines: Iterable[Any], change_amount: Optional[float], requested: Iterable[dict]
+) -> dict[tuple, float]:
+    """The change of the sale that a return reverses, by tender (issue #358).
+
+    The change comes back only for a tender the return refunds in full: the
+    customer takes the voucher back and returns the cash change. Refunded in
+    cash, or in part, the voucher stays with the store, and so does the change
+    with the customer: the cash refund alone leaves the drawer.
+
+    Args:
+        original_lines: Payment lines of the sale
+        change_amount: The sale's change
+        requested: The return's payments (``payment_code``, ``amount``, optional ``variant_code``)
+
+    Returns:
+        What to reverse, by tender
+    """
+    original_lines = list(original_lines or [])
+    refunded: dict[tuple, float] = {}
+    for payment in requested:
+        key = _key(payment.get("payment_code"), payment.get("variant_code"))
+        refunded[key] = refunded.get(key, 0.0) + (payment.get("amount") or 0.0)
+    tenders = _sale_tenders(original_lines)
+    return {
+        key: change
+        for key, change in non_cash_change_by_tender(original_lines, change_amount).items()
+        if refunded.get(key, 0.0) >= tenders[key]["amount"]
+    }
+
+
+def reverse_change(lines: Iterable[Any], changes: dict[tuple, float]) -> float:
+    """Put the original's change back on the lines that reverse its tenders (issue #358).
+
+    The reversal is the original seen from the other side: the customer takes the
+    voucher back at its face value and hands the change back in cash. The first
+    line of each tender is recorded with that face value as its deposit.
+
+    Args:
+        lines: Payment lines of the void or the return, changed in place
+        changes: What to reverse, by tender (``non_cash_change_by_tender``)
+
+    Returns:
+        The change reversed: the transaction's ``change_amount``
+    """
+    remaining = dict(changes)
+    total = 0.0
+    for line in lines:
+        change = remaining.pop(_key(line.payment_code, line.variant_code), 0.0)
+        if change:
+            line.deposit_amount = line.amount + change
+            total += change
+    return total
+
+
 def _require_positive(payments: list[dict]) -> None:
     """A void's or a return's every payment moves money back: its amount must be above zero."""
     for payment in payments:

@@ -188,3 +188,61 @@ async def test_registration_responses_do_not_carry_the_password_hash(http_client
     assert "hashedPassword" not in data
     assert "hashed_password" not in data
     assert "$2" not in response.text
+
+
+@pytest.mark.asyncio
+async def test_superuser_manages_a_users_account(http_client):
+    """List, deactivate, reactivate, reset and change a password, each seen
+    from the sign-in of the user concerned (issue #356)."""
+    tenant_id = _new_tenant_id()
+    accounts = "/api/v1/accounts"
+
+    async def sign_in(username, password):
+        return await http_client.post(
+            f"{accounts}/token", data={"username": username, "password": password, "client_id": tenant_id}
+        )
+
+    response = await http_client.post(
+        f"{accounts}/register",
+        headers=PROVISIONING_HEADERS,
+        json={"username": "admin", "password": "admin-pw", "tenant_id": tenant_id},
+    )
+    assert response.status_code == status.HTTP_201_CREATED, response.text
+    admin = {"Authorization": f"Bearer {(await sign_in('admin', 'admin-pw')).json()['access_token']}"}
+    response = await http_client.post(
+        f"{accounts}/register/user", headers=admin, json={"username": "clerk", "password": "first-pw"}
+    )
+    assert response.status_code == status.HTTP_201_CREATED, response.text
+
+    response = await http_client.get(accounts, headers=admin)
+    assert response.status_code == status.HTTP_200_OK, response.text
+    assert [a["username"] for a in response.json()["data"]] == ["admin", "clerk"]
+    assert "password" not in response.text.lower()
+
+    for is_active, expected in ((False, status.HTTP_401_UNAUTHORIZED), (True, status.HTTP_200_OK)):
+        response = await http_client.patch(
+            f"{accounts}/clerk/status", headers=admin, json={"isActive": is_active}
+        )
+        assert response.status_code == status.HTTP_200_OK, response.text
+        assert (await sign_in("clerk", "first-pw")).status_code == expected
+
+    response = await http_client.patch(f"{accounts}/admin/status", headers=admin, json={"isActive": False})
+    assert response.status_code == status.HTTP_409_CONFLICT, response.text
+    assert response.json()["userError"]["code"] == "408102"
+
+    response = await http_client.put(
+        f"{accounts}/clerk/password", headers=admin, json={"newPassword": "second-pw"}
+    )
+    assert response.status_code == status.HTTP_200_OK, response.text
+    response = await sign_in("clerk", "second-pw")
+    assert response.status_code == status.HTTP_200_OK, response.text
+    clerk = {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+    response = await http_client.put(
+        f"{accounts}/password",
+        headers=clerk,
+        json={"currentPassword": "second-pw", "newPassword": "third-pw"},
+    )
+    assert response.status_code == status.HTTP_200_OK, response.text
+    assert (await sign_in("clerk", "second-pw")).status_code == status.HTTP_401_UNAUTHORIZED
+    assert (await sign_in("clerk", "third-pw")).status_code == status.HTTP_200_OK
