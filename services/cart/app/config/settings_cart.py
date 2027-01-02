@@ -18,6 +18,14 @@ class CartSettings(BaseSettings):
     # This port is used for debugging purposes
     DEBUG_PORT: int = 5678
 
+    # Issue a copy for the store of each payment made on a payment terminal, as a
+    # second document beside the customer's receipt (issue #207). The settings
+    # master can set it under the same name for a tenant, a store or a terminal.
+    RECEIPT_STORE_COPY_ENABLED: bool = Field(
+        default=False,
+        description="Issue the store's copy of payments made on a payment terminal.",
+    )
+
     # Master-data cache (shared via Dapr state store, backed by Redis).
     # Read by AbstractMasterDataRepository and its subclasses.
     MASTER_DATA_CACHE_ENABLED: bool = Field(

@@ -104,11 +104,11 @@ holding, and which way it was opened, without reading the cache.
 | payment_code | string | ✓ | Payment method code |
 | payment_name | string | - | Name of the line: the variant's name when recorded with a variant, otherwise the payment method's |
 | payment_amount | float | ✓ | Payment amount |
-| payment_detail | string | - | Payment details |
+| payment_detail | string | - | Payment details: the request's `detail`, or without one the payment terminal's result as JSON; see [Payment terminal results](#payment-terminal-results) |
 | variant_code | string | - | Variant (sub-code) the line was recorded with; null without one (issue #311) |
 | builtin_payment_name | string | - | The payment method's name at the time of the sale (issue #311) |
 
-In the stored cart and the transaction log the line's name is `description` and the method's name `builtin_description`.
+In the stored cart and the transaction log the line's name is `description` and the method's name `builtin_description`. The terminal's result is `external_payment_detail` (a JSON string) and the client's id of the payment `payment_txn_id`, each null when it was not sent (issue #207). An answer gives both in `paymentDetail`, as one JSON string, when there is a result and the client sent no `detail`.
 
 **TaxDocument Sub-document:**
 
@@ -405,12 +405,50 @@ Payment processing request.
 | amount | integer | ✓ | Payment amount (in smallest currency unit) |
 | detail | string | - | Payment detail information |
 | variantCode | string | - | Variant (sub-code) of the payment method (issue #311) |
+| paymentTxnId | string | - | The client's id of this payment on the payment terminal (issue #207) |
+| externalPaymentDetail | object | - | The payment terminal's result, as the terminal gave it (issue #207) |
 
 How `variantCode` is read (issue #311):
 
 - **Payment:** a named variant must be an active variant of the method (403018 unknown, 403019 stopped). With none named, a method with one active variant records it, one with several refuses the payment (403020), one with none records no variant. Every payment's variant is decided before any is settled, so one refused variant records none of the request.
 - **Void:** summed by method and variant (leaving the variant out means none), the payments must be exactly the sale's tenders, each for what the sale took by it; a tender may be split over lines. Amounts of voids and returns must be above zero.
 - **Return:** each payment refunds by a tender of the sale, up to what the sale took by it (403022), or by cash (`01`); any other method is refused (403021). A variant of the sale is taken even if stopped since.
+
+#### Payment terminal results
+
+A client that settled a payment on a payment terminal (a credit card, for example) sends the terminal's result with the payment, the return or the void (issue #207). The receipt then has the slip of that payment. Both fields are optional; without them nothing changes.
+
+`externalPaymentDetail` is an open object. These fields are read, and the others are stored as they came:
+
+| Field | Description |
+|-------|-------------|
+| status | Must be `Approved` |
+| transactionType | `Sale` for a payment; `Refund` or `Void` for a return or a void |
+| amountTotal, amount | At least one is required, and each that is given must equal the payment's `amount` |
+| trainingMode | `true` is refused |
+| physicalTerminalId, transactionDateTime | Terminal number, and date and time of use (ISO 8601) |
+| brand, subBrand | What was used, for example `Credit`, `UnionPay` |
+| maskedCardNumber | Masked card number |
+| paymentMethod | `single`, `installment`, `bonus`, `bonusCombination`, `revolving`, or the text to print |
+| paymentDetail | The number of installments comes first, before a comma |
+| slipNumber, originalSlipNumber, approvalCode, sequenceNo, transactionNumber | Numbers of the terminal transaction |
+| eMoneyTransactionNumber | Printed as the transaction number when there is no `transactionNumber` |
+| unionPayNumber, unionPaySendDateTime | UnionPay number, and when it was sent |
+| storeName, vendorExtras.phoneNo | Store name and telephone number for the slip |
+| receiptGuidanceText | Text printed at the end of the slip |
+
+- **Refused (400, 403008):** the result is empty, over 64,000 bytes, or one of the conditions above does not hold. Nothing of the request is recorded.
+- **Card numbers:** mask card numbers and leave out expiry dates and track data before sending a result, `rawResponse` included. The service does not mask what it stores. It prints a whole card number only with its last four digits, and the request log shows no value of a result.
+- **`rawResponse`:** the terminal's own answer. It is stored as it came, with the rest of the result, and counts towards the sizes below. Receipts and logs never show it; send what the slip needs in the fields above.
+- **Where it goes:** the result is part of the transaction, so the services that receive transactions (report, journal, stock) receive it too, and the cart's answers give it back.
+- **Sending a payment again:** a payment with a `paymentTxnId` that is in the cart already is not recorded again, and the cart is answered as it is. The same id with a different payment is refused (409, 403009). In one return or void, an id can be given once.
+- **Size:** a result or an id that would make the cart too large for the client to send back is refused as an added item is (401516).
+
+What is printed:
+
+- With the brand `Credit` or `UnionPay`, the slip has the fields above that the result has. With any other brand, electronic money among them, it has only what they all share: brand, amount, date and time, transaction number, and the last four digits of the number. What one brand needs beyond that belongs in a receipt plugin of your own.
+- A sale and a return print a slip for each payment with a result, after the receipt and on the same sheet, and the journal has it too. A void and a cancelled cart print none.
+- With the setting `RECEIPT_STORE_COPY_ENABLED` at `true`, those transactions have a second document in `receipts`, of type `merchant`, with the store's copy of every slip. The default is `false`. Set it in the settings master (for a tenant, a store or a terminal) or as an environment variable of cart.
 
 ### Transaction Representation Schemas
 

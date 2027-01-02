@@ -3,6 +3,7 @@ from kugel_common.models.documents.base_tranlog import BaseTransaction
 from kugel_common.receipt.receipt_document import receipts_of
 
 from app.models.documents.cart_document import CartDocument
+from app.utils.payment_terminal_result import result_with_txn_id
 from app.api.common.schemas import (
     BaseTran,
     BaseTranLineItem,
@@ -104,7 +105,8 @@ class SchemasTransformer:
                 payment_code=payment.payment_code,
                 payment_name=payment.description,
                 payment_amount=payment.amount,
-                payment_detail=payment.detail,
+                # The client's own detail first: a client that sends one reads it back
+                payment_detail=payment.detail if payment.detail is not None else result_with_txn_id(payment),
                 variant_code=payment.variant_code,
                 builtin_payment_name=payment.builtin_description,
             )

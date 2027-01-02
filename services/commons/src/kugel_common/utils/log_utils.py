@@ -147,7 +147,10 @@ _PARTIAL_MASK_FIELD_NAMES = frozenset({"apikey"})
 # either: the request logger records the body BEFORE FastAPI validates it, so
 # a misspelled key that the schema would have rejected with a 422 is still
 # written to both sinks in full.
-_CREDENTIAL_CONTAINER_FIELD_NAMES = frozenset({"credentials", "credential"})
+#
+# A payment terminal's result is one too (issue #207): the terminal decides what
+# it holds, and a card number can be among it. An answer gives it as paymentDetail.
+_CREDENTIAL_CONTAINER_FIELD_NAMES = frozenset({"credentials", "credential", "externalpaymentdetail", "paymentdetail"})
 
 
 # Nesting depth past which masking stops descending. The sanitizer below caps

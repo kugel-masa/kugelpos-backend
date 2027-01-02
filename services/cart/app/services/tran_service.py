@@ -8,6 +8,7 @@ import ast
 from datetime import datetime, timedelta, timezone
 
 
+from kugel_common.utils.log_utils import mask_sensitive_data
 from kugel_common.models.documents.terminal_info_document import TerminalInfoDocument
 from kugel_common.models.repositories.store_info_web_repository import StoreInfoWebRepository
 from kugel_common.models.documents.base_tranlog import BaseTransaction
@@ -46,6 +47,12 @@ from app.models.repositories.transaction_status_repository import TransactionSta
 from app.models.documents.cart_document import CartDocument
 from app.models.receipt_types import validate_receipt_lines
 from app.enums.counter_type import CounterType
+from app.utils.payment_terminal_result import (
+    REVERSAL_TYPES,
+    check_result,
+    record_result,
+    refuse_repeated_txn_ids,
+)
 from app.utils.settings import get_setting_value
 from app.services.cart_strategy_manager import CartStrategyManager
 from app.services import snapshot_service
@@ -310,6 +317,9 @@ class TranService:
                         logger.warning("No valid receipt footers found in RECEIPT_FOOTERS")
             except Exception as e:
                 logger.warning(f"Error processing receipt footers: {e}")
+
+        if await self._store_copy_wanted_async(tranlog.payments):
+            tranlog.additional_info["store_copy"] = True
 
         # Make receipt data
         try:
@@ -862,6 +872,8 @@ class TranService:
             message = "Payment list is required for return transaction"
             raise BadRequestBodyException(message, logger)
 
+        self._check_terminal_results(add_payment_list)
+
         # A void reverses the sale: summed by payment code and variant (issue #311),
         # its payments must be exactly the sale's tenders, each for what it took.
         decisions = match_void_payments(tran.payments, add_payment_list)
@@ -885,6 +897,7 @@ class TranService:
                 tran_payment.deposit_amount = payment.get("amount")
             tran_payment.amount = payment.get("amount")
             tran_payment.detail = payment.get("detail")
+            record_result(tran_payment, payment)
             tran.payments.append(tran_payment)
 
         # Check if payment amount is valid
@@ -1174,6 +1187,8 @@ class TranService:
             message = "Payment list is required for return transaction"
             raise BadRequestBodyException(message, logger)
 
+        self._check_terminal_results(add_payment_list)
+
         # A return refunds by a tender of the sale, up to what the sale took by
         # it, or by cash (issue #311).
         decisions = match_return_payments(tran.payments, add_payment_list)
@@ -1209,6 +1224,7 @@ class TranService:
                 tran_payment.deposit_amount = payment.get("amount")
             tran_payment.amount = payment.get("amount")
             tran_payment.detail = payment.get("detail")
+            record_result(tran_payment, payment)
             tran.payments.append(tran_payment)
             refund_masters[pay_doc.payment_code] = pay_doc
 
@@ -1258,6 +1274,11 @@ class TranService:
 
         # Note: We don't set tran.is_refunded here per requirement
         # The flag will be tracked in the transaction_status collection
+
+        # Copied from the sale; whether this return has a store copy is its own matter
+        tran.additional_info = {k: v for k, v in (tran.additional_info or {}).items() if k != "store_copy"}
+        if await self._store_copy_wanted_async(tran.payments):
+            tran.additional_info["store_copy"] = True
 
         # Make receipt data
         print_data = self.receipt_data_strategy.make_receipt_data(tran)
@@ -1614,6 +1635,21 @@ class TranService:
             logger.error("Cannot derive receipt_no (counter=%s): %s", receipt_counter, e)
             return receipt_counter
 
+    @staticmethod
+    def _check_terminal_results(payments: list[dict[str, Any]]) -> None:
+        """Refuse a void's or a return's payments whose terminal results do not say they were made."""
+        refuse_repeated_txn_ids(payments)
+        for payment in payments:
+            check_result(payment, REVERSAL_TYPES)
+
+    async def _store_copy_wanted_async(self, payments: list[BaseTransaction.Payment] | None) -> bool:
+        """Whether to issue the store's copy: there is a terminal's result, and the setting is on."""
+        if not any(payment.external_payment_detail for payment in payments or []):
+            return False
+        value = await self._get_setting_value_async("RECEIPT_STORE_COPY_ENABLED")
+        # The settings master holds strings
+        return value is True or str(value).strip().lower() in ("true", "1")
+
     async def _get_setting_value_async(self, name: str) -> Any:
         """
         Get a setting value from the settings repository.
@@ -1701,7 +1737,7 @@ class TranService:
         Args:
             tranlog_dict: The transaction log dictionary to publish
         """
-        logger.debug(f"tranlog dict: {tranlog_dict}")
+        logger.debug(f"tranlog dict: {mask_sensitive_data(tranlog_dict)}")
         event_id = tranlog_dict["event_id"]
 
         success, error_msg = await self._send_tranlog_async(tranlog_dict)

@@ -403,7 +403,8 @@ masking the shared client alone does not cover those. Three rules:
    hash is offline-crackable material that belongs in no log.
 2. **`apiKey` keeps its ends** (`abcd...5678`), matching what
    `mask_dict_api_key` already established for troubleshooting.
-3. **Credential containers** (`credentials` / `credential`) have every value
+3. **Credential containers** (`credentials` / `credential`, and a payment
+   terminal's result: `externalPaymentDetail` / `paymentDetail`) have every value
    beneath them masked regardless of key name, because a field whose schema
    accepts arbitrary string keys can carry the secret under `cardN0` and no
    name-based rule would match.
@@ -610,7 +611,8 @@ type are unchanged; only the content format moved from XML to JSON (feature
 ### Documents to Print (`receipt_document.py`)
 
 A transaction carries the list of documents to print in `receipts` (issue #207).
-Today every strategy gives one, the customer's.
+The first is the customer's. Cart can add a second, `merchant`: the store's copy of payments
+made on a payment terminal (see [Payment terminal results](../cart/model-specification.md#payment-terminal-results)).
 
 ```python
 class ReceiptDocument(BaseDocumentModel):

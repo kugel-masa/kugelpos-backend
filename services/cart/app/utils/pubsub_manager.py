@@ -3,7 +3,7 @@ from logging import getLogger
 from typing import Any, Dict, Optional, Tuple
 
 from kugel_common.utils.dapr_client_helper import DaprClientHelper
-from kugel_common.utils.log_utils import describe_exception
+from kugel_common.utils.log_utils import describe_exception, mask_sensitive_data
 
 logger = getLogger(__name__)
 
@@ -41,7 +41,7 @@ class PubsubManager:
         Returns:
             Tuple[bool, Optional[str]]: (True if successful, None) or (False, error message)
         """
-        logger.debug(f"Publishing message to {pubsub_name}/{topic_name}: {message}")
+        logger.debug(f"Publishing message to {pubsub_name}/{topic_name}: {mask_sensitive_data(message)}")
 
         try:
             success = await self._dapr_client.publish_event(

@@ -1,15 +1,18 @@
 # Copyright 2025 masa@kugel  # # Licensed under the Apache License, Version 2.0 (the "License");  # you may not use this file except in compliance with the License.  # You may obtain a copy of the License at  # #     http://www.apache.org/licenses/LICENSE-2.0  # # Unless required by applicable law or agreed to in writing, software  # distributed under the License is distributed on an "AS IS" BASIS,  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  # See the License for the specific language governing permissions and  # limitations under the License.
+import json
 from logging import getLogger
 
 from kugel_common.enums import TaxType
 from kugel_common.models.documents.base_tranlog import BaseTransaction
-from kugel_common.receipt.abstract_receipt_data import AbstractReceiptData
+from kugel_common.receipt.abstract_receipt_data import AbstractReceiptData, ReceiptData
 from kugel_common.receipt.receipt_data_model import Page, Line
+from kugel_common.receipt.receipt_document import MERCHANT, ReceiptDocument
 from kugel_common.enums import TransactionType as tran_type
 
 from app.enums.discount_type import DiscountType as disc_type
 from app.models.receipt_types import VALID_ALIGNMENTS, DEFAULT_ALIGNMENT
 from app.services.logics.payment_variant_logic import non_cash_change_by_tender, non_cash_change_of
+from app.services.strategies.receipt_data.cashless_slip import CUSTOMER_COPY, STORE_COPY, cashless_slips
 
 logger = getLogger(__name__)
 
@@ -41,6 +44,36 @@ class ReceiptDataSample(AbstractReceiptData[BaseTransaction]):
         """
         super().__init__(name, width)
         self.width = width
+
+    def make_receipt_data(self, model: BaseTransaction) -> ReceiptData:
+        """
+        Generate the customer's receipt, and the store's copy when the transaction asks for one.
+
+        Args:
+            model: Transaction data to format
+
+        Returns:
+            ReceiptData: The receipt, its journal, and the documents to print
+        """
+        data = super().make_receipt_data(model)
+        slips = cashless_slips(self, model, STORE_COPY) if (model.additional_info or {}).get("store_copy") else []
+        if slips:
+            lines = [*self._store_copy_heading(model), *slips]
+            content = json.dumps(self.build_print_document(model, lines), ensure_ascii=False)
+            data.receipts.append(ReceiptDocument(type=MERCHANT, content=content))
+        return data
+
+    def _store_copy_heading(self, tran: BaseTransaction) -> list[Line]:
+        """What ties the store's copy, a sheet of its own, to the transaction."""
+        staff_id = tran.staff.id if tran.staff is not None else None
+        return [
+            self.line_split("レジNo. " + self.__or_blank(tran.terminal_no), "責# " + self.__or_blank(staff_id)),
+            self.line_left(self.format_datetime(tran.generate_date_time)),
+            self.line_split("レシートNo.", self.__or_blank(tran.receipt_no)),
+            self.line_split("店舗コード", self.__or_blank(tran.store_code)),
+            self.line_split("営業回数", self.__or_blank(tran.business_counter)),
+            self.line_split("取引通番", self.__or_blank(tran.transaction_no)),
+        ]
 
     def make_receipt_header(self, tran: BaseTransaction, page: Page):
         """
@@ -230,6 +263,9 @@ class ReceiptDataSample(AbstractReceiptData[BaseTransaction]):
                     page.lines.append(self.line_center(text))
                 elif align == "right":
                     page.lines.append(self.line_right(text))
+
+        # slips of the payments made on a payment terminal, on the same sheet
+        page.lines.extend(cashless_slips(self, tran, CUSTOMER_COPY))
 
     def _add_item(self, line_item: BaseTransaction.LineItem) -> list[Line]:
         """
