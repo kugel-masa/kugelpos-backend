@@ -9,7 +9,7 @@ import pytest
 from unittest.mock import AsyncMock, patch, MagicMock
 from datetime import datetime
 from httpx import AsyncClient, ASGITransport
-from fastapi import FastAPI, HTTPException, status, Request
+from fastapi import FastAPI, HTTPException, Request
 
 from app.api.v1.terminal import router
 from app.dependencies.get_terminal_service import (

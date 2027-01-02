@@ -4,10 +4,8 @@
 Uses InMemoryCacheBackend so no real Dapr/Redis is required.
 """
 import logging
-from typing import ClassVar
 
 import pytest
-from pydantic import BaseModel
 
 from kugel_common.exceptions.repository_exceptions import NotFoundException
 from kugel_common.models.documents.base_document_model import BaseDocumentModel

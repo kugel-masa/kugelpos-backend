@@ -5,10 +5,9 @@ from httpx import AsyncClient, ASGITransport
 from fastapi import FastAPI
 from datetime import datetime
 
-from kugel_common.exceptions import DocumentAlreadyExistsException, DocumentNotFoundException
+from kugel_common.exceptions import DocumentAlreadyExistsException
 from kugel_common.exceptions import register_exception_handlers
 from kugel_common.security import get_tenant_id_with_security_by_query_optional, get_tenant_id_refusing_terminal
-from kugel_common.schemas.pagination import PaginatedResult
 from kugel_common.schemas.base_schemas import Metadata
 
 from app.api.v1.category_master import router as category_router

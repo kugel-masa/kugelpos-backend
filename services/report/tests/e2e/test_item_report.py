@@ -13,10 +13,8 @@
 # limitations under the License.
 import pytest
 import os
-import asyncio
 from fastapi import status
 from httpx import AsyncClient
-from datetime import datetime
 from kugel_common.utils.misc import get_app_time
 
 

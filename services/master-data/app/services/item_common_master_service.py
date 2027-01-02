@@ -3,7 +3,6 @@ from logging import getLogger
 
 logger = getLogger(__name__)
 
-from typing import Any
 
 from kugel_common.exceptions import (
     DocumentAlreadyExistsException,

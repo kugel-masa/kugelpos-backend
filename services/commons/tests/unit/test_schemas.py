@@ -1,6 +1,6 @@
 # Copyright 2026 masa@kugel
 """Unit tests for kugel_common.schemas package."""
-from datetime import datetime, timezone
+from datetime import datetime
 
 import pytest
 from pydantic import ValidationError

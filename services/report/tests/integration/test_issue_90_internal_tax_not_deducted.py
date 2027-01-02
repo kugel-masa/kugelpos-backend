@@ -154,13 +154,13 @@ async def test_internal_tax_not_deducted_from_sales_net(set_env_vars):
     assert report is not None, "No report generated"
 
     print("\n=== Issue #90 Test Results ===")
-    print(f"Transaction: 1,100円 (税込、内税100円含む)")
+    print("Transaction: 1,100円 (税込、内税100円含む)")
     print(f"総売上 (sales_gross): {report.sales_gross.amount}円")
     print(f"返品 (returns): {report.returns.amount}円")
     print(f"値引 (discounts): {report.discount_for_lineitems.amount}円")
     print(f"税額合計: {sum(t.tax_amount for t in report.taxes) if report.taxes else 0}円")
-    print(f"  - 内税: 100円")
-    print(f"  - 外税: 0円")
+    print("  - 内税: 100円")
+    print("  - 外税: 0円")
     print(f"純売上 (sales_net): {report.sales_net.amount}円")
 
     # Expected values
@@ -196,8 +196,8 @@ async def test_internal_tax_not_deducted_from_sales_net(set_env_vars):
         f"   Difference: {report.sales_net.amount - expected_sales_net}円 = Internal tax amount"
 
     # Verify the formula
-    print(f"\n✅ Formula verification:")
-    print(f"   純売上 = 総売上 - 返品 - 値引 - 全税額")
+    print("\n✅ Formula verification:")
+    print("   純売上 = 総売上 - 返品 - 値引 - 全税額")
     print(f"   {report.sales_net.amount} = {report.sales_gross.amount} - {report.returns.amount} - {report.discount_for_lineitems.amount} - {expected_total_tax}")
     print(f"   {report.sales_net.amount} = {expected_sales_net}")
 
@@ -352,13 +352,13 @@ async def test_mixed_tax_scenario(set_env_vars):
     assert report is not None
 
     print("\n=== Mixed Tax Test Results ===")
-    print(f"Product A: 1,000円 + 外税100円 = 1,100円")
-    print(f"Product B: 1,100円 (内税100円含む)")
-    print(f"Total: 2,200円")
+    print("Product A: 1,000円 + 外税100円 = 1,100円")
+    print("Product B: 1,100円 (内税100円含む)")
+    print("Total: 2,200円")
     print(f"総売上 (sales_gross): {report.sales_gross.amount}円")
     print(f"税額合計: {sum(t.tax_amount for t in report.taxes) if report.taxes else 0}円")
-    print(f"  - 外税: 100円")
-    print(f"  - 内税: 100円")
+    print("  - 外税: 100円")
+    print("  - 内税: 100円")
     print(f"純売上 (sales_net): {report.sales_net.amount}円")
 
     expected_sales_gross = 2200.0
@@ -554,8 +554,8 @@ async def test_internal_tax_with_return(set_env_vars):
     assert report is not None
 
     print("\n=== Internal Tax + Return Test ===")
-    print(f"Sale: 1,100円 (税込、内税100円)")
-    print(f"Return: 1,100円 (税込、内税100円)")
+    print("Sale: 1,100円 (税込、内税100円)")
+    print("Return: 1,100円 (税込、内税100円)")
     print(f"総売上 (sales_gross): {report.sales_gross.amount}円")
     print(f"返品 (returns): {report.returns.amount}円")
     print(f"税額合計: {sum(t.tax_amount for t in report.taxes) if report.taxes else 0}円")
@@ -712,9 +712,9 @@ async def test_multiple_internal_tax_rates(set_env_vars):
     assert report is not None
 
     print("\n=== Multiple Internal Tax Rates Test ===")
-    print(f"Product A: 1,080円 (内税8% = 80円)")
-    print(f"Product B: 1,100円 (内税10% = 100円)")
-    print(f"Total: 2,180円")
+    print("Product A: 1,080円 (内税8% = 80円)")
+    print("Product B: 1,100円 (内税10% = 100円)")
+    print("Total: 2,180円")
     print(f"総売上 (sales_gross): {report.sales_gross.amount}円")
     print(f"税額合計: {sum(t.tax_amount for t in report.taxes) if report.taxes else 0}円")
     for tax in report.taxes:

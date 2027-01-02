@@ -5,7 +5,6 @@ import json
 from httpx import AsyncClient
 from fastapi import status
 import websockets
-from datetime import datetime
 
 # Import test constants from conftest
 from tests.conftest import tenant_id  # Use the hardcoded test_store_code to avoid confusion with fixture

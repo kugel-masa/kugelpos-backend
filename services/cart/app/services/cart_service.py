@@ -12,7 +12,6 @@ from kugel_common.models.documents.terminal_info_document import TerminalInfoDoc
 from kugel_common.utils.log_utils import describe_exception
 from kugel_common.models.repositories.store_info_web_repository import StoreInfoWebRepository
 from kugel_common.utils.slack_notifier import send_warning_notification, send_fatal_error_notification
-from kugel_common.enums import TaxType
 
 from app.exceptions import (
     ServiceException,
@@ -69,9 +68,7 @@ from app.services import snapshot_service
 from app.services.cart_service_interface import ICartService
 from app.services.cart_state_manager import CartStateManager
 from app.services.cart_strategy_manager import CartStrategyManager
-from app.services.logics import calc_tax_logic
 from app.services.logics import add_discount_to_cart_logic
-from app.services.logics import calc_line_item_logic
 from app.services.logics import calc_subtotal_logic
 from app.services.logics import line_amount_guard
 from app.services.logics.payment_variant_logic import VariantDecision, resolve_sale_variant

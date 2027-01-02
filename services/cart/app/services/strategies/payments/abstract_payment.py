@@ -4,7 +4,6 @@ from typing import Optional
 from logging import getLogger
 from app.models.documents.cart_document import CartDocument
 from app.models.documents.payment_master_document import PaymentMasterDocument
-from kugel_common.models.documents.terminal_info_document import TerminalInfoDocument
 from app.models.repositories.payment_master_web_repository import PaymentMasterWebRepository
 from kugel_common.exceptions import RepositoryException
 from app.exceptions import (

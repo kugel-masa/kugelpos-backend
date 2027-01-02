@@ -9,12 +9,9 @@ on the open terminal.
 """
 import os
 import uuid
-from datetime import datetime, timedelta, timezone
 
-import jwt
 import pytest
 import pytest_asyncio
-from fastapi import status
 from httpx import AsyncClient, Timeout
 
 # POST /accounts/register requires the tenant provisioning key (issue #138)

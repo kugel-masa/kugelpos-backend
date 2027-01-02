@@ -31,7 +31,6 @@ HTTP / gRPC is mocked by the conftest's `mock_outbound` and
 `mock_grpc_item_lookup` fixtures.
 """
 import os
-from datetime import datetime
 
 import pytest
 from fastapi import status

@@ -1,7 +1,7 @@
 """Unit tests for StateStoreManager (stock service)."""
 
 import pytest
-from unittest.mock import AsyncMock, patch, MagicMock
+from unittest.mock import AsyncMock, patch
 
 
 @pytest.mark.asyncio

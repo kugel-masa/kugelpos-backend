@@ -8,7 +8,7 @@ from fastapi import Depends, HTTPException, Query, Security
 from typing import Optional
 from logging import getLogger
 
-from kugel_common.security import api_key_header, oauth2_scheme, get_terminal_info, get_current_user, verify_terminal_token
+from kugel_common.security import api_key_header, oauth2_scheme, get_terminal_info, verify_terminal_token
 
 logger = getLogger(__name__)
 

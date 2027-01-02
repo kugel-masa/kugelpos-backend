@@ -1,6 +1,5 @@
 # Copyright 2026 masa@kugel
 """Unit tests for kugel_common.exceptions.repository_exceptions."""
-import pytest
 from fastapi import status
 
 from kugel_common.exceptions.base_exceptions import RepositoryException

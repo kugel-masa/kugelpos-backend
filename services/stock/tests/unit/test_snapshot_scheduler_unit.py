@@ -4,7 +4,7 @@ edge-case branches, exception paths).
 """
 
 import pytest
-from datetime import datetime, timezone
+from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from app.models.documents.snapshot_schedule_document import SnapshotScheduleDocument

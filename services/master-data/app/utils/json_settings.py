@@ -9,7 +9,6 @@ downstream services.
 """
 
 import json
-from typing import Any
 from logging import getLogger
 
 logger = getLogger(__name__)

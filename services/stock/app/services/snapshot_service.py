@@ -7,7 +7,6 @@ from kugel_common.utils.misc import get_app_time_str
 
 from app.models.documents import StockSnapshotDocument, StockSnapshotItem
 from app.models.repositories import StockRepository, StockSnapshotRepository
-from app.config.settings import settings
 
 logger = getLogger(__name__)
 

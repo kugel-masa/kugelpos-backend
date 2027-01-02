@@ -167,11 +167,11 @@ async def test_cancelled_flag_exclusion(set_env_vars):
     # Note: count might be 0 for store-level reports, so we check amount only
     
     print("\n=== CANCELLED TRANSACTION EXCLUSION TEST ===")
-    print(f"Transaction 1: 1000 yen (is_cancelled=False) ✓ Included")
-    print(f"Transaction 2: 2000 yen (is_cancelled=True)  ✗ Excluded")
-    print(f"Transaction 3: 3000 yen (is_cancelled=False) ✓ Included")
+    print("Transaction 1: 1000 yen (is_cancelled=False) ✓ Included")
+    print("Transaction 2: 2000 yen (is_cancelled=True)  ✗ Excluded")
+    print("Transaction 3: 3000 yen (is_cancelled=False) ✓ Included")
     print(f"Total Sales Net: {report.sales_net.amount} yen")
-    print(f"Expected: 1000 + 3000 = 4000 yen ✓")
+    print("Expected: 1000 + 3000 = 4000 yen ✓")
     print("✓ Cancelled transactions correctly excluded from report")
     print("============================================\n")
 
@@ -327,9 +327,9 @@ async def test_void_vs_cancelled_difference(set_env_vars):
         f"Expected net 500 (1000 - 500, excluding cancelled 2000), got {report.sales_net.amount}"
 
     print("\n=== VOID vs CANCELLED DIFFERENCE TEST ===")
-    print(f"Transaction 1: NormalSales 1000 yen")
-    print(f"Transaction 2: VoidSales 500 yen (factor=-1) → Included as -500")
-    print(f"Transaction 3: NormalSales 2000 yen (is_cancelled=True) → Excluded")
+    print("Transaction 1: NormalSales 1000 yen")
+    print("Transaction 2: VoidSales 500 yen (factor=-1) → Included as -500")
+    print("Transaction 3: NormalSales 2000 yen (is_cancelled=True) → Excluded")
     print(f"Net Sales: 1000 - 500 = {report.sales_net.amount} yen ✓")
     print("✓ VoidSales correctly included with factor=-1")
     print("✓ is_cancelled=True correctly excluded")

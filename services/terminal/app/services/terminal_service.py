@@ -2,8 +2,6 @@
 from datetime import datetime, timedelta, timezone
 from collections.abc import Awaitable, Callable
 from typing import Any, Optional
-import aiohttp
-import json
 import uuid
 
 from kugel_common.utils.misc import get_app_time, get_app_time_str
@@ -32,7 +30,6 @@ from app.enums.terminal_status import TerminalStatus
 from app.utils.pubsub_manager import PubsubManager
 from app.exceptions import (
     # Basic exceptions
-    NotFoundException,
     CannotDeleteException,
     AlreadyExistException,
     # Terminal basic operation exceptions
@@ -53,7 +50,6 @@ from app.exceptions import (
     # others
     ExternalServiceException,
     InternalErrorException,
-    UnexpectedErrorException,
 )
 
 
@@ -289,7 +285,7 @@ class TerminalService:
 
         error_message = await self.__check_terminal_status(function_mode)
         logger.info(f"error_message: {error_message}")
-        if not error_message is None:
+        if error_message is not None:
             logger.info(f"check_terminal_status error_message: {error_message}")
             raise TerminalStatusException(message=error_message, logger=logger)
 

@@ -11,7 +11,6 @@
 
 import os
 import pytest
-from datetime import datetime
 
 from kugel_common.enums import TransactionType
 from kugel_common.models.documents.base_tranlog import BaseTransaction

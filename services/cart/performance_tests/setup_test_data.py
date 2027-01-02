@@ -150,7 +150,7 @@ class MultiTerminalPerformanceTestDataSetup:
             if response.status_code == 200:
                 result = response.json()
                 self.token = result["access_token"]
-                print(f"  ✓ Token obtained")
+                print("  ✓ Token obtained")
             else:
                 raise Exception(f"Failed to get token: {response.status_code} - {response.text}")
 
@@ -253,7 +253,7 @@ class MultiTerminalPerformanceTestDataSetup:
             )
 
             if response.status_code in [201, 200]:
-                print(f"  ✓ Staff registered: staff001")
+                print("  ✓ Staff registered: staff001")
             else:
                 raise Exception(f"Failed to register staff: {response.status_code} - {response.text}")
 

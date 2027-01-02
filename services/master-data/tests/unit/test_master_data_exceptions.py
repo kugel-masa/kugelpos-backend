@@ -2,7 +2,6 @@
 Unit tests for master-data service exception classes and error codes.
 """
 import pytest
-from unittest.mock import MagicMock
 from fastapi import status
 
 from app.exceptions.master_data_error_codes import MasterDataErrorCode, MasterDataErrorMessage

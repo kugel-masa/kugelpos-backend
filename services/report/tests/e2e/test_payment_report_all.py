@@ -10,7 +10,6 @@ import os
 from httpx import AsyncClient
 from datetime import datetime, timedelta
 from kugel_common.utils.misc import get_app_time
-from pymongo.asynchronous.database import AsyncDatabase
 
 # db_helper imported locally in functions to avoid connection reuse
 from kugel_common.models.documents.base_tranlog import BaseTransaction
@@ -18,7 +17,6 @@ from app.models.repositories.tranlog_repository import TranlogRepository
 from app.services.report_service import ReportService
 from app.models.repositories.cash_in_out_log_repository import CashInOutLogRepository
 from app.models.repositories.open_close_log_repository import OpenCloseLogRepository
-from app.models.repositories.daily_info_document_repository import DailyInfoDocumentRepository
 from app.models.repositories.terminal_info_web_repository import TerminalInfoWebRepository
 from app.enums.transaction_type import TransactionType
 from tests.e2e.terminal_api_key import issue_terminal_api_key

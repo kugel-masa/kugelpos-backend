@@ -147,7 +147,7 @@ async def test_superuser_login(init_test_database, http_client):
 
     # Login
     response = await http_client.post(
-        f"/api/v1/accounts/token",
+        "/api/v1/accounts/token",
         data={
             "username": "admin",
             "password": "admin",
@@ -185,7 +185,7 @@ async def test_user_registration_by_superuser(init_test_database, http_client):
 
     # Login to get access token
     login_response = await http_client.post(
-        f"/api/v1/accounts/token",
+        "/api/v1/accounts/token",
         data={
             "username": "admin",
             "password": "admin",

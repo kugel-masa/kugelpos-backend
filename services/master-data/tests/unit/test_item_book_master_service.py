@@ -2,7 +2,7 @@
 Unit tests for ItemBookMasterService.
 """
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 from kugel_common.exceptions import (
     DocumentNotFoundException,

@@ -56,7 +56,6 @@ async def test_zero_amount_transaction(set_env_vars, clean_test_data):
     db = await local_db_helper.get_db_async(db_name)
 
     # Create repositories first to get correct collection name
-    from app.models.repositories.tranlog_repository import TranlogRepository
     from app.models.repositories.cash_in_out_log_repository import CashInOutLogRepository
     from app.models.repositories.open_close_log_repository import OpenCloseLogRepository
     from app.models.repositories.daily_info_document_repository import DailyInfoDocumentRepository
@@ -251,7 +250,6 @@ async def test_empty_taxes_array(set_env_vars, clean_test_data):
     db = await local_db_helper.get_db_async(db_name)
 
     # Create repositories first to get correct collection name
-    from app.models.repositories.tranlog_repository import TranlogRepository
 
     tran_repo = TranlogRepository(db, tenant_id)
 
@@ -405,7 +403,6 @@ async def test_rounding_one_yen_difference(set_env_vars, clean_test_data):
     db = await local_db_helper.get_db_async(db_name)
 
     # Create repositories first to get correct collection name
-    from app.models.repositories.tranlog_repository import TranlogRepository
 
     tran_repo = TranlogRepository(db, tenant_id)
 
@@ -577,7 +574,6 @@ async def test_three_way_payment_split(set_env_vars, clean_test_data):
     db = await local_db_helper.get_db_async(db_name)
 
     # Create repositories first to get correct collection name
-    from app.models.repositories.tranlog_repository import TranlogRepository
 
     tran_repo = TranlogRepository(db, tenant_id)
 
@@ -767,7 +763,6 @@ async def test_five_way_payment_split(set_env_vars, clean_test_data):
     db = await local_db_helper.get_db_async(db_name)
 
     # Create repositories first to get correct collection name
-    from app.models.repositories.tranlog_repository import TranlogRepository
 
     tran_repo = TranlogRepository(db, tenant_id)
 

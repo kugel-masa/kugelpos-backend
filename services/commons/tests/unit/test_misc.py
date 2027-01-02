@@ -3,7 +3,6 @@
 from datetime import datetime, timezone
 from unittest.mock import patch
 
-import pytest
 import pytz
 
 from kugel_common.utils.misc import get_app_time, get_app_time_str, to_lower_camel

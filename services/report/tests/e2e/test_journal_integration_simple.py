@@ -7,7 +7,6 @@ import asyncio
 import os
 import pytest
 from httpx import AsyncClient
-from datetime import datetime
 from kugel_common.utils.misc import get_app_time
 from tests.e2e.terminal_api_key import issue_terminal_api_key
 

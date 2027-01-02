@@ -8,12 +8,9 @@ back to EnteringItem state, clearing payment information.
 
 import pytest
 import os
-from decimal import Decimal
 from httpx import AsyncClient
-from fastapi import status
 
 from app.enums.cart_status import CartStatus
-from kugel_common.exceptions import EventBadSequenceException
 
 
 @pytest.fixture

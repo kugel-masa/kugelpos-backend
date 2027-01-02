@@ -9,7 +9,6 @@ from app.models.documents.open_close_log import OpenCloseLog
 from app.models.repositories.tranlog_repository import TranlogRepository
 from app.models.repositories.cash_in_out_log_repository import CashInOutLogRepository
 from app.models.repositories.open_close_log_repository import OpenCloseLogRepository
-from app.config.settings import settings
 from kugel_common.utils.log_utils import describe_exception
 
 logger = getLogger(__name__)

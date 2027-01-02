@@ -8,8 +8,7 @@ Tests cover:
 - PromotionMasterWebRepository: success, error, parse failure
 """
 
-import time
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -17,10 +16,6 @@ from kugel_common.models.documents.terminal_info_document import TerminalInfoDoc
 from kugel_common.models.documents.staff_master_document import StaffMasterDocument
 from kugel_common.exceptions import RepositoryException, NotFoundException
 
-from app.models.documents.item_master_document import ItemMasterDocument
-from app.models.documents.payment_master_document import PaymentMasterDocument
-from app.models.documents.settings_master_document import SettingsMasterDocument
-from app.models.documents.promotion_master_document import PromotionMasterDocument
 
 from app.models.repositories.item_master_web_repository import ItemMasterWebRepository
 from app.models.repositories.payment_master_web_repository import PaymentMasterWebRepository

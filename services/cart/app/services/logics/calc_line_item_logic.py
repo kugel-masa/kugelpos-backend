@@ -3,7 +3,6 @@ from kugel_common.enums import RoundMethod
 from app.models.documents.cart_document import CartDocument
 from app.config.settings import settings
 from app.enums.discount_type import DiscountType
-import math
 from decimal import Decimal
 
 

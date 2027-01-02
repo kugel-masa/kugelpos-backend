@@ -2,10 +2,8 @@
 import asyncio
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from fastapi.exceptions import RequestValidationError
 from logging import getLogger
 import platform
 import os
@@ -20,8 +18,7 @@ logger.info("Application started - report service")
 
 # Import the required application modules after the logger is configured  # This ensures all imported modules use the configured logger
 from kugel_common.database import database as db_helper
-from kugel_common.schemas.api_response import ApiResponse
-from kugel_common.schemas.health import HealthCheckResponse, HealthStatus, ComponentHealth
+from kugel_common.schemas.health import HealthCheckResponse
 from kugel_common.utils.health_check import HealthChecker
 from kugel_common.exceptions import register_exception_handlers
 from app.exceptions.settlement_exception_handlers import register_settlement_exception_handlers

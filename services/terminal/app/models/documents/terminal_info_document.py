@@ -3,7 +3,6 @@ from typing import Optional
 
 from pydantic import Field
 
-from kugel_common.utils.misc import to_lower_camel
 from kugel_common.models.documents.abstract_document import AbstractDocument
 from kugel_common.models.documents.staff_master_document import StaffMasterDocument
 

@@ -8,15 +8,12 @@ import inspect
 from kugel_common.utils.list_query import MAX_LIST_LIMIT, make_sort_parser
 from kugel_common.schemas.api_response import ApiResponse
 from kugel_common.security import get_tenant_id_with_security_by_query_optional, verify_tenant_id
-from kugel_common.status_codes import StatusCodes
 from kugel_common.exceptions import ServiceException
 
 from app.api.v1.schemas_transformer import SchemasTransformerV1
-from app.api.v1.schemas import SalesReportResponse, CategoryReportResponse, ItemReportResponse
 from app.services.report_service import ReportService
 from app.dependencies.get_report_service import get_report_service
 from app.dependencies.get_staff_info import get_requesting_staff_id
-from app.models.documents.sales_report_document import SalesReportDocument
 from app.models.documents.category_report_document import CategoryReportDocument
 from app.models.documents.item_report_document import ItemReportDocument
 from app.models.documents.payment_report_document import PaymentReportDocument

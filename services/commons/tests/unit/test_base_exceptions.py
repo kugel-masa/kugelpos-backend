@@ -2,7 +2,6 @@
 """Unit tests for kugel_common.exceptions.base_exceptions."""
 import logging
 
-import pytest
 
 from kugel_common.exceptions.base_exceptions import (
     AppException,

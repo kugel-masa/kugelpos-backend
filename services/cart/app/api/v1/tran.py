@@ -25,13 +25,7 @@ from app.models.repositories.settings_master_web_repository import SettingsMaste
 from app.models.repositories.payment_master_web_repository import PaymentMasterWebRepository
 from app.models.repositories.transaction_status_repository import TransactionStatusRepository
 from app.api.v1.schemas import (
-    Cart,
-    TranLineItem,
-    TranPayment,
-    CartCreateRequest,
-    CartCreateResponse,
     PaymentRequest,
-    DiscountRequest,
     Tran,
     DeliveryStatusUpdateRequest,
     DeliveryStatusUpdateResponse,
@@ -39,7 +33,7 @@ from app.api.v1.schemas import (
 )
 from app.api.v1.schemas_transformer import SchemasTransformerV1
 from app.config.settings import settings
-from app.exceptions import InvalidRequestDataException, InternalErrorException, SnapshotGenerationFailedException
+from app.exceptions import InvalidRequestDataException, SnapshotGenerationFailedException
 from app.exceptions.cart_exceptions import DeliveryAckTenantMismatchException, DeliveryAckServiceMismatchException
 from app.services import snapshot_service
 

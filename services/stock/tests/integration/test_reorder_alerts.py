@@ -2,10 +2,7 @@
 import pytest
 from httpx import AsyncClient
 from fastapi import status
-import asyncio
 
-import os
-from app.models.documents import StockDocument
 from app.models.repositories import StockRepository
 from kugel_common.database import database as db_helper
 from app.config.settings import settings

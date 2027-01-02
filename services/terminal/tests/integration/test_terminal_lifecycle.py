@@ -24,7 +24,6 @@ resolves S001 without a running master-data service. Dapr publishes go
 to the same conftest's localhost:3500 catch-all.
 """
 import os
-from datetime import datetime
 from kugel_common.utils.misc import get_app_time
 
 import pytest

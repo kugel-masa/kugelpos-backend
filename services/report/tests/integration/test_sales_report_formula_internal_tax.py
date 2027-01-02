@@ -8,7 +8,7 @@ Issue #85
 
 import asyncio
 import os
-from datetime import datetime, timezone
+from datetime import datetime
 
 import pytest
 
@@ -63,7 +63,6 @@ async def test_internal_tax_with_discount_and_return(set_env_vars):
     # Create sale transaction (internal tax)
     # For internal tax: total_amount = total_amount_with_tax (both are tax-inclusive)
     # Tax amount is calculated as: amount / 1.1 * 0.1 = amount * 0.10 / 1.10
-    from datetime import datetime
 
     sale_transaction = BaseTransaction(
         tenant_id=tenant_id,
@@ -250,7 +249,7 @@ async def test_internal_tax_with_discount_and_return(set_env_vars):
         f"Expected sales_net.amount = {expected_sales_net}, got {sales_net_amount}"
 
     # Verify the formula holds
-    print(f"\n✅ Formula verification:")
+    print("\n✅ Formula verification:")
     print(f"   純売上 ({sales_net_amount}) = 総売上 ({sales_gross_amount}) - 返品 ({returns_amount}) - 明細値引 ({discount_for_lineitems_amount}) - 小計値引 ({discount_for_subtotal_amount}) - 税額 (0)")
     print(f"   {sales_net_amount} = {sales_gross_amount} - {returns_amount} - {discount_for_lineitems_amount} - {discount_for_subtotal_amount} - 0")
     print(f"   {sales_net_amount} = {sales_gross_amount - returns_amount - discount_for_lineitems_amount - discount_for_subtotal_amount}")

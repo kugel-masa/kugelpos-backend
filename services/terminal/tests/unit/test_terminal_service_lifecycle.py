@@ -21,13 +21,8 @@ from app.exceptions import (
     TerminalAlreadySignedInException,
     TerminalStatusException,
     SignInOutException,
-    StoreNotFoundException,
-    InternalErrorException,
 )
-from app.models.documents.terminallog_delivery_status_document import TerminallogDeliveryStatus
 from app.exceptions import (
-    TerminalNotSignedInException,
-    CashInOutException,
     TerminalOpenException,
     TerminalCloseException,
 )

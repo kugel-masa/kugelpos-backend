@@ -12,10 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # setup logging 
-import logging, logging.config
+import logging
+import logging.config
 logging.config.fileConfig("app/logging.conf")
 
-import os, pytest
+import os
+import pytest
 import pytest_asyncio
 from dotenv import load_dotenv
 

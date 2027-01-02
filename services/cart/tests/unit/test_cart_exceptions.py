@@ -2,7 +2,6 @@
 Unit tests for cart exception classes and error code/message handling.
 """
 import pytest
-from unittest.mock import MagicMock
 from fastapi import status
 
 from app.exceptions.cart_error_codes import CartErrorCode, CartErrorMessage

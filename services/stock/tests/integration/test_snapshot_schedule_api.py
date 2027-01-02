@@ -1,7 +1,5 @@
 import pytest
-from datetime import datetime
 
-from app.models.documents.snapshot_schedule_document import SnapshotScheduleDocument
 
 # These are integration tests that hit the actual API endpoints
 

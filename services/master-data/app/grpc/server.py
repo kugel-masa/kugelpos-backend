@@ -17,7 +17,6 @@ gRPC server lifecycle management
 Handles server startup, shutdown, and graceful termination.
 """
 
-import grpc
 from grpc import aio
 from kugel_common.grpc import item_service_pb2_grpc
 from app.grpc.item_service_impl import ItemServiceImpl

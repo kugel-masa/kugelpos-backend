@@ -56,7 +56,7 @@ class DailyInfoDocumentRepository(AbstractRepository[DailyInfoDocument]):
             if not await self.create_async(daily_info):
                 raise Exception()
             return daily_info
-        except DuplicateKeyException as e:
+        except DuplicateKeyException:
             filter = {
                 "tenant_id": daily_info.tenant_id,
                 "store_code": daily_info.store_code,

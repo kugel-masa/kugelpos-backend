@@ -8,24 +8,14 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from app.services.terminal_service import TerminalService
 from app.models.documents.terminal_info_document import TerminalInfoDocument
 from app.enums.terminal_status import TerminalStatus
-from app.enums.function_mode import FunctionMode
 from app.exceptions import (
-    NotFoundException,
-    AlreadyExistException,
     TerminalNotFoundException,
-    TerminalAlreadyExistsException,
-    TerminalAlreadySignedInException,
     TerminalStatusException,
-    SignInOutException,
-    StoreNotFoundException,
     InternalErrorException,
 )
-from app.models.documents.terminallog_delivery_status_document import TerminallogDeliveryStatus
 from app.exceptions import (
     TerminalNotSignedInException,
     CashInOutException,
-    TerminalOpenException,
-    TerminalCloseException,
 )
 
 

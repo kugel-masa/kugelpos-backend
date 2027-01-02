@@ -21,7 +21,8 @@ from passlib.context import CryptContext
 from logging import getLogger
 from datetime import datetime, timedelta, timezone
 from pymongo.asynchronous.collection import AsyncCollection
-import random, string
+import random
+import string
 
 from kugel_common.database import database as db_helper
 from app.config.settings import settings

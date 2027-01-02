@@ -1,6 +1,6 @@
 """Unit tests for report API endpoints (app/api/v1/report.py)."""
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock
 from httpx import AsyncClient, ASGITransport
 from fastapi import FastAPI
 
@@ -13,8 +13,6 @@ from app.exceptions.report_exceptions import ReportGenerationException, Terminal
 from app.models.documents.sales_report_document import (
     SalesReportDocument,
     SalesReportTemplate as DocSalesTemplate,
-    TaxReportTemplate as DocTaxTemplate,
-    PaymentReportTemplate as DocPaymentTemplate,
     CashReportTemplate as DocCashTemplate,
     CashInOutReportTemplate as DocCashInOutTemplate,
 )

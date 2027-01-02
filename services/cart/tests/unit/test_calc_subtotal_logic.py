@@ -2,7 +2,6 @@
 
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
-from decimal import Decimal
 
 from app.models.documents.cart_document import CartDocument
 from app.models.repositories.tax_master_repository import TaxMasterRepository

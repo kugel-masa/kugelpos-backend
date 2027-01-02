@@ -3,9 +3,7 @@ import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 from httpx import AsyncClient, ASGITransport
 from fastapi import FastAPI
-from datetime import datetime
 
-from kugel_common.exceptions import DocumentNotFoundException
 from kugel_common.exceptions import register_exception_handlers
 from kugel_common.security import get_tenant_id_with_security_by_query_optional
 

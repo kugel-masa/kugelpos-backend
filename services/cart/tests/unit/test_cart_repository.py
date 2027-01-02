@@ -5,20 +5,15 @@ Shared helpers / imports preserved as-is from the original
 test_repositories.py — splitting by repository class group keeps
 each file under ~700 lines and lets pytest-xdist parallelise faster.
 """
-import sys
-from datetime import datetime, timedelta
-from unittest.mock import AsyncMock, MagicMock, patch, PropertyMock
+from datetime import datetime
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-import pytest_asyncio
 
 from kugel_common.models.documents.terminal_info_document import TerminalInfoDocument
 from kugel_common.models.documents.staff_master_document import StaffMasterDocument
-from kugel_common.models.documents.user_info_document import UserInfoDocument
 from kugel_common.exceptions import (
     NotFoundException,
-    LoadDataNoExistException,
-    CannotCreateException,
 )
 
 from app.enums.cart_status import CartStatus
@@ -26,19 +21,8 @@ from app.models.documents.cart_document import CartDocument
 from app.models.documents.tax_master_document import TaxMasterDocument
 from app.models.documents.settings_master_document import SettingsMasterDocument
 from app.models.documents.item_master_document import ItemMasterDocument
-from app.models.documents.transaction_status_document import TransactionStatusDocument
-from app.models.documents.tranlog_delivery_status_document import TranlogDeliveryStatus
-from app.models.documents.terminal_counter_document import TerminalCounterDocument
 
 from app.models.repositories.cart_repository import CartRepository
-from app.models.repositories.transaction_status_repository import TransactionStatusRepository
-from app.models.repositories.tranlog_delivery_status_repository import TranlogDeliveryStatusRepository
-from app.models.repositories.tranlog_repository import TranlogRepository
-from app.models.repositories.terminal_counter_repository import (
-    TerminalCounterRepository,
-    make_terminal_id,
-)
-from app.models.repositories.tax_master_repository import TaxMasterRepository
 
 
 # ---------------------------------------------------------------------------

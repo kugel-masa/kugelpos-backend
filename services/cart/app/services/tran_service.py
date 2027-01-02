@@ -2,7 +2,6 @@
 import sys
 from typing import Any
 from logging import getLogger
-import aiohttp
 import uuid
 import json
 import ast
@@ -55,7 +54,6 @@ from app.exceptions import (
     DocumentNotFoundException,
     BadRequestBodyException,
     StrategyPluginException,
-    ExternalServiceException,
     InternalErrorException,
     AlreadyVoidedException,
     AlreadyRefundedException,

@@ -5,7 +5,6 @@ import inspect
 
 from kugel_common.schemas.api_response import ApiResponse
 from kugel_common.security import get_tenant_id_with_token
-from kugel_common.status_codes import StatusCodes
 
 from app.database import database_setup
 from app.api.v1.schemas import *

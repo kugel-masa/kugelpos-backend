@@ -1,4 +1,3 @@
-import pytest
 import wcwidth
 from kugel_common.utils.text_helper import TextHelper
 

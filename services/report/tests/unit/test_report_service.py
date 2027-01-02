@@ -14,7 +14,6 @@
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from kugel_common.exceptions import ServiceException
 
 from app.services.report_service import ReportService
 from app.exceptions import (

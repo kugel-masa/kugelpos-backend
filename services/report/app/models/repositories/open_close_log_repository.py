@@ -5,7 +5,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from kugel_common.models.repositories.abstract_repository import AbstractRepository
 from kugel_common.schemas.pagination import PaginatedResult
-from kugel_common.exceptions import CannotCreateException, DuplicateKeyException
+from kugel_common.exceptions import CannotCreateException
 from app.models.repositories.insert_if_absent import insert_if_absent
 from app.models.documents.open_close_log import OpenCloseLog
 from app.config.settings import settings

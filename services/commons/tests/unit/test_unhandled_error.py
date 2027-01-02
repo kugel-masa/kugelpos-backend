@@ -12,7 +12,6 @@ Starlette builds ServerErrorMiddleware around the whole user stack — so a 500
 escaping the app never passed through CORS, and a browser was given no status
 and no body for the one error it most needs to read.
 """
-import json
 import logging
 
 import httpx

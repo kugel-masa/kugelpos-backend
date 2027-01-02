@@ -7,7 +7,6 @@ transactions to NormalSalesCancel when the transaction is cancelled.
 """
 import pytest
 from kugel_common.enums import TransactionType
-from kugel_common.models.documents.base_tranlog import BaseTransaction
 
 
 class TestTransactionTypeConversion:

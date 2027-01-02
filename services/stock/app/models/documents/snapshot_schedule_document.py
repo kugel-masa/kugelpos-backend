@@ -1,7 +1,6 @@
 from datetime import datetime
 from typing import List, Optional
 
-from bson import ObjectId
 
 from kugel_common.models.documents.abstract_document import AbstractDocument
 
