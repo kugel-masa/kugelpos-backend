@@ -6,8 +6,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from pymongo.errors import AutoReconnect
 
 from app.api.v1 import stock
+from kugel_common.dead_letter.after_answer import wait_for_notices
+from kugel_common.dead_letter.failure import DeadLetterUnrecordable, FailureDecision
 from kugel_common.dead_letter.outcome import HandlerOutcome, OutcomeKind
 from kugel_common.utils.dapr_app_token import DAPR_APP_TOKEN_HEADER
 
@@ -73,12 +76,12 @@ def app():
 
 @pytest.mark.asyncio
 @pytest.mark.dead_letter_writes
-@pytest.mark.parametrize("acknowledged, status_code, dapr_status", [(True, 200, "SUCCESS"), (False, 500, "RETRY")])
+@pytest.mark.parametrize("acknowledged, status_code, dapr_status", [(True, 200, "DROP"), (False, 500, "RETRY")])
 async def test_the_route_acknowledges_a_failure_only_once_it_is_recorded(acknowledged, status_code, dapr_status):
     with ExitStack() as stack:
         environment(stack, fails=RuntimeError("db down"))
         record = stack.enter_context(
-            patch.object(stock, "_record_failure", new_callable=AsyncMock, return_value=acknowledged)
+            patch.object(stock, "_record_failure", new_callable=AsyncMock, return_value=(acknowledged, None))
         )
         async with AsyncClient(transport=ASGITransport(app=app()), base_url="http://t") as c:
             resp = await c.post("/api/v1/tranlog", headers=DAPR, json={"data": TRAN})
@@ -106,12 +109,72 @@ async def test_the_route_does_not_log_the_transaction_content(caplog):
 
 @pytest.mark.asyncio
 @pytest.mark.dead_letter_writes
-async def test_a_failure_is_counted_for_stock():
-    from kugel_common.dead_letter.failure import FailureDecision
+@pytest.mark.parametrize(
+    "error, give_up_after",
+    [
+        pytest.param(KeyError("sales"), 1, id="the-same-on-every-delivery"),
+        pytest.param(AutoReconnect("down"), None, id="clears-by-itself"),
+    ],
+)
+async def test_only_a_failure_that_may_clear_is_counted_to_the_configured_number(error, give_up_after):
+    with patch("kugel_common.database.database.get_db_async", new_callable=AsyncMock, return_value="db"), patch.object(
+        stock, "record_failure", new_callable=AsyncMock, return_value=FailureDecision.KEEP_RETRYING
+    ) as record:
+        assert await stock._record_failure({"data": TRAN}, "topic-tranlog", HandlerOutcome.failed(error)) == (False, None)
+    assert record.await_args.kwargs == {
+        "db": "db", "service": "stock", "topic": "topic-tranlog", "message": {"data": TRAN}, "error": error,
+        "give_up_after": give_up_after, "notify_inline": False,
+    }
 
-    error = RuntimeError("x")
+
+@pytest.mark.asyncio
+@pytest.mark.dead_letter_writes
+async def test_the_notice_of_a_given_up_event_is_left_for_after_the_answer():
+    with patch("kugel_common.database.database.get_db_async", new_callable=AsyncMock, return_value="db"), patch.object(
+        stock, "record_failure", new_callable=AsyncMock, return_value=FailureDecision.GAVE_UP
+    ), patch.object(stock, "notify_gave_up", new_callable=AsyncMock) as notify:
+        recorded, notice = await stock._record_failure({"data": TRAN}, "topic-tranlog", HandlerOutcome.failed("x"))
+        assert recorded is True
+        notify.assert_not_called()
+        await notice()
+        assert await wait_for_notices() == 0
+    notify.assert_awaited_once_with(db="db", service="stock", event_id="evt-1")
+
+
+@pytest.mark.asyncio
+@pytest.mark.dead_letter_writes
+async def test_an_event_recorded_before_is_acknowledged_without_a_notice():
     with patch("kugel_common.database.database.get_db_async", new_callable=AsyncMock, return_value="db"), patch.object(
         stock, "record_failure", new_callable=AsyncMock, return_value=FailureDecision.ALREADY_RECORDED
-    ) as record:
-        assert await stock._record_failure({"data": TRAN}, "topic-tranlog", HandlerOutcome.failed(error)) is True
-    assert record.await_args.kwargs["service"] == "stock" and record.await_args.kwargs["error"] is error
+    ):
+        assert await stock._record_failure({"data": TRAN}, "topic-tranlog", HandlerOutcome.failed("x")) == (True, None)
+
+
+@pytest.mark.asyncio
+@pytest.mark.dead_letter_writes
+async def test_an_unrecordable_failure_asks_for_redelivery_and_is_announced_after_the_answer():
+    with patch("kugel_common.database.database.get_db_async", new_callable=AsyncMock, return_value="db"), patch.object(
+        stock, "record_failure", new_callable=AsyncMock, side_effect=DeadLetterUnrecordable("down", reason="AutoReconnect")
+    ), patch.object(stock, "notify_unrecordable", new_callable=AsyncMock) as notify:
+        recorded, notice = await stock._record_failure({"data": TRAN}, "topic-tranlog", HandlerOutcome.failed("x"))
+        assert recorded is False
+        notify.assert_not_called()
+        await notice()
+        assert await wait_for_notices() == 0
+    notify.assert_awaited_once_with(
+        service="stock", topic="topic-tranlog", tenant_id="T1", event_id="evt-1", reason="AutoReconnect"
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.dead_letter_writes
+async def test_a_delivery_that_cannot_be_read_is_not_recorded_without_a_tenant():
+    with patch.object(stock, "notify_unrecordable", new_callable=AsyncMock) as notify, patch.object(
+        stock, "record_failure", new_callable=AsyncMock
+    ) as record, patch.object(stock, "_notify_pubsub_status", new_callable=AsyncMock):
+        async with AsyncClient(transport=ASGITransport(app=app()), base_url="http://t") as c:
+            resp = await c.post("/api/v1/tranlog", headers=DAPR, content=b"not json")
+        assert await wait_for_notices() == 0
+    assert resp.status_code == 500 and resp.json()["status"] == "RETRY"
+    record.assert_not_awaited()
+    assert notify.await_args.kwargs["reason"] == "tenant_id is missing"

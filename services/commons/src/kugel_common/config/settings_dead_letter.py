@@ -25,6 +25,8 @@ class DeadLetterSettings(BaseSettings):
     Attributes:
         DEAD_LETTER_GIVE_UP_AFTER_FAILURES: A subscriber stops asking for
             redelivery on this failure of an event and records it as pending.
+            It applies to the failures known to clear by themselves; on any
+            other the subscriber gives up at once (#350).
             It must stay at least two short of the sidecar's deliveries
             (resiliency maxRetries + 1): the subscriber cannot count a delivery
             that never reached it. 17 keeps about ten minutes of redelivery

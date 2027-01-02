@@ -106,21 +106,6 @@ class TestHandleTranlog:
         assert body["status"] == "SUCCESS"
 
     @pytest.mark.asyncio
-    async def test_null_service_non_health_returns_500(self):
-        """When log_service is None and it is not a health check, return 500."""
-        app = FastAPI()
-        app.include_router(router, prefix="/api/v1")
-        app.dependency_overrides[get_log_service_from_request] = lambda: None
-
-        transport = ASGITransport(app=app)
-        async with AsyncClient(transport=transport, base_url="http://test") as client:
-            resp = await client.post(
-                "/api/v1/tranlog", headers=DAPR_DELIVERY_HEADERS,
-                json={"data": {"event_id": "evt-1", "tenant_id": "t1"}},
-            )
-        assert resp.status_code == 500
-
-    @pytest.mark.asyncio
     async def test_duplicate_at_db_layer_returns_success_not_retry(self):
         """If DuplicateKeyException leaks past the state-store check (state
         evicted / TTL expired), the handler must return 200 SUCCESS rather

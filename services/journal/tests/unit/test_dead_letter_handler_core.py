@@ -9,9 +9,12 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from pymongo.errors import AutoReconnect
 
 from app.api.v1 import tran
-from kugel_common.dead_letter.outcome import OutcomeKind
+from kugel_common.dead_letter.after_answer import wait_for_notices
+from kugel_common.dead_letter.failure import DeadLetterUnrecordable, FailureDecision
+from kugel_common.dead_letter.outcome import HandlerOutcome, OutcomeKind
 from kugel_common.utils.dapr_app_token import DAPR_APP_TOKEN_HEADER
 from fastapi import FastAPI
 
@@ -97,13 +100,13 @@ async def test_the_core_builds_the_log_service_for_a_replay():
 
 @pytest.mark.asyncio
 @pytest.mark.dead_letter_writes
-@pytest.mark.parametrize("acknowledged, status_code, dapr_status", [(True, 200, "SUCCESS"), (False, 500, "RETRY")])
+@pytest.mark.parametrize("acknowledged, status_code, dapr_status", [(True, 200, "DROP"), (False, 500, "RETRY")])
 async def test_the_route_acknowledges_a_failure_only_once_it_is_recorded(acknowledged, status_code, dapr_status):
     service = AsyncMock()
     service.receive_cashlog_async.side_effect = RuntimeError("db down")
     get_state, save_state = state()
     with get_state, save_state, patch.object(tran, "_notify_pubsub_status", new_callable=AsyncMock) as notify, patch.object(
-        tran, "_record_failure", new_callable=AsyncMock, return_value=acknowledged
+        tran, "_record_failure", new_callable=AsyncMock, return_value=(acknowledged, None)
     ) as record:
         async with AsyncClient(transport=ASGITransport(app=make_app(mock_log_service=service)), base_url="http://t") as c:
             resp = await c.post("/api/v1/cashlog", headers=DAPR, json={"data": CASHLOG})
@@ -116,45 +119,83 @@ async def test_the_route_acknowledges_a_failure_only_once_it_is_recorded(acknowl
 
 @pytest.mark.asyncio
 @pytest.mark.dead_letter_writes
-async def test_a_failure_is_counted_with_the_tenant_database_and_the_exception():
-    from kugel_common.dead_letter.failure import FailureDecision
-    from kugel_common.dead_letter.outcome import HandlerOutcome
-
-    error = RuntimeError("x")
-    with patch.object(tran.db_helper, "get_db_async", new_callable=AsyncMock, return_value="db") as get_db, patch.object(
-        tran, "record_failure", new_callable=AsyncMock, return_value=FailureDecision.GAVE_UP
+@pytest.mark.parametrize(
+    "error, give_up_after",
+    [
+        pytest.param(KeyError("sales"), 1, id="the-same-on-every-delivery"),
+        pytest.param(AutoReconnect("down"), None, id="clears-by-itself"),
+    ],
+)
+async def test_only_a_failure_that_may_clear_is_counted_to_the_configured_number(error, give_up_after):
+    with patch.object(tran.db_helper, "get_db_async", new_callable=AsyncMock, return_value="db"), patch.object(
+        tran, "record_failure", new_callable=AsyncMock, return_value=FailureDecision.KEEP_RETRYING
     ) as record:
-        assert await tran._record_failure({"data": CASHLOG}, "topic-cashlog", HandlerOutcome.failed(error)) is True
-    get_db.assert_awaited_once_with(f"{tran.settings.DB_NAME_PREFIX}_T1")
+        assert await tran._record_failure({"data": CASHLOG}, "topic-cashlog", HandlerOutcome.failed(error)) == (False, None)
     assert record.await_args.kwargs == {
         "db": "db", "service": "journal", "topic": "topic-cashlog", "message": {"data": CASHLOG}, "error": error,
+        "give_up_after": give_up_after, "notify_inline": False,
     }
 
 
 @pytest.mark.asyncio
 @pytest.mark.dead_letter_writes
-async def test_an_unrecordable_failure_asks_for_redelivery():
-    from kugel_common.dead_letter.failure import DeadLetterUnrecordable
-    from kugel_common.dead_letter.outcome import HandlerOutcome
-
-    with patch.object(tran.db_helper, "get_db_async", new_callable=AsyncMock), patch.object(
-        tran, "record_failure", new_callable=AsyncMock, side_effect=DeadLetterUnrecordable("down")
-    ):
-        assert await tran._record_failure({"data": CASHLOG}, "topic-cashlog", HandlerOutcome.failed("x")) is False
+async def test_the_notice_of_a_given_up_event_is_left_for_after_the_answer():
+    with patch.object(tran.db_helper, "get_db_async", new_callable=AsyncMock, return_value="db"), patch.object(
+        tran, "record_failure", new_callable=AsyncMock, return_value=FailureDecision.GAVE_UP
+    ), patch.object(tran, "notify_gave_up", new_callable=AsyncMock) as notify:
+        recorded, notice = await tran._record_failure({"data": CASHLOG}, "topic-cashlog", HandlerOutcome.failed("x"))
+        assert recorded is True
+        notify.assert_not_called()
+        await notice()
+        assert await wait_for_notices() == 0
+    notify.assert_awaited_once_with(db="db", service="journal", event_id="evt-1")
 
 
 @pytest.mark.asyncio
-async def test_an_event_without_a_tenant_is_announced_and_refused():
+@pytest.mark.dead_letter_writes
+async def test_an_event_recorded_before_is_acknowledged_without_a_notice():
+    with patch.object(tran.db_helper, "get_db_async", new_callable=AsyncMock, return_value="db"), patch.object(
+        tran, "record_failure", new_callable=AsyncMock, return_value=FailureDecision.ALREADY_RECORDED
+    ):
+        assert await tran._record_failure({"data": CASHLOG}, "topic-cashlog", HandlerOutcome.failed("x")) == (True, None)
+
+
+@pytest.mark.asyncio
+@pytest.mark.dead_letter_writes
+async def test_an_unrecordable_failure_asks_for_redelivery_and_is_announced_after_the_answer():
+    with patch.object(tran.db_helper, "get_db_async", new_callable=AsyncMock, return_value="db"), patch.object(
+        tran, "record_failure", new_callable=AsyncMock, side_effect=DeadLetterUnrecordable("down", reason="AutoReconnect")
+    ), patch.object(tran, "notify_unrecordable", new_callable=AsyncMock) as notify:
+        recorded, notice = await tran._record_failure({"data": CASHLOG}, "topic-cashlog", HandlerOutcome.failed("x"))
+        assert recorded is False
+        notify.assert_not_called()
+        await notice()
+        assert await wait_for_notices() == 0
+    notify.assert_awaited_once_with(
+        service="journal", topic="topic-cashlog", tenant_id="T1", event_id="evt-1", reason="AutoReconnect"
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.dead_letter_writes
+async def test_an_event_without_a_tenant_is_answered_retry_and_announced():
     from fastapi import FastAPI
 
     app = FastAPI()
     app.include_router(tran.router, prefix="/api/v1")
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
-        resp = await c.post("/api/v1/cashlog", headers=DAPR, json={"data": {"event_id": "evt-9"}})
-    assert resp.status_code == 400
-    tran.notify_unrecordable.assert_awaited_once()
-    kwargs = tran.notify_unrecordable.await_args.kwargs
-    assert kwargs["topic"] == "topic-cashlog" and kwargs["event_id"] == "evt-9" and kwargs["tenant_id"] is None
+    with patch.object(tran, "notify_unrecordable", new_callable=AsyncMock) as notify, patch.object(
+        tran, "_notify_pubsub_status", new_callable=AsyncMock
+    ) as publisher, patch.object(tran, "record_failure", new_callable=AsyncMock) as record:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
+            resp = await c.post("/api/v1/cashlog", headers=DAPR, json={"data": {"event_id": "evt-9"}})
+        assert await wait_for_notices() == 0
+    assert resp.status_code == 500 and resp.json()["status"] == "RETRY"
+    notify.assert_awaited_once_with(
+        service="journal", topic="topic-cashlog", tenant_id=None, event_id="evt-9", reason="tenant_id is missing"
+    )
+    # There is no database to record it in, and no publisher to name without a tenant
+    record.assert_not_awaited()
+    publisher.assert_not_awaited()
 
 
 @pytest.mark.asyncio

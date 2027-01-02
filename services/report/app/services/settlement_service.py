@@ -17,6 +17,7 @@ from typing import Any, Optional
 
 import bson
 
+from kugel_common.dead_letter.transient import RetryableError
 from kugel_common.utils.misc import get_app_time, get_app_time_str
 
 from app.exceptions.report_exceptions import SettlementAggregationException
@@ -187,7 +188,7 @@ class SettlementService:
         ):
             # Replaced again before it could be made final: fail the delivery so
             # the close log is delivered again, rather than leave it provisional
-            raise RuntimeError(
+            raise RetryableError(
                 f"Settlement {settlement_id} could not be made final; the close log will be redelivered"
             )
 

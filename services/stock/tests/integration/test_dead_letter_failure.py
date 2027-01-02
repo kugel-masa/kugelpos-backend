@@ -23,6 +23,7 @@ from kugel_common.config.settings import settings as common_settings
 from kugel_common.database import database as db_helper
 from kugel_common.dead_letter import failure
 from kugel_common.dead_letter.document import COLLECTION, STATE_PENDING, STATE_REPLAYED
+from kugel_common.dead_letter.transient import RetryableError
 from kugel_common.utils.dapr_app_token import DAPR_APP_TOKEN_HEADER
 
 from app.config.settings import settings
@@ -117,7 +118,7 @@ async def test_a_partly_applied_transaction_is_given_up_and_replayed_once(
         nonlocal calls
         calls += 1
         if calls >= 2:
-            raise RuntimeError("database went away")
+            raise RetryableError("database went away")
         return await original(self, **kwargs)
 
     with patch.object(StockService, "update_stock_async", fail_from_the_second_item):
@@ -129,14 +130,14 @@ async def test_a_partly_applied_transaction_is_given_up_and_replayed_once(
         # acknowledged at once
         late = await http_client.post("/api/v1/tranlog", json=event, headers=DELIVERY)
 
-    assert answers == ["RETRY"] * (GIVE_UP - 1) + ["SUCCESS"]
-    assert late.json()["status"] == "SUCCESS"
+    assert answers == ["RETRY"] * (GIVE_UP - 1) + ["DROP"]
+    assert late.json()["status"] == "DROP"
     assert await _quantities(test_store_code, items) == [-1, 0, 0]
     db = await _db()
     record = await db[COLLECTION].find_one({"_id": event_id})
     assert record["state"] == STATE_PENDING and record["service"] == "stock"
     assert record["episode_failure_count"] == GIVE_UP and record["failure_count"] == GIVE_UP + 1
-    assert record["last_error"] == "RuntimeError"
+    assert record["last_error"] == "RetryableError"
 
     published_before = [c for c in mock_dapr_sidecar.calls if "/v1.0/publish/" in str(c.request.url)]
     replayed = await http_client.post(

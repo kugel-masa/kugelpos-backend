@@ -31,6 +31,7 @@ from typing import Optional
 
 from pymongo.asynchronous.database import AsyncDatabase
 
+from kugel_common.dead_letter.after_answer import STOP_WAIT_SECONDS, wait_for
 from kugel_common.dead_letter.document import (
     REPLAY_TIMEOUT_SECONDS,
     STATE_DISCARDED,
@@ -163,3 +164,16 @@ def start_bulk_replay(**kwargs) -> asyncio.Task:
     _background_tasks.add(task)
     task.add_done_callback(_background_tasks.discard)
     return task
+
+
+async def wait_for_background_replays(timeout: float = STOP_WAIT_SECONDS) -> int:
+    """
+    Wait up to ``timeout`` seconds for the bulk replays, when the service stops.
+
+    A replay cut by the stop is not lost: its record stays ``replaying`` and a
+    later replay can take it once the lease ends.
+
+    Returns:
+        int: How many are still running
+    """
+    return await wait_for(_background_tasks, timeout)

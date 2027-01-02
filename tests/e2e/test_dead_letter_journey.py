@@ -8,7 +8,8 @@ tests read. Without the overlay every test here skips.
 
 Faults are MongoDB collection validators that the tests add and remove: a
 validator nothing passes makes every insert into that collection fail, as a
-handler bug or a broken database would, and taking it off is the fix.
+handler bug would, and taking it off is the fix. Such a failure comes back the
+same on every delivery, so the subscriber gives up on the first one (#350).
 
 1. A sale both report and journal fail on: one record and one notice per
    subscriber within a minute, nothing in dlq-*, stock unaffected, and cart
@@ -18,8 +19,8 @@ handler bug or a broken database would, and taking it off is the fix.
    refused until the replay makes it final.
 3. A failure that cannot be recorded: one "could not be recorded" notice, the
    event in dlq-*, and once moved back with a shovel (R-13) it is recorded.
-4. Deliveries the subscriber does not count: the sweep promotes the stranded
-   record and says the retries ran out.
+4. A failure that may clear is counted, and then deliveries the subscriber does
+   not count: the sweep promotes the stranded record and says the retries ran out.
 """
 import json
 import os
@@ -33,7 +34,7 @@ from pymongo import MongoClient
 from pymongo.errors import OperationFailure
 
 from .test_pos_full_journey import _client, _new_tenant_id
-from .test_settlement_journey import _report, _sell, _setup
+from .test_settlement_journey import ITEM, STORE, _report, _sell, _setup
 
 SINK = os.environ.get("DEAD_LETTER_SLACK_SINK", "http://localhost:8099")
 RABBITMQ = os.environ.get("RABBITMQ_CONTAINER", "rabbitmq")
@@ -169,7 +170,7 @@ def test_a_sale_two_subscribers_fail_on_is_recorded_and_notified_once_each_and_r
     notices = _about(tenant_id)
     assert sum("[report] Dead letter: topic-tranlog" in m for m in notices) == 1, notices
     assert sum("[journal] Dead letter: topic-tranlog" in m for m in notices) == 1, notices
-    assert all("gave up after 2 failures" in m for m in notices)
+    assert all("gave up after 1 failures" in m for m in notices)
     # Recorded and acknowledged: nothing went to the queue of last resort
     assert {q: _queue_length(q) for q in dlq} == dlq
     # Stock took the sale; it has nothing to record
@@ -294,10 +295,14 @@ def test_an_unrecordable_failure_is_announced_kept_in_the_dlq_and_recorded_after
 # -- 4. deliveries the subscriber misses -------------------------------------------
 
 
-def test_the_sweep_promotes_a_record_whose_deliveries_ran_out(wait_for, fault, carrying_terminal):
+def test_the_sweep_promotes_a_record_whose_deliveries_ran_out(wait_for, fault, mongo, carrying_terminal):
     """The first failure is counted, the rest are not, and the deliveries run out.
 
-    Pausing report does not do it: its sidecar shares report's network
+    Only a failure that may clear by itself is counted (#350). Journal writes in
+    a transaction, so another transaction holding the same cart_id uncommitted
+    makes MongoDB refuse the write as transient.
+
+    Pausing the service does not stop the counting: its sidecar shares its network
     namespace, so a delivery to the paused app hangs instead of failing. The
     record store refusing writes after the first count leaves the record
     stranded at one failure just the same, which is what a subscriber that
@@ -305,33 +310,34 @@ def test_the_sweep_promotes_a_record_whose_deliveries_ran_out(wait_for, fault, c
     """
     tenant_id = _new_tenant_id()
     headers, terminal_id, api_key = _open_terminal(tenant_id)
-    dlq = "dlq-report-topic-tranlog"
+    db_name, dlq = f"db_journal_{tenant_id}", "dlq-journal-topic-tranlog"
     _purge(dlq)
-    fault(f"db_report_{tenant_id}", "log_tran")
 
-    _sell(carrying_terminal(terminal_id, api_key))
-    wait_for(lambda: _first_failure_seen(tenant_id), timeout=30.0, interval=0.1,
-             description="the first failure recorded")
-    fault(f"db_report_{tenant_id}", "dead_letter")
-    wait_for(lambda: _queue_length(dlq) == 1, timeout=60.0, description="the deliveries running out")
-    fault.remove(f"db_report_{tenant_id}", "dead_letter")
+    with _client("URL_CART") as c, mongo.start_session() as session:
+        cart = carrying_terminal(terminal_id, api_key).new_cart(c)
+        cart.ok("lineItems", [{"itemCode": ITEM, "quantity": 1}])
+        cart.ok("payments", [{"paymentCode": "01", "amount": cart.ok("subtotal")["balanceAmount"]}])
+        session.start_transaction()
+        mongo[db_name]["log_tran"].insert_one(
+            {"tenant_id": tenant_id, "store_code": STORE, "cart_id": cart.cart_id}, session=session
+        )
+        cart.bill()
+        failing = wait_for(lambda: mongo[db_name]["dead_letter"].find_one({}), timeout=30.0, interval=0.1,
+                           description="the first failure recorded")
+        # Counted, not given up at once
+        assert failing["state"] == "failing", failing["last_error"]
+        fault(db_name, "dead_letter")
+        wait_for(lambda: _queue_length(dlq) == 1, timeout=50.0, description="the deliveries running out")
+        session.abort_transaction()
+    fault.remove(db_name, "dead_letter")
 
-    record = wait_for(lambda: _one("URL_REPORT", headers, tenant_id, "topic-tranlog", "pending"),
+    record = wait_for(lambda: _one("URL_JOURNAL", headers, tenant_id, "topic-tranlog", "pending"),
                       timeout=60.0, description="the sweep promoting the stranded record")
     assert record["failureCount"] == 1
     notice = wait_for(lambda: [m for m in _about(tenant_id) if "retries ran out" in m], timeout=20.0,
                       description="the sweep's notice")
     assert dlq in notice[0]
     _purge(dlq)
-
-
-def _first_failure_seen(tenant_id: str) -> bool:
-    client = MongoClient(os.environ.get("MONGODB_URI", "mongodb://localhost:27017/?replicaSet=rs0&directConnection=true"))
-    try:
-        doc = client[f"db_report_{tenant_id}"]["dead_letter"].find_one({"state": "failing"})
-        return bool(doc)
-    finally:
-        client.close()
 
 
 @pytest.fixture(autouse=True)
