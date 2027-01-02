@@ -16,6 +16,9 @@ message ItemDetailRequest {
 message ItemDetailResponse {
   string item_code = 1;
   string item_name = 2;
+  // The price without its decimals, for a client that does not read exact_price.
+  // Its type cannot change: an int32 and a double differ on the wire, so across
+  // versions the other side would read 0.
   int32 price = 3;
   int32 tax_rate = 4;
   string category_code = 5;
@@ -24,4 +27,7 @@ message ItemDetailResponse {
   string created_at = 8;
   string updated_at = 9;
   string tax_code = 10;  // Tax code as string (e.g., "01", "02")
+  // The price with its decimals. Absent from a server that predates it, which
+  // is why it is optional: 0 is a price, absent means "use price".
+  optional double exact_price = 11;
 }

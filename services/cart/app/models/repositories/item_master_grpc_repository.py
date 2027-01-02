@@ -102,12 +102,16 @@ class ItemMasterGrpcRepository(AbstractMasterDataRepository[ItemMasterDocument])
                     logger=logger,
                 )
 
+            # price has no decimals (issue #412); only a master-data that
+            # predates exact_price leaves it as the one to use.
+            unit_price = response.exact_price if response.HasField("exact_price") else float(response.price)
+
             return ItemMasterDocument(
                 tenant_id=self.tenant_id,
                 store_code=self.store_code,
                 item_code=response.item_code,
                 description=response.item_name,
-                unit_price=float(response.price),
+                unit_price=unit_price,
                 tax_code=response.tax_code,
                 category_code=response.category_code,
                 is_deleted=not response.is_active,
