@@ -7,6 +7,7 @@ from fastapi import status
 import websockets
 
 # Import test constants from conftest
+from tests.e2e.alert_socket import alert_socket
 from tests.conftest import tenant_id  # Use the hardcoded test_store_code to avoid confusion with fixture
 
 test_store_code = "5678"
@@ -21,9 +22,9 @@ async def test_websocket_connection(test_auth_headers: dict, websocket_base_url:
     token = test_auth_headers["Authorization"].replace("Bearer ", "")
 
     # Connect to WebSocket
-    uri = f"{websocket_base_url}/api/v1/ws/{tenant_id}/{test_store_code}?token={token}"
+    uri = f"{websocket_base_url}/api/v1/ws/{tenant_id}/{test_store_code}"
 
-    async with websockets.connect(uri) as websocket:
+    async with alert_socket(uri, token) as websocket:
         # Receive initial connection message
         message = await websocket.recv()
         data = json.loads(message)
@@ -73,9 +74,9 @@ async def test_websocket_reorder_alert(http_client: AsyncClient, test_auth_heade
     assert response.status_code == status.HTTP_200_OK
 
     # Connect to WebSocket
-    uri = f"{websocket_base_url}/api/v1/ws/{tenant_id}/{test_store_code}?token={token}"
+    uri = f"{websocket_base_url}/api/v1/ws/{tenant_id}/{test_store_code}"
 
-    async with websockets.connect(uri) as websocket:
+    async with alert_socket(uri, token) as websocket:
         # Skip initial connection message
         initial_msg = await websocket.recv()
         connection_data = json.loads(initial_msg)
@@ -172,9 +173,9 @@ async def test_websocket_minimum_stock_alert(
     assert response.status_code == status.HTTP_200_OK
 
     # Connect to WebSocket
-    uri = f"{websocket_base_url}/api/v1/ws/{tenant_id}/{test_store_code}?token={token}"
+    uri = f"{websocket_base_url}/api/v1/ws/{tenant_id}/{test_store_code}"
 
-    async with websockets.connect(uri) as websocket:
+    async with alert_socket(uri, token) as websocket:
         # Skip initial messages
         while True:
             try:
@@ -265,9 +266,9 @@ async def test_websocket_no_alert_when_above_thresholds(
     assert response.status_code == status.HTTP_200_OK
 
     # Connect to WebSocket
-    uri = f"{websocket_base_url}/api/v1/ws/{tenant_id}/{test_store_code}?token={token}"
+    uri = f"{websocket_base_url}/api/v1/ws/{tenant_id}/{test_store_code}"
 
-    async with websockets.connect(uri) as websocket:
+    async with alert_socket(uri, token) as websocket:
         # Skip initial messages
         while True:
             try:
@@ -346,9 +347,9 @@ async def test_websocket_multiple_clients(http_client: AsyncClient, test_auth_he
     assert response.status_code == status.HTTP_200_OK
 
     # Connect two WebSocket clients
-    uri = f"{websocket_base_url}/api/v1/ws/{tenant_id}/{test_store_code}?token={token}"
+    uri = f"{websocket_base_url}/api/v1/ws/{tenant_id}/{test_store_code}"
 
-    async with websockets.connect(uri) as ws1, websockets.connect(uri) as ws2:
+    async with alert_socket(uri, token) as ws1, alert_socket(uri, token) as ws2:
         # Skip initial messages for both connections
         for ws in [ws1, ws2]:
             while True:
@@ -407,35 +408,29 @@ async def test_websocket_multiple_clients(http_client: AsyncClient, test_auth_he
 
 
 @pytest.mark.asyncio
-async def test_websocket_unauthorized_connection(websocket_base_url: str):
-    """Test that WebSocket connection fails without valid token"""
-    # Try to connect without token
-    uri = f"{websocket_base_url}/api/v1/ws/{tenant_id}/{test_store_code}"
+@pytest.mark.parametrize(
+    "query, first_message, reason",
+    [
+        ("", "ping", "No token provided"),
+        ("?token={token}", "ping", "No token provided"),
+        ("", '{"type": "auth", "token": "invalid_token"}', "Authentication failed"),
+        ("", None, "Authentication timeout"),
+    ],
+    ids=["no-auth-message", "token-in-the-query-string", "invalid-token", "silent"],
+)
+async def test_websocket_unauthorized_connection(
+    test_auth_headers: dict, websocket_base_url: str, query: str, first_message: str | None, reason: str
+):
+    """Without a valid token in the first message the server closes, and sends nothing before that"""
+    token = test_auth_headers["Authorization"].replace("Bearer ", "")
+    uri = f"{websocket_base_url}/api/v1/ws/{tenant_id}/{test_store_code}" + query.format(token=token)
 
-    try:
-        async with websockets.connect(uri):
-            # Connection should be closed by server with policy violation
-            pass
-    except websockets.exceptions.ConnectionClosedError as e:
-        # Expected: connection closed with code 1008 (policy violation)
-        assert e.code == 1008
-        assert "No token provided" in e.reason
-    except Exception as e:
-        pytest.fail(f"Unexpected exception: {e}")
-
-    # Try to connect with invalid token
-    uri = f"{websocket_base_url}/api/v1/ws/{tenant_id}/{test_store_code}?token=invalid_token"
-
-    try:
-        async with websockets.connect(uri):
-            # Connection should be closed by server with policy violation
-            pass
-    except websockets.exceptions.ConnectionClosedError as e:
-        # Expected: connection closed with code 1008 (policy violation)
-        assert e.code == 1008
-        assert "Authentication failed" in e.reason
-    except Exception as e:
-        pytest.fail(f"Unexpected exception: {e}")
+    async with websockets.connect(uri) as websocket:
+        if first_message is not None:
+            await websocket.send(first_message)
+        with pytest.raises(websockets.exceptions.ConnectionClosed):
+            await asyncio.wait_for(websocket.recv(), timeout=30.0)
+    assert (websocket.close_code, websocket.close_reason) == (1008, reason)
 
 
 # Cleanup is now done in each individual test
@@ -454,9 +449,9 @@ async def test_websocket_is_closed_when_its_token_expires(websocket_base_url: st
         settings.SECRET_KEY,
         algorithm=settings.ALGORITHM,
     )
-    uri = f"{websocket_base_url}/api/v1/ws/{tenant_id}/{test_store_code}?token={token}"
+    uri = f"{websocket_base_url}/api/v1/ws/{tenant_id}/{test_store_code}"
 
-    async with websockets.connect(uri) as websocket:
+    async with alert_socket(uri, token) as websocket:
         assert json.loads(await websocket.recv())["status"] == "connected"
         await websocket.send("ping")
         with pytest.raises(websockets.exceptions.ConnectionClosed):

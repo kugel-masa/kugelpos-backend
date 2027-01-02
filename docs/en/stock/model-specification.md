@@ -197,8 +197,8 @@ Collection storing automatic snapshot schedule configuration.
 ## WebSocket Real-time Notifications
 
 ### Connection Management
-- Endpoint: `/ws/{tenant_id}/{store_code}`
-- JWT authentication required (within 30 seconds)
+- Endpoint: `/api/v1/ws/{tenant_id}/{store_code}`
+- JWT authentication required, in the first message (within 10 seconds)
 - Grouped by tenant and store
 
 ### Alert Types

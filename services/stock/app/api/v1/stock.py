@@ -1028,11 +1028,13 @@ async def websocket_endpoint(websocket: WebSocket, tenant_id: str, store_code: s
     """
     WebSocket endpoint for real-time stock alerts.
 
+    The client's first message must be {"type": "auth", "token": "<JWT>"}.
+    Nothing but the close is sent before the token is verified (issue #334).
+
     Args:
         websocket: The WebSocket connection
         tenant_id: Tenant identifier
         store_code: Store code
-        token: JWT token for authentication
     """
     logger.info(f"WebSocket connection attempt: tenant={tenant_id}, store={store_code}")
 
@@ -1044,22 +1046,27 @@ async def websocket_endpoint(websocket: WebSocket, tenant_id: str, store_code: s
         from app.config.settings import settings
         from fastapi import HTTPException
         from kugel_common.security import verify_path_binding, verify_terminal_token, verify_token
+        from app.websocket.authentication import AuthMessageError, receive_auth_token
     except Exception as e:
         logger.error(f"Import error in WebSocket: {e}", exc_info=True)
         raise
 
-    # Extract token from query parameters
-    from urllib.parse import parse_qs, urlparse
+    async def refuse(code: int, reason: str) -> None:
+        try:
+            await websocket.close(code=code, reason=reason)
+        except (WebSocketDisconnect, RuntimeError):
+            pass  # The client has already left
 
-    query_params = parse_qs(urlparse(str(websocket.url)).query)
-    token = query_params.get("token", [None])[0]
+    await websocket.accept()
 
-    logger.info(f"Token extracted: {token is not None}")
-
-    # Verify token before accepting connection
-    if not token:
-        await websocket.accept()
-        await websocket.close(code=1008, reason="No token provided")
+    try:
+        token = await receive_auth_token(websocket, settings.WEBSOCKET_AUTH_TIMEOUT_SECONDS)
+    except AuthMessageError as e:
+        logger.info(f"WebSocket refused for tenant {tenant_id}, store {store_code}: {e}")
+        await refuse(1008, str(e))
+        return
+    except WebSocketDisconnect:
+        logger.info(f"WebSocket left before authentication for tenant {tenant_id}, store {store_code}")
         return
 
     try:
@@ -1074,8 +1081,7 @@ async def websocket_endpoint(websocket: WebSocket, tenant_id: str, store_code: s
 
         # Verify tenant_id matches
         if payload.get("tenant_id") != tenant_id:
-            await websocket.accept()
-            await websocket.close(code=1008, reason="Tenant ID mismatch")
+            await refuse(1008, "Tenant ID mismatch")
             return
 
         if terminal_claims is not None:
@@ -1088,28 +1094,25 @@ async def websocket_endpoint(websocket: WebSocket, tenant_id: str, store_code: s
                     "terminal_jwt",
                 )
             except HTTPException:
-                await websocket.accept()
-                await websocket.close(code=1008, reason="Store mismatch")
+                await refuse(1008, "Store mismatch")
                 return
 
     except Exception as e:
         logger.error(f"WebSocket authentication failed: {e}")
-        await websocket.accept()
-        await websocket.close(code=1008, reason="Authentication failed")
+        await refuse(1008, "Authentication failed")
         return
 
     # Get services
     alert_service = get_alert_service()
     if not alert_service:
         logger.error("Alert service not available")
-        await websocket.accept()
-        await websocket.close(code=1011, reason="Alert service not available")
+        await refuse(1011, "Alert service not available")
         return
 
     # Get connection manager from alert service
     connection_manager = alert_service.connection_manager
 
-    # Accept the connection
+    # From here on the connection receives the store's alerts
     await connection_manager.connect(websocket, tenant_id, store_code)
 
     # The token is good until its exp, and so is the connection it opened: a

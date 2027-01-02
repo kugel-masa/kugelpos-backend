@@ -8,32 +8,61 @@
 
 ### 接続情報
 
-**エンドポイント:** `WebSocket /ws/{tenant_id}/{store_code}`
+**エンドポイント:** `WebSocket /api/v1/ws/{tenant_id}/{store_code}`
 
-**実装場所:** `/services/stock/app/api/v1/stock.py:996`
+**実装場所:** `/services/stock/app/api/v1/stock.py` の `websocket_endpoint`
 
-**認証:** JWT認証（クエリパラメータ経由）
+**認証:** JWT認証（最初のメッセージで送信）
 
 **URL例:**
 ```
-ws://localhost:8006/ws/tenant001/STORE001?token={jwt_token}
+ws://localhost:8006/api/v1/ws/tenant001/STORE001
 ```
 
 ## 認証メカニズム
 
 ### JWT認証
-**実装場所:** `/services/stock/app/api/v1/stock.py:1028`
+**実装場所:** `/services/stock/app/websocket/authentication.py`
 
-WebSocketプロトコルの制約により、認証トークンはクエリパラメータとして送信します：
+トークンはURLに入れない。URLはアクセスログやプロキシに記録されるため。クライアントは、つないだ直後の最初のメッセージでトークンを送る（#334）：
 
-```python
-async def verify_jwt_from_query(token: str) -> Optional[User]:
-    """クエリパラメータからJWTトークンを検証"""
+```json
+{
+  "type": "auth",
+  "token": "<JWT>"
+}
 ```
+
+```mermaid
+sequenceDiagram
+    participant C as クライアント
+    participant S as 在庫サービス
+    C->>S: WebSocket /api/v1/ws/{tenant_id}/{store_code}
+    S-->>C: 接続を受け付ける（データはまだ送らない）
+    C->>S: {"type": "auth", "token": "JWT"}
+    alt トークンが正しい
+        S-->>C: {"type": "connection", "status": "connected", ...}
+        S-->>C: 今のアラート、その後は発生したアラート
+        Note over C,S: トークンの期限（exp）が来たら 1008 "Token expired" で切る
+    else 認証できない、または時間内に認証メッセージが来ない
+        S-->>C: 1008 と理由で切る
+    end
+```
+
+```javascript
+const ws = new WebSocket("wss://stock.example.com/api/v1/ws/tenant001/STORE001");
+ws.onopen = () => ws.send(JSON.stringify({ type: "auth", token }));
+```
+
+- トークンの検証が済むまで、サーバーはデータを送らず、その接続にアラートも届かない
+- 認証メッセージとして扱うのは最初のメッセージだけ。それ以外の内容、バイナリ、8192文字を超えるメッセージは、"No token provided" で切る
+- 認証メッセージは、つないでから10秒以内に届く必要がある。届かなければ "Authentication timeout" で切る。環境変数: `WEBSOCKET_AUTH_TIMEOUT_SECONDS`
+- クエリパラメータの `token` は読まない。使い続けているクライアントは切られ、トークンもログに残ったままになるので、クライアントを直すこと
+- サーバーは、このメッセージをログに書かない
 
 **認証エラー:**
 - コード: 1008 (Policy Violation)
-- 理由: "No token provided", "Authentication failed", "Tenant ID mismatch", "Store mismatch"
+- 理由: "No token provided", "Authentication timeout", "Authentication failed", "Tenant ID mismatch", "Store mismatch"
 
 **受け付けるトークン:**
 - テナントの利用者の JWT は、そのテナントのどの店舗のアラートも受け取れる
@@ -46,7 +75,7 @@ async def verify_jwt_from_query(token: str) -> Optional[User]:
 
 ### 1. 接続確認メッセージ
 
-接続確立時に送信されます：
+トークンが受け付けられた時に送信されます：
 
 ```json
 {
@@ -113,7 +142,7 @@ class ConnectionManager:
 ```
 
 **主要メソッド:**
-- `connect()`: 新規接続を登録
+- `connect()`: 認証済みの接続を登録
 - `disconnect()`: 接続を削除
 - `send_to_store()`: 特定店舗の全接続に送信
 - `broadcast_to_tenant()`: テナントの全店舗に送信
@@ -181,9 +210,9 @@ if self._alert_service:
 
 ### 2. WebSocket接続確立時
 
-**実装場所:** `/services/stock/app/api/v1/stock.py:1079`
+**実装場所:** `/services/stock/app/api/v1/stock.py` の `websocket_endpoint`
 
-WebSocket接続確立時に現在のアラート状態を送信:
+WebSocketの接続と認証が済んだ時に現在のアラート状態を送信:
 - 発注点以下の在庫アラート
 - 最小在庫以下の在庫アラート
 
@@ -204,7 +233,8 @@ WebSocket接続確立時に現在のアラート状態を送信:
 ## セキュリティ
 
 1. **認証**
-   - JWT検証必須
+   - JWT検証必須。済むまでデータは送らない
+   - トークンはURLではなく、最初のメッセージで送る
    - テナントIDの一致確認
 
 2. **データ分離**
@@ -212,8 +242,8 @@ WebSocket接続確立時に現在のアラート状態を送信:
    - 他テナントのデータへのアクセス不可
 
 3. **接続制限**
-   - 認証失敗時の即座な切断
-   - 不正なメッセージの無視
+   - 認証の失敗、または認証メッセージの時間切れで切断
+   - 認証後の不正なメッセージの無視
 
 ## エラー処理
 
@@ -221,7 +251,7 @@ WebSocket接続確立時に現在のアラート状態を送信:
 
 | コード | 説明 | 対処 |
 |--------|------|------|
-| 1008 | ポリシー違反（認証失敗、トークンの期限切れ） | トークン再取得 |
+| 1008 | ポリシー違反（認証の失敗・時間切れ、トークンの期限切れ） | つなぎ直し、最初に有効なトークンを送る |
 | 1006 | 異常切断 | 再接続実装推奨 |
 | 1000 | 正常終了 | 必要に応じて再接続 |
 

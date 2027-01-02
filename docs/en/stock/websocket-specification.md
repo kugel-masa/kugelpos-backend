@@ -8,32 +8,61 @@ The Stock service's WebSocket functionality is a system that provides real-time 
 
 ### Connection Information
 
-**Endpoint:** `WebSocket /ws/{tenant_id}/{store_code}`
+**Endpoint:** `WebSocket /api/v1/ws/{tenant_id}/{store_code}`
 
-**Implementation Location:** `/services/stock/app/api/v1/stock.py:996`
+**Implementation Location:** `websocket_endpoint` in `/services/stock/app/api/v1/stock.py`
 
-**Authentication:** JWT authentication (via query parameter)
+**Authentication:** JWT authentication (in the first message)
 
 **URL Example:**
 ```
-ws://localhost:8006/ws/tenant001/STORE001?token={jwt_token}
+ws://localhost:8006/api/v1/ws/tenant001/STORE001
 ```
 
 ## Authentication Mechanism
 
 ### JWT Authentication
-**Implementation Location:** `/services/stock/app/api/v1/stock.py:1028`
+**Implementation Location:** `/services/stock/app/websocket/authentication.py`
 
-Due to WebSocket protocol constraints, the authentication token is sent as a query parameter:
+The token is not part of the URL, where access logs and proxies record it. The client sends it as its first message, right after the connection opens (issue #334):
 
-```python
-async def verify_jwt_from_query(token: str) -> Optional[User]:
-    """Verify JWT token from query parameter"""
+```json
+{
+  "type": "auth",
+  "token": "<JWT>"
+}
 ```
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant S as Stock service
+    C->>S: WebSocket /api/v1/ws/{tenant_id}/{store_code}
+    S-->>C: accept (no data yet)
+    C->>S: {"type": "auth", "token": "JWT"}
+    alt token accepted
+        S-->>C: {"type": "connection", "status": "connected", ...}
+        S-->>C: current alerts, then new alerts as they occur
+        Note over C,S: until the token's exp: close 1008 "Token expired"
+    else refused, or no auth message in time
+        S-->>C: close 1008 and the reason
+    end
+```
+
+```javascript
+const ws = new WebSocket("wss://stock.example.com/api/v1/ws/tenant001/STORE001");
+ws.onopen = () => ws.send(JSON.stringify({ type: "auth", token }));
+```
+
+- Until the token is verified the server sends no data, and the connection receives no alerts.
+- Only the first message is taken as the auth message. Anything else, a binary frame or a message over 8192 characters closes the connection with "No token provided".
+- The auth message has to arrive within 10 seconds of the connection, or the server closes it with "Authentication timeout". Environment variable: `WEBSOCKET_AUTH_TIMEOUT_SECONDS`.
+- A `token` query parameter is no longer read. A client that still uses one is closed, and its token still ends up in the logs: change the client.
+- The server does not log the message.
 
 **Authentication Errors:**
 - Code: 1008 (Policy Violation)
-- Reasons: "No token provided", "Authentication failed", "Tenant ID mismatch", "Store mismatch"
+- Reasons: "No token provided", "Authentication timeout", "Authentication failed", "Tenant ID mismatch", "Store mismatch"
 
 **Accepted tokens:**
 - A user JWT for the tenant follows any store of the tenant.
@@ -46,7 +75,7 @@ async def verify_jwt_from_query(token: str) -> Optional[User]:
 
 ### 1. Connection Confirmation Message
 
-Sent when connection is established:
+Sent when the token is accepted:
 
 ```json
 {
@@ -113,7 +142,7 @@ class ConnectionManager:
 ```
 
 **Main Methods:**
-- `connect()`: Register new connection
+- `connect()`: Register an authenticated connection
 - `disconnect()`: Remove connection
 - `send_to_store()`: Send to all connections in specific store
 - `broadcast_to_tenant()`: Send to all stores in tenant
@@ -181,9 +210,9 @@ if self._alert_service:
 
 ### 2. On WebSocket Connection Establishment
 
-**Implementation Location:** `/services/stock/app/api/v1/stock.py:1079`
+**Implementation Location:** `websocket_endpoint` in `/services/stock/app/api/v1/stock.py`
 
-When a WebSocket connection is established, current alert states are sent:
+When a WebSocket connection is established and its token accepted, current alert states are sent:
 - Reorder point alerts for items below reorder point
 - Minimum stock alerts for items below minimum quantity
 
@@ -204,7 +233,8 @@ When a WebSocket connection is established, current alert states are sent:
 ## Security
 
 1. **Authentication**
-   - JWT verification required
+   - JWT verification required, before any data is sent
+   - The token is sent in the first message, not in the URL
    - Tenant ID matching confirmation
 
 2. **Data Isolation**
@@ -212,8 +242,8 @@ When a WebSocket connection is established, current alert states are sent:
    - No access to other tenants' data
 
 3. **Connection Limits**
-   - Immediate disconnection on authentication failure
-   - Ignores invalid messages
+   - Immediate disconnection on authentication failure, or when no auth message comes in time
+   - After authentication, ignores invalid messages
 
 ## Error Handling
 
@@ -221,7 +251,7 @@ When a WebSocket connection is established, current alert states are sent:
 
 | Code | Description | Action |
 |------|-------------|--------|
-| 1008 | Policy violation (authentication failure, or the token expired) | Re-acquire token |
+| 1008 | Policy violation (authentication failure or timeout, or the token expired) | Connect again and send a valid token first |
 | 1006 | Abnormal disconnection | Reconnection recommended |
 | 1000 | Normal closure | Reconnect if needed |
 

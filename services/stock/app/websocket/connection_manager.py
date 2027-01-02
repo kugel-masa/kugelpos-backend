@@ -42,9 +42,7 @@ class ConnectionManager:
         self._lock = asyncio.Lock()
 
     async def connect(self, websocket: WebSocket, tenant_id: str, store_code: str):
-        """Accept and register a new WebSocket connection"""
-        await websocket.accept()
-
+        """Register an accepted and authenticated WebSocket connection"""
         async with self._lock:
             # Initialize tenant dict if not exists
             if tenant_id not in self._connections:

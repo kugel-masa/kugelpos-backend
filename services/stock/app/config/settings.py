@@ -68,6 +68,11 @@ class Settings(
         default=60, description="Cooldown period in seconds between duplicate alerts for the same item"
     )
 
+    # How long a client of the alert WebSocket may take to send its token (issue #334)
+    WEBSOCKET_AUTH_TIMEOUT_SECONDS: float = Field(
+        default=10, gt=0, description="Seconds a WebSocket client has to send its auth message"
+    )
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_ignore_empty=True,  # Ignore empty values from .env file

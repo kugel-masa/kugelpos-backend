@@ -1,7 +1,6 @@
 """Test WebSocket alerts for new items without existing alerts"""
 
 import pytest
-import websockets
 import asyncio
 import json
 from httpx import AsyncClient
@@ -9,6 +8,7 @@ from fastapi import status
 import uuid
 
 # Import test constants from conftest
+from tests.e2e.alert_socket import alert_socket
 from tests.conftest import tenant_id  # Use the hardcoded test_store_code to avoid confusion with fixture
 
 test_store_code = "5678"
@@ -47,9 +47,9 @@ async def test_websocket_reorder_alert_new_item(
     assert response.status_code == status.HTTP_200_OK
 
     # Connect to WebSocket
-    uri = f"{websocket_base_url}/api/v1/ws/{tenant_id}/{test_store_code}?token={token}"
+    uri = f"{websocket_base_url}/api/v1/ws/{tenant_id}/{test_store_code}"
 
-    async with websockets.connect(uri) as websocket:
+    async with alert_socket(uri, token) as websocket:
         # Skip initial connection message
         initial_msg = await websocket.recv()
         connection_data = json.loads(initial_msg)

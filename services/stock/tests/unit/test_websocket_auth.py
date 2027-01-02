@@ -1,4 +1,10 @@
-"""The stock alert WebSocket holds a terminal JWT to its own store (issue #331)."""
+"""The stock alert WebSocket takes its token in the first message (issue #334) and
+holds a terminal JWT to its own store (issue #331)."""
+
+import json
+import logging
+import time
+from contextlib import contextmanager
 
 import jwt
 import pytest
@@ -25,8 +31,15 @@ def _terminal_token(store_code: str) -> str:
     ))
 
 
+@contextmanager
+def _connect(token: str, store_code: str = "5001", tenant_id: str = "T001"):
+    with _client().websocket_connect(f"/api/v1/ws/{tenant_id}/{store_code}") as ws:
+        ws.send_json({"type": "auth", "token": token})
+        yield ws
+
+
 def _close_reason(token: str, store_code: str = "5001", tenant_id: str = "T001") -> str:
-    with _client().websocket_connect(f"/api/v1/ws/{tenant_id}/{store_code}?token={token}") as ws:
+    with _connect(token, store_code, tenant_id) as ws:
         with pytest.raises(WebSocketDisconnect) as exc:
             ws.receive_text()
     assert exc.value.code == 1008
@@ -54,7 +67,7 @@ def test_an_allowed_token_gets_past_authentication(make_token, monkeypatch):
     # Past authentication the handler asks for the alert service; standing in a
     # missing one ends the connection with 1011 instead of an auth refusal.
     monkeypatch.setattr("app.dependencies.get_alert_service.get_alert_service", lambda: None)
-    with _client().websocket_connect(f"/api/v1/ws/T001/5001?token={make_token()}") as ws:
+    with _connect(make_token()) as ws:
         with pytest.raises(WebSocketDisconnect) as exc:
             ws.receive_text()
     assert exc.value.code == 1011
@@ -119,7 +132,7 @@ def test_the_connection_is_closed_when_its_token_expires(alerts, kind):
                                  status="Opened"),
             expires_delta=timedelta(seconds=2),
         )
-    with _client().websocket_connect(f"/api/v1/ws/T001/5001?token={token}") as ws:
+    with _connect(token) as ws:
         assert ws.receive_json()["status"] == "connected"
         ws.send_text("ping")
         assert ws.receive_text() == "pong"
@@ -140,7 +153,113 @@ def test_a_timeout_before_expiry_is_not_taken_for_the_expiry(alerts, monkeypatch
     monkeypatch.setattr("starlette.websockets.WebSocket.close",
                         AsyncMock(side_effect=lambda *a, **k: closes.append(k.get("reason"))))
     token = _user_token(exp=int(time.time()) + 3600)
-    with _client().websocket_connect(f"/api/v1/ws/T001/5001?token={token}") as ws:
+    with _connect(token) as ws:
         assert ws.receive_json()["status"] == "connected"
     assert "Token expired" not in closes
     assert alerts.get_connection_count() == 0
+
+
+def _refusal_of_first_message(send, path: str = "/api/v1/ws/T001/5001") -> tuple[int, str]:
+    """Send one first message; the close must be the first thing that comes back."""
+    with _client().websocket_connect(path) as ws:
+        send(ws)
+        with pytest.raises(WebSocketDisconnect) as exc:
+            ws.receive_text()
+    return exc.value.code, exc.value.reason
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "ping",
+        "",
+        "null",
+        "[]",
+        "{}",
+        '{"type": "auth"}',
+        '{"type": "auth", "token": ""}',
+        '{"type": "auth", "token": null}',
+        '{"type": "auth", "token": {"a": 1}}',
+        '{"token": "TOKEN"}',
+        '{"type": "subscribe", "token": "TOKEN"}',
+        "[" * 8000,
+        '{"type": "auth", "token": "TOKEN", "padding": "' + "x" * 9000 + '"}',
+    ],
+    ids=lambda text: text[:45] or "empty",
+)
+def test_anything_but_an_auth_message_is_refused(alerts, text):
+    message = text.replace("TOKEN", _user_token())
+    assert _refusal_of_first_message(lambda ws: ws.send_text(message)) == (1008, "No token provided")
+    assert alerts.get_connection_count() == 0
+
+
+def test_a_binary_first_message_is_refused(alerts):
+    message = json.dumps({"type": "auth", "token": _user_token()}).encode()
+    assert _refusal_of_first_message(lambda ws: ws.send_bytes(message)) == (1008, "No token provided")
+
+
+def test_a_second_message_cannot_make_up_for_the_first(alerts):
+    def send(ws):
+        ws.send_text("ping")
+        ws.send_json({"type": "auth", "token": _user_token()})
+
+    assert _refusal_of_first_message(send) == (1008, "No token provided")
+    assert alerts.get_connection_count() == 0
+
+
+def test_a_token_in_the_query_string_is_not_taken(alerts):
+    path = f"/api/v1/ws/T001/5001?token={_user_token()}"
+    assert _refusal_of_first_message(lambda ws: ws.send_text("ping"), path) == (1008, "No token provided")
+
+
+def test_a_client_that_sends_nothing_is_closed_and_gets_no_alert(alerts, monkeypatch):
+    from app.config.settings import settings as stock_settings
+
+    monkeypatch.setattr(stock_settings, "WEBSOCKET_AUTH_TIMEOUT_SECONDS", 0.5)
+    started = time.monotonic()
+    with _client().websocket_connect("/api/v1/ws/T001/5001") as ws:
+        time.sleep(0.2)
+        assert alerts.get_connection_count() == 0  # no alert can be sent to it
+        with pytest.raises(WebSocketDisconnect) as exc:
+            ws.receive_text()
+    assert (exc.value.code, exc.value.reason) == (1008, "Authentication timeout")
+    assert time.monotonic() - started >= 0.5
+    assert alerts.get_connection_count() == 0
+
+
+def test_the_auth_timeout_does_not_end_an_authenticated_connection(alerts, monkeypatch):
+    from app.config.settings import settings as stock_settings
+
+    monkeypatch.setattr(stock_settings, "WEBSOCKET_AUTH_TIMEOUT_SECONDS", 0.3)
+    with _connect(_user_token()) as ws:
+        assert ws.receive_json()["status"] == "connected"
+        time.sleep(0.6)
+        ws.send_text("ping")
+        assert ws.receive_text() == "pong"
+
+
+def test_a_client_that_leaves_before_authenticating_is_no_error(alerts, caplog):
+    with caplog.at_level(logging.INFO):
+        with _client().websocket_connect("/api/v1/ws/T001/5001"):
+            pass
+    assert "left before authentication" in caplog.text
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+
+
+@pytest.mark.parametrize("case", ["accepted", "other-tenant", "bad-signature", "not-an-auth-message"])
+def test_the_token_is_not_logged(alerts, caplog, case):
+    token = _user_token(tenant_id="T999") if case == "other-tenant" else _user_token()
+    if case == "bad-signature":
+        token = jwt.encode({"sub": "admin", "tenant_id": "T001"}, "x" * 32, algorithm=settings.ALGORITHM)
+    message = {"type": "subscribe" if case == "not-an-auth-message" else "auth", "token": token}
+    with caplog.at_level(logging.DEBUG):
+        with _client().websocket_connect("/api/v1/ws/T001/5001") as ws:
+            ws.send_json(message)
+            if case == "accepted":
+                assert ws.receive_json()["status"] == "connected"
+            else:
+                with pytest.raises(WebSocketDisconnect):
+                    ws.receive_text()
+    assert "WebSocket connection attempt" in caplog.text
+    # No part of it either: header, claims and signature
+    assert not [part for part in token.split(".") if part in caplog.text]

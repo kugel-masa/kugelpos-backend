@@ -27,13 +27,14 @@ def make_ws():
 
 class TestConnect:
     @pytest.mark.asyncio
-    async def test_connect_accepts_websocket(self):
+    async def test_connect_leaves_accepting_to_the_endpoint(self):
+        """The endpoint accepts first, to receive the token (issue #334)."""
         mgr = ConnectionManager()
         ws = make_ws()
 
         await mgr.connect(ws, "T001", "S001")
 
-        ws.accept.assert_called_once()
+        ws.accept.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_connect_registers_connection(self):
