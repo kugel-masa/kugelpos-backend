@@ -5,10 +5,9 @@ HTTP Helper Module
 Provides generic functions for calling APIs of other microservices
 """
 import logging
-import time
 import asyncio
 import httpx
-from typing import Dict, Any, Optional, Union, Tuple, Awaitable, AsyncIterator
+from typing import Dict, Any, Optional, Union, Tuple, AsyncIterator
 from contextlib import asynccontextmanager
 
 from kugel_common.config.settings import settings

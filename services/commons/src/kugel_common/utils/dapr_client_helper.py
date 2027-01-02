@@ -206,7 +206,7 @@ class DaprClientHelper:
             # Try to parse as JSON, if it fails return as text
             try:
                 return response.json()
-            except:
+            except Exception:
                 # If response is plain text or not valid JSON
                 text = response.text
                 if not text:  # Empty response
@@ -214,7 +214,7 @@ class DaprClientHelper:
                 # Try to parse as JSON string
                 try:
                     return json.loads(text)
-                except:
+                except Exception:
                     return text
             
         except HttpClientError as e:

@@ -110,7 +110,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         # Format validation errors appropriately
         errors = []
         for error in exc.errors():
-            loc = " -> ".join([str(l) for l in error.get("loc", [])])
+            loc = " -> ".join([str(part) for part in error.get("loc", [])])
             msg = error.get("msg", "")
             errors.append(f"{loc}: {msg}")
         

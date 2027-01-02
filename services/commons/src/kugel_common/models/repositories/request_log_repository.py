@@ -17,7 +17,6 @@ Request Log Repository implementation
 This module provides database operations for storing and retrieving API request logs.
 It implements the repository pattern for the RequestLog document model.
 """
-from typing import Type
 from logging import getLogger
 from pymongo.asynchronous.database import AsyncDatabase
 

@@ -18,7 +18,7 @@ This module implements a generic repository pattern for MongoDB database access.
 It provides a comprehensive set of CRUD operations and transaction management
 for document models used throughout the application.
 """
-from abc import ABC, abstractmethod
+from abc import ABC
 from typing import TypeVar, Generic, Type
 from logging import getLogger
 from pymongo.asynchronous.client_session import AsyncClientSession
@@ -245,7 +245,7 @@ class AbstractRepository(ABC, Generic[Tdocument]):
                 )
             return [self.__create_document(**result) for result in result_set]
         except Exception as e:
-            message = f"Failed to get document from app.database"
+            message = "Failed to get document from app.database"
             raise RepositoryException(message, self.collection_name, logger, e) from e
 
     async def get_list_async(self, filter: dict, max: int = 0) -> list[Tdocument]:
