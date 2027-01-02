@@ -32,6 +32,8 @@ def test_any_origin_is_allowed_unless_set():
         ("https://POS.example.com , http://localhost:3000,", ["https://pos.example.com", "http://localhost:3000"]),
         ("http://192.168.1.10:8080", ["http://192.168.1.10:8080"]),
         ("http://[::1]:3000", ["http://[::1]:3000"]),
+        ("https://xn--r8jz45g.xn--zckzah", ["https://xn--r8jz45g.xn--zckzah"]),
+        ("http://pos_1:3000", ["http://pos_1:3000"]),
     ],
 )
 def test_origins_are_read_from_the_environment(monkeypatch, value, expected):
@@ -51,6 +53,13 @@ def test_origins_are_read_from_the_environment(monkeypatch, value, expected):
         "http://pos.example.com:80",
         "https://pos.example.com:",
         "https://pos.example.com:port",
+        "https://pos.example.com:08443",
+        "https://例え.テスト",
+        "https://pos%2Eexample.com",
+        "http://127.1:3000",
+        "http://192.168.001.010",
+        "http://0x7f000001",
+        "http://[0:0:0:0:0:0:0:1]:3000",
         "https://user@pos.example.com",
         "https://*.example.com",
         "https://a.example.com https://b.example.com",

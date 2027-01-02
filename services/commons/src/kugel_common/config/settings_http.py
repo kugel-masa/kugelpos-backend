@@ -42,6 +42,8 @@ from the environment as JSON, and an operator writing plain URLs would get a
 parse error.
 """
 
+import re
+from ipaddress import IPv4Address, IPv6Address
 from urllib.parse import urlsplit
 
 from pydantic import Field, field_validator
@@ -124,6 +126,7 @@ class HttpRequestSettings(BaseSettings):
                 raise ValueError(
                     f"CORS_ALLOW_ORIGINS: {origin!r} is not an origin. Write scheme://host, with :port only if it is "
                     "not the scheme's default, and no trailing slash or path. "
+                    "Write the host as a browser sends it: an international name in its xn-- form. "
                     '"*" stands alone, and is not a pattern within a host.'
                 )
         return ",".join(origins)
@@ -140,4 +143,25 @@ def _is_origin(value: str) -> bool:
         return False
     if any(char in "*@" or char.isspace() for char in parts.netloc) or parts.netloc.endswith(":"):
         return False
+    # A browser writes the port without leading zeros
+    if port is not None and not parts.netloc.endswith(f":{port}"):
+        return False
+    if not _is_host_as_sent(parts.hostname):
+        return False
     return value == f"{parts.scheme}://{parts.netloc}" and port != {"http": 80, "https": 443}[parts.scheme]
+
+
+def _is_host_as_sent(host: str) -> bool:
+    """Whether a browser sends the host as written, and not in another form.
+
+    It sends an international name in its xn-- form, and an IP address in its
+    one canonical form: "127.1" goes out as "127.0.0.1".
+    """
+    try:
+        if ":" in host:
+            return str(IPv6Address(host)) == host and "%" not in host
+        if re.fullmatch(r"\d+|0x[0-9a-f]*", host.rstrip(".").rsplit(".", 1)[-1], re.ASCII):
+            return str(IPv4Address(host)) == host
+    except ValueError:
+        return False
+    return re.fullmatch(r"[a-z0-9._-]+", host) is not None
