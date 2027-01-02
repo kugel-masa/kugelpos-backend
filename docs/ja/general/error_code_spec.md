@@ -81,6 +81,15 @@ report・journal・stock は同じ衝突を、それぞれのサービスの範�
 |--------|---------|------|---------------|-----------------|
 | 408001 | account | 409 | This user name is already taken | このユーザー名はすでに使われています |
 
+#### アカウントの管理（#356）
+
+| コード | サービス | HTTP | 英語メッセージ | 日本語メッセージ |
+|--------|---------|------|---------------|-----------------|
+| 408101 | account | 404 | The account was not found | アカウントが見つかりません |
+| 408102 | account | 409 | The last active superuser cannot be deactivated | 最後の有効なスーパーユーザーは停止できません |
+| 408103 | account | 400 | The current password is incorrect | 現在のパスワードが正しくありません |
+| 408104 | account | 400 | Change your own password by giving the current one | 自分のパスワードは、現在のパスワードを入力して変更してください |
+
 ### データベース・リポジトリエラー（50XXXX）
 
 | コード | 英語メッセージ | 日本語メッセージ | 用途 |

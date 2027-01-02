@@ -277,6 +277,16 @@ class TestGetCurrentUser:
         assert exc.value.status_code == 401
 
     @pytest.mark.asyncio
+    async def test_token_of_a_deactivated_account_raises_401(self):
+        """The token was issued before the account was deactivated (issue #356)."""
+        mock_collection = AsyncMock()
+        mock_collection.find_one.return_value = make_user(username="alice", is_active=False).model_dump()
+        with patch("app.dependencies.auth.get_user_collection", return_value=mock_collection):
+            with pytest.raises(HTTPException) as exc:
+                await get_current_user(self._make_token())
+        assert exc.value.status_code == 401
+
+    @pytest.mark.asyncio
     async def test_token_missing_sub_raises_401(self):
         # Token with no "sub" field
         data = {"tenant_id": "T001"}

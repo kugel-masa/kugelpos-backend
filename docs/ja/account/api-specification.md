@@ -74,7 +74,107 @@
 
 ### アカウント
 
-### 3. スーパーユーザー登録
+### 3. アカウント一覧取得
+
+**GET** `/api/v1/accounts`
+
+自分のテナントのアカウントを、ユーザー名の順に一覧で返します。スーパーユーザーだけが呼べます。停止中のアカウントも含み、パスワードやハッシュは返しません。
+
+**クエリパラメータ:**
+
+| パラメータ | 型 | 必須 | デフォルト | 説明 |
+|------------|------|------|------------|------|
+| `limit` | integer | No | 100 | Number of accounts per page |
+| `page` | integer | No | 1 | Page number, from 1 |
+
+**レスポンス:**
+
+**dataフィールド:** `array[AccountSummary]`
+
+| フィールド | 型 | 必須 | 説明 |
+|------------|------|------|------|
+| `username` | string | Yes | - |
+| `isSuperuser` | boolean | Yes | - |
+| `isActive` | boolean | Yes | - |
+| `createdAt` | string | Yes | - |
+| `lastLogin` | string | No | - |
+
+**レスポンス例:**
+```json
+{
+  "success": true,
+  "code": 200,
+  "message": "string",
+  "userError": {
+    "code": "string",
+    "message": "string"
+  },
+  "data": [
+    {
+      "username": "string",
+      "isSuperuser": true,
+      "isActive": true,
+      "createdAt": "2025-01-01T00:00:00Z",
+      "lastLogin": "2025-01-01T00:00:00Z"
+    }
+  ],
+  "metadata": {
+    "total": 0,
+    "page": 0,
+    "limit": 0,
+    "sort": "string",
+    "filter": {}
+  },
+  "operation": "string"
+}
+```
+
+### 4. 自分のパスワード変更
+
+**PUT** `/api/v1/accounts/password`
+
+自分のパスワードを変更します。現在のパスワードが必要で、誤っていれば 400（エラーコード 408103）で断ります。変更前に発行したトークンは、有効期限まで使えます。
+
+**リクエストボディ:**
+
+| フィールド | 型 | 必須 | 説明 |
+|------------|------|------|------|
+| `currentPassword` | string | Yes | - |
+| `newPassword` | string | Yes | - |
+
+**リクエスト例:**
+```json
+{
+  "currentPassword": "string",
+  "newPassword": "string"
+}
+```
+
+**レスポンス:**
+
+**レスポンス例:**
+```json
+{
+  "success": true,
+  "code": 200,
+  "message": "string",
+  "userError": {
+    "code": "string",
+    "message": "string"
+  },
+  "data": null,
+  "metadata": {
+    "total": 0,
+    "page": 0,
+    "limit": 0,
+    "sort": "string",
+    "filter": {}
+  },
+  "operation": "string"
+}
+```
+
+### 5. スーパーユーザー登録
 
 **POST** `/api/v1/accounts/register`
 
@@ -143,7 +243,7 @@
 }
 ```
 
-### 4. ユーザー登録
+### 6. ユーザー登録
 
 **POST** `/api/v1/accounts/register/user`
 
@@ -212,7 +312,7 @@
 }
 ```
 
-### 5. アクセストークン取得
+### 7. アクセストークン取得
 
 **POST** `/api/v1/accounts/token`
 
@@ -225,6 +325,120 @@
 {
   "access_token": "string",
   "token_type": "string"
+}
+```
+
+### 8. パスワードの再設定
+
+**PUT** `/api/v1/accounts/{username}/password`
+
+自分のテナントのほかのアカウントのパスワードを設定し直します。スーパーユーザーだけが呼べます。自分のアカウントは 400（エラーコード 408104）で断ります。自分のパスワードは、現在のパスワードを入力して変更します。存在しないユーザー名は 404（408101）で断ります。再設定の前に発行したトークンは、有効期限まで使えます。
+
+**パスパラメータ:**
+
+| パラメータ | 型 | 必須 | 説明 |
+|------------|------|------|------|
+| `username` | string | Yes | User name of the account |
+
+**リクエストボディ:**
+
+| フィールド | 型 | 必須 | 説明 |
+|------------|------|------|------|
+| `newPassword` | string | Yes | - |
+
+**リクエスト例:**
+```json
+{
+  "newPassword": "string"
+}
+```
+
+**レスポンス:**
+
+**レスポンス例:**
+```json
+{
+  "success": true,
+  "code": 200,
+  "message": "string",
+  "userError": {
+    "code": "string",
+    "message": "string"
+  },
+  "data": null,
+  "metadata": {
+    "total": 0,
+    "page": 0,
+    "limit": 0,
+    "sort": "string",
+    "filter": {}
+  },
+  "operation": "string"
+}
+```
+
+### 9. アカウントの停止と再開
+
+**PATCH** `/api/v1/accounts/{username}/status`
+
+自分のテナントのアカウントを停止、または再開します。スーパーユーザーだけが呼べます。停止したアカウントはサインインできず、すでに発行したトークンもこのサービスでは断ります。ほかのサービスはトークンの署名と有効期限だけを確かめるため、期限が切れるまでは受け付けます。最後の有効なスーパーユーザーの停止は 409（エラーコード 408102）、存在しないユーザー名は 404（408101）で断ります。
+
+**パスパラメータ:**
+
+| パラメータ | 型 | 必須 | 説明 |
+|------------|------|------|------|
+| `username` | string | Yes | User name of the account |
+
+**リクエストボディ:**
+
+| フィールド | 型 | 必須 | 説明 |
+|------------|------|------|------|
+| `isActive` | boolean | Yes | - |
+
+**リクエスト例:**
+```json
+{
+  "isActive": true
+}
+```
+
+**レスポンス:**
+
+**dataフィールド:** `AccountSummary`
+
+| フィールド | 型 | 必須 | 説明 |
+|------------|------|------|------|
+| `username` | string | Yes | - |
+| `isSuperuser` | boolean | Yes | - |
+| `isActive` | boolean | Yes | - |
+| `createdAt` | string | Yes | - |
+| `lastLogin` | string | No | - |
+
+**レスポンス例:**
+```json
+{
+  "success": true,
+  "code": 200,
+  "message": "string",
+  "userError": {
+    "code": "string",
+    "message": "string"
+  },
+  "data": {
+    "username": "string",
+    "isSuperuser": true,
+    "isActive": true,
+    "createdAt": "2025-01-01T00:00:00Z",
+    "lastLogin": "2025-01-01T00:00:00Z"
+  },
+  "metadata": {
+    "total": 0,
+    "page": 0,
+    "limit": 0,
+    "sort": "string",
+    "filter": {}
+  },
+  "operation": "string"
 }
 ```
 
