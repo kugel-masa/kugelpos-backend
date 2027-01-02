@@ -21,6 +21,10 @@ import pytest
 from unittest.mock import AsyncMock, MagicMock, patch, PropertyMock
 from datetime import datetime, timedelta, timezone
 
+from kugel_common.exceptions import DuplicateKeyException, RepositoryException
+from pymongo.errors import DuplicateKeyError
+
+from app.models.repositories.natural_key_id import natural_key_id
 from app.models.repositories.stock_repository import StockRepository
 from app.models.repositories.stock_snapshot_repository import StockSnapshotRepository
 from app.models.repositories.stock_update_repository import StockUpdateRepository
@@ -266,6 +270,34 @@ class TestStockRepository:
         assert result is not None
         assert isinstance(result, StockDocument)
         assert result.current_quantity == 55.0
+
+    @pytest.mark.asyncio
+    async def test_update_quantity_atomic_async_retries_when_another_call_created_the_row(self):
+        """Issue #413: both get the same derived _id, so the second insert is refused and then finds the row."""
+        repo = self._make_repo()
+        repo.dbcollection.find_one_and_update = AsyncMock(
+            side_effect=[DuplicateKeyError("E11000 ... _id_"), _stock_doc_dict(current_quantity=7.0)]
+        )
+
+        result = await repo.update_quantity_atomic_async(TENANT, STORE, ITEM, 5.0)
+
+        assert result.current_quantity == 7.0
+        first, second = repo.dbcollection.find_one_and_update.await_args_list
+        assert first == second
+        assert first.kwargs["update"]["$setOnInsert"]["_id"] == natural_key_id(first.kwargs["filter"])
+
+    @pytest.mark.asyncio
+    async def test_set_levels_async_creates_the_row_at_quantity_zero(self):
+        repo = self._make_repo()
+        repo.dbcollection.find_one_and_update = AsyncMock(return_value=_stock_doc_dict())
+
+        await repo.set_levels_async(TENANT, STORE, ITEM, {"minimum_quantity": 5.0})
+
+        update = repo.dbcollection.find_one_and_update.await_args.kwargs["update"]
+        assert update["$set"]["minimum_quantity"] == 5.0
+        on_insert = update["$setOnInsert"]
+        assert (on_insert["current_quantity"], on_insert["reorder_point"], on_insert["reorder_quantity"]) == (0, 0, 0)
+        assert not set(update["$set"]) & set(on_insert)  # MongoDB refuses a field set by both
 
     @pytest.mark.asyncio
     async def test_update_quantity_atomic_async_returns_none_when_no_result(self):
@@ -650,6 +682,35 @@ class TestStockUpdateRepository:
 
         assert result is True
         repo.dbcollection.insert_one.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_create_async_derives_the_id_of_a_transactions_record(self):
+        """Issue #413: the unique index's key, as an _id that exists without the index."""
+        repo = self._make_repo()
+        repo.dbcollection.insert_one = AsyncMock()
+        doc = StockUpdateDocument(**{**_update_doc_dict(), "cart_id": "C1"})
+
+        for other in (doc, doc.model_copy(), doc.model_copy(update={"item_code": "OTHER"})):
+            assert await repo.create_async(other) is True
+
+        first, same, other_item = [c.args[0]["_id"] for c in repo.dbcollection.insert_one.await_args_list]
+        assert first == same != other_item
+
+    @pytest.mark.asyncio
+    async def test_create_async_reports_a_second_record_of_a_transaction(self):
+        repo = self._make_repo()
+        repo.dbcollection.insert_one = AsyncMock(side_effect=DuplicateKeyError("E11000 ... _id_"))
+
+        with pytest.raises(DuplicateKeyException):
+            await repo.create_async(StockUpdateDocument(**{**_update_doc_dict(), "cart_id": "C1"}))
+
+    @pytest.mark.asyncio
+    async def test_create_async_wraps_any_other_database_error(self):
+        repo = self._make_repo()
+        repo.dbcollection.insert_one = AsyncMock(side_effect=RuntimeError("connection lost"))
+
+        with pytest.raises(RepositoryException):
+            await repo.create_async(StockUpdateDocument(**{**_update_doc_dict(), "cart_id": "C1"}))
 
     # -- find_by_item_async --------------------------------------------------
 
