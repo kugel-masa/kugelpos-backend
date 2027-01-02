@@ -1,7 +1,7 @@
 {
     "_meta": {
         "hash": {
-            "sha256": "a337c03874d4a3f0377e04c987d30e0358f934615a568ab4ec32e6049535e8d8"
+            "sha256": "4e61b5daad0f4cfcc4d2e0a17eeae0f59510125644edac00624e74f726535552"
         },
         "pipfile-spec": 6,
         "requires": {
@@ -287,9 +287,9 @@
             "version": "==3.20"
         },
         "kugel-common": {
-            "file": "commons/dist/kugel_common-0.1.127-py3-none-any.whl",
+            "file": "commons/dist/kugel_common-0.1.128-py3-none-any.whl",
             "hashes": [
-                "sha256:c0cad330ae63e33e42421352de2328165a9c58c4b7671f2c2ad8d7950d2cef2f"
+                "sha256:451b2a95be49ab4dce87a8eaee8963ea7f6bc49d7c592b45c192f16be386172e"
             ]
         },
         "opentelemetry-api": {
