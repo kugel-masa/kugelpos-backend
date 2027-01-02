@@ -5,6 +5,7 @@ import inspect
 import uuid
 from typing import Optional
 
+from kugel_common.utils.list_query import MAX_LIST_LIMIT, make_sort_parser
 from kugel_common.database import database as db_helper
 from kugel_common.schemas.api_response import ApiResponse
 from kugel_common.utils.log_utils import mask_sensitive_data
@@ -262,23 +263,25 @@ async def get_tran_service(
     )
 
 
-def parse_sort(sort: str = Query(default=None, description="?sort=field1:1,field2:-1")) -> list[tuple[str, int]]:
-    """
-    Parse the sort query parameter into a list of (field, direction) tuples.
-
-    Args:
-        sort: Sort string in format "field1:1,field2:-1" where 1 is ascending, -1 is descending
-
-    Returns:
-        List of tuples containing field name and sort direction (1 or -1)
-    """
-    sort_list = []
-    if sort is None:
-        sort_list = [("transaction_no", -1)]
-    else:
-        sort_list = [tuple(item.split(":")) for item in sort.split(",")]
-        sort_list = [(field, int(order)) for field, order in sort_list]
-    return sort_list
+# The fields the list can be sorted by (issue #305)
+parse_sort = make_sort_parser(
+    (
+        "transaction_no",
+        "transaction_type",
+        "business_date",
+        "open_counter",
+        "business_counter",
+        "receipt_no",
+        "receipt_counter",
+        "generate_date_time",
+        "terminal_no",
+        "store_code",
+        "cart_id",
+        "created_at",
+        "updated_at",
+    ),
+    default=[("transaction_no", -1)],
+)
 
 
 @router.get(
@@ -301,8 +304,8 @@ async def get_transactions_by_query(
     open_counter: int = Query(None),
     transaction_type: list[int] = Query(None),
     receipt_no: int = Query(None),
-    limit: int = Query(100),
-    page: int = Query(1),
+    limit: int = Query(100, ge=1, le=MAX_LIST_LIMIT, description="Records per page, 1 to 1000"),
+    page: int = Query(1, ge=1, description="Page number, from 1"),
     sort: list[tuple[str, int]] = Depends(parse_sort),
     include_cancelled: bool = Query(False),
     tran_service: TranService = Depends(get_tran_service),

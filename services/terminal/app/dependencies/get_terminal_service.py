@@ -12,6 +12,7 @@ from logging import getLogger
 from typing import Optional
 from datetime import timedelta
 
+from kugel_common.utils.list_query import make_sort_parser
 from kugel_common.database import database as db_helper
 from kugel_common.utils.log_utils import mask_loggable
 from kugel_common.utils.terminal_auth import create_terminal_token
@@ -117,25 +118,24 @@ async def get_terminal_service_async(
 
 
 # Helper function for query parameter parsing
-def parse_sort(sort: str = Query(default=None, description="?sort=field1:1,field2:-1")) -> list[tuple[str, int]]:
-    """
-    Parse the sort query parameter into a list of field name and sort direction tuples
-
-    Format: field1:1,field2:-1 where 1 is ascending and -1 is descending
-
-    Args:
-        sort: The sort query parameter string
-
-    Returns:
-        List of tuples with field name and sort direction
-    """
-    sort_list = []
-    if sort is None:
-        sort_list = [("terminal_id", 1)]
-    else:
-        sort_list = [tuple(item.split(":")) for item in sort.split(",")]
-        sort_list = [(field, int(order)) for field, order in sort_list]
-    return sort_list
+# The fields the list can be sorted by (issue #305)
+parse_sort = make_sort_parser(
+    (
+        "terminal_id",
+        "terminal_no",
+        "store_code",
+        "description",
+        "function_mode",
+        "status",
+        "business_date",
+        "open_counter",
+        "business_counter",
+        "created_at",
+        "updated_at",
+    ),
+    default=[("terminal_id", 1)],
+    unique_field="terminal_id",
+)
 
 
 # Security dependency wrappers

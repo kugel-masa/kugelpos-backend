@@ -166,7 +166,8 @@ class TestTenantInfoRepository:
         doc = _tenant_info_doc(stores=[s1, s2])
         with patch.object(repo, "get_one_async", new_callable=AsyncMock, return_value=doc):
             result = await repo.get_stores_async(limit=10, page=1, sort=[])
-            assert len(result) == 2
+            assert len(result.data) == 2
+            assert result.metadata.total == 2
 
     @pytest.mark.asyncio
     async def test_get_stores_sorted_asc(self):
@@ -176,8 +177,8 @@ class TestTenantInfoRepository:
         doc = _tenant_info_doc(stores=[s1, s2])
         with patch.object(repo, "get_one_async", new_callable=AsyncMock, return_value=doc):
             result = await repo.get_stores_async(limit=10, page=1, sort=[("store_name", 1)])
-            assert result[0].store_name == "A Store"
-            assert result[1].store_name == "B Store"
+            assert result.data[0].store_name == "A Store"
+            assert result.data[1].store_name == "B Store"
 
     @pytest.mark.asyncio
     async def test_get_stores_sorted_desc(self):
@@ -187,8 +188,22 @@ class TestTenantInfoRepository:
         doc = _tenant_info_doc(stores=[s1, s2])
         with patch.object(repo, "get_one_async", new_callable=AsyncMock, return_value=doc):
             result = await repo.get_stores_async(limit=10, page=1, sort=[("store_name", -1)])
-            assert result[0].store_name == "B Store"
-            assert result[1].store_name == "A Store"
+            assert result.data[0].store_name == "B Store"
+            assert result.data[1].store_name == "A Store"
+
+    @pytest.mark.asyncio
+    async def test_get_stores_page_by_page(self):
+        """limit and page were accepted and ignored (issue #305)."""
+        repo = self._make_repo("T1")
+        doc = _tenant_info_doc(stores=[_store_info(store_code=f"S{i}", store_name=None) for i in range(5)])
+        with patch.object(repo, "get_one_async", new_callable=AsyncMock, return_value=doc):
+            pages = [
+                await repo.get_stores_async(limit=2, page=page, sort=[("store_name", 1), ("store_code", -1)])
+                for page in (1, 2, 3, 4)
+            ]
+        assert [[s.store_code for s in page.data] for page in pages] == [["S4", "S3"], ["S2", "S1"], ["S0"], []]
+        assert {page.metadata.total for page in pages} == {5}
+        assert pages[1].metadata.sort == "store_name:1, store_code:-1"
 
     @pytest.mark.asyncio
     async def test_get_stores_tenant_not_found(self):

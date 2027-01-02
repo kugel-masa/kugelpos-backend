@@ -10,6 +10,7 @@ tenant service instances with all necessary repositories.
 from fastapi import Depends, Query, Request
 from logging import getLogger
 
+from kugel_common.utils.list_query import make_sort_parser
 from kugel_common.database import database as db_helper
 from kugel_common.security import (
     get_tenant_id_with_token,
@@ -44,25 +45,19 @@ async def get_tenant_service_async(tenant_id: str) -> TenantService:
 
 
 # Helper function for query parameter parsing
-def parse_sort_stores(sort: str = Query(default=None, description="?sort=field1:1,field2:-1")) -> list[tuple[str, int]]:
-    """
-    Parse the sort query parameter into a list of field name and sort direction tuples
-
-    Format: field1:1,field2:-1 where 1 is ascending and -1 is descending
-
-    Args:
-        sort: The sort query parameter string
-
-    Returns:
-        List of tuples with field name and sort direction
-    """
-    sort_list = []
-    if sort is None:
-        sort_list = [("store_code", 1)]
-    else:
-        sort_list = [tuple(item.split(":")) for item in sort.split(",")]
-        sort_list = [(field, int(order)) for field, order in sort_list]
-    return sort_list
+# The fields the list can be sorted by (issue #305)
+parse_sort_stores = make_sort_parser(
+    (
+        "store_code",
+        "store_name",
+        "status",
+        "business_date",
+        "created_at",
+        "updated_at",
+    ),
+    default=[("store_code", 1)],
+    unique_field="store_code",
+)
 
 
 # Security dependency wrappers

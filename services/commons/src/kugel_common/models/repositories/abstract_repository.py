@@ -367,7 +367,8 @@ class AbstractRepository(ABC, Generic[Tdocument]):
                 )
                 result_set = []
             
-            sort_str = ", ".join([f"{key}:{value}" for key, value in sort])
+            # The list endpoints' tie-breaker (utils/list_query.py) is not the caller's
+            sort_str = ", ".join([f"{key}:{value}" for key, value in sort if key != "_id"])
             return PaginatedResult(
                 metadata=Metadata(
                     total=total_count,

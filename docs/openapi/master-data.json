@@ -186,9 +186,13 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Records per page, 1 to 1000",
               "default": 100,
               "title": "Limit"
-            }
+            },
+            "description": "Records per page, 1 to 1000"
           },
           {
             "name": "page",
@@ -196,20 +200,31 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "minimum": 1,
+              "description": "Page number, from 1",
               "default": 1,
               "title": "Page"
-            }
+            },
+            "description": "Page number, from 1"
           },
           {
             "name": "sort",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "description": "?sort=field1:1,field2:-1",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: id, name, status, is_deleted, created_at, updated_at",
               "title": "Sort"
             },
-            "description": "?sort=field1:1,field2:-1"
+            "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: id, name, status, is_deleted, created_at, updated_at"
           },
           {
             "name": "terminal_id",
@@ -990,9 +1005,13 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Records per page, 1 to 1000",
               "default": 100,
               "title": "Limit"
-            }
+            },
+            "description": "Records per page, 1 to 1000"
           },
           {
             "name": "page",
@@ -1000,20 +1019,31 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "minimum": 1,
+              "description": "Page number, from 1",
               "default": 1,
               "title": "Page"
-            }
+            },
+            "description": "Page number, from 1"
           },
           {
             "name": "sort",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "description": "?sort=field1:1,field2:-1",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: item_code, category_code, description, description_short, description_long, unit_price, unit_cost, tax_code, is_discount_restricted, is_deleted, created_at, updated_at",
               "title": "Sort"
             },
-            "description": "?sort=field1:1,field2:-1"
+            "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: item_code, category_code, description, description_short, description_long, unit_price, unit_cost, tax_code, is_discount_restricted, is_deleted, created_at, updated_at"
           },
           {
             "name": "terminal_id",
@@ -1832,9 +1862,13 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Records per page, 1 to 1000",
               "default": 100,
               "title": "Limit"
-            }
+            },
+            "description": "Records per page, 1 to 1000"
           },
           {
             "name": "page",
@@ -1842,20 +1876,31 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "minimum": 1,
+              "description": "Page number, from 1",
               "default": 1,
               "title": "Page"
-            }
+            },
+            "description": "Page number, from 1"
           },
           {
             "name": "sort",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "description": "?sort=field1:1,field2:-1",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: item_code, store_code, store_price, is_deleted, created_at, updated_at",
               "title": "Sort"
             },
-            "description": "?sort=field1:1,field2:-1"
+            "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: item_code, store_code, store_price, is_deleted, created_at, updated_at"
           },
           {
             "name": "terminal_id",
@@ -2837,9 +2882,13 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Records per page, 1 to 1000",
               "default": 100,
               "title": "Limit"
-            }
+            },
+            "description": "Records per page, 1 to 1000"
           },
           {
             "name": "page",
@@ -2847,20 +2896,31 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "minimum": 1,
+              "description": "Page number, from 1",
               "default": 1,
               "title": "Page"
-            }
+            },
+            "description": "Page number, from 1"
           },
           {
             "name": "sort",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "description": "?sort=field1:1,field2:-1",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: item_book_id, title, is_deleted, created_at, updated_at",
               "title": "Sort"
             },
-            "description": "?sort=field1:1,field2:-1"
+            "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: item_book_id, title, is_deleted, created_at, updated_at"
           },
           {
             "name": "terminal_id",
@@ -5548,9 +5608,13 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Records per page, 1 to 1000",
               "default": 100,
               "title": "Limit"
-            }
+            },
+            "description": "Records per page, 1 to 1000"
           },
           {
             "name": "page",
@@ -5558,20 +5622,31 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "minimum": 1,
+              "description": "Page number, from 1",
               "default": 1,
               "title": "Page"
-            }
+            },
+            "description": "Page number, from 1"
           },
           {
             "name": "sort",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "description": "?sort=field1:1,field2:-1",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: payment_code, description, limit_amount, can_refund, can_deposit_over, can_change, is_active, is_deleted, created_at, updated_at",
               "title": "Sort"
             },
-            "description": "?sort=field1:1,field2:-1"
+            "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: payment_code, description, limit_amount, can_refund, can_deposit_over, can_change, is_active, is_deleted, created_at, updated_at"
           },
           {
             "name": "terminal_id",
@@ -6384,9 +6459,13 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Records per page, 1 to 1000",
               "default": 100,
               "title": "Limit"
-            }
+            },
+            "description": "Records per page, 1 to 1000"
           },
           {
             "name": "page",
@@ -6394,20 +6473,31 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "minimum": 1,
+              "description": "Page number, from 1",
               "default": 1,
               "title": "Page"
-            }
+            },
+            "description": "Page number, from 1"
           },
           {
             "name": "sort",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "description": "?sort=field1:1,field2:-1",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: name, is_deleted, created_at, updated_at",
               "title": "Sort"
             },
-            "description": "?sort=field1:1,field2:-1"
+            "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: name, is_deleted, created_at, updated_at"
           },
           {
             "name": "terminal_id",
@@ -7379,9 +7469,13 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Records per page, 1 to 1000",
               "default": 100,
               "title": "Limit"
-            }
+            },
+            "description": "Records per page, 1 to 1000"
           },
           {
             "name": "page",
@@ -7389,20 +7483,31 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "minimum": 1,
+              "description": "Page number, from 1",
               "default": 1,
               "title": "Page"
-            }
+            },
+            "description": "Page number, from 1"
           },
           {
             "name": "sort",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "description": "?sort=field1:1,field2:-1",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: category_code, description, description_short, tax_code, is_deleted, created_at, updated_at",
               "title": "Sort"
             },
-            "description": "?sort=field1:1,field2:-1"
+            "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: category_code, description, description_short, tax_code, is_deleted, created_at, updated_at"
           },
           {
             "name": "terminal_id",
@@ -8117,9 +8222,13 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Records per page, 1 to 1000",
               "default": 100,
               "title": "Limit"
-            }
+            },
+            "description": "Records per page, 1 to 1000"
           },
           {
             "name": "page",
@@ -8127,20 +8236,31 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "minimum": 1,
+              "description": "Page number, from 1",
               "default": 1,
               "title": "Page"
-            }
+            },
+            "description": "Page number, from 1"
           },
           {
             "name": "sort",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "description": "?sort=field1:1,field2:-1",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: tax_code, tax_type, tax_name, rate, round_digit, round_method",
               "title": "Sort"
             },
-            "description": "?sort=field1:1,field2:-1"
+            "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: tax_code, tax_type, tax_name, rate, round_digit, round_method"
           },
           {
             "name": "terminal_id",
@@ -8601,9 +8721,13 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Records per page, 1 to 1000",
               "default": 20,
               "title": "Limit"
-            }
+            },
+            "description": "Records per page, 1 to 1000"
           },
           {
             "name": "page",
@@ -8611,9 +8735,12 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "minimum": 1,
+              "description": "Page number, from 1",
               "default": 1,
               "title": "Page"
-            }
+            },
+            "description": "Page number, from 1"
           },
           {
             "name": "promotionType",
@@ -8652,11 +8779,19 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "description": "?sort=field1:1,field2:-1",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: promotion_code, promotion_type, name, description, start_datetime, end_datetime, is_active, is_deleted, created_at, updated_at",
               "title": "Sort"
             },
-            "description": "?sort=field1:1,field2:-1"
+            "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: promotion_code, promotion_type, name, description, start_datetime, end_datetime, is_active, is_deleted, created_at, updated_at"
           },
           {
             "name": "terminal_id",

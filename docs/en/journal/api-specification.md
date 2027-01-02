@@ -167,11 +167,11 @@ the one in the security credentials.
 | `receipt_no_from` | integer | No | - | - |
 | `receipt_no_to` | integer | No | - | - |
 | `keywords` | array | No | - | Search keywords. A journal matches if it |
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 
 **Response:**
 

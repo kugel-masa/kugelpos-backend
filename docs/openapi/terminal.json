@@ -618,9 +618,13 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Records per page, 1 to 1000",
               "default": 100,
               "title": "Limit"
-            }
+            },
+            "description": "Records per page, 1 to 1000"
           },
           {
             "name": "page",
@@ -628,20 +632,31 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "minimum": 1,
+              "description": "Page number, from 1",
               "default": 1,
               "title": "Page"
-            }
+            },
+            "description": "Page number, from 1"
           },
           {
             "name": "sort",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "description": "?sort=field1:1,field2:-1",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: store_code, store_name, status, business_date, created_at, updated_at",
               "title": "Sort"
             },
-            "description": "?sort=field1:1,field2:-1"
+            "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: store_code, store_name, status, business_date, created_at, updated_at"
           },
           {
             "name": "terminal_id",
@@ -1253,11 +1268,13 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "description": "Limit the number of results",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Records per page, 1 to 1000",
               "default": 100,
               "title": "Limit"
             },
-            "description": "Limit the number of results"
+            "description": "Records per page, 1 to 1000"
           },
           {
             "name": "page",
@@ -1265,6 +1282,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "minimum": 1,
               "description": "Page number",
               "default": 1,
               "title": "Page"
@@ -1294,11 +1312,19 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "description": "?sort=field1:1,field2:-1",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: terminal_id, terminal_no, store_code, description, function_mode, status, business_date, open_counter, business_counter, created_at, updated_at",
               "title": "Sort"
             },
-            "description": "?sort=field1:1,field2:-1"
+            "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: terminal_id, terminal_no, store_code, description, function_mode, status, business_date, open_counter, business_counter, created_at, updated_at"
           },
           {
             "name": "terminal_id",
