@@ -969,3 +969,72 @@ class TestVoidAndReturnRecordTheVariant:
 
         with pytest.raises(ReturnAmountExceedsOriginalException):
             await svc.return_async(self._sale(), [{"payment_code": "12", "amount": 3000.0, "variant_code": "VISA"}])
+
+
+class TestVoidReversesTheChangeOfANonCashPayment(TestVoidAndReturnCarryNoStamp):
+    """A 1,000 yen voucher paid a 172 yen sale and gave 828 yen in cash (issue #358)."""
+
+    # Only the set-up is shared
+    test_a_void_of_a_stamped_sale_carries_no_stamp = None
+    test_a_return_of_a_stamped_sale_carries_no_stamp = None
+
+    @staticmethod
+    def _sale(code="21", change=828.0, transaction_type=TransactionType.NormalSales.value):
+        tran = _make_base_transaction(total_amount=172.0, transaction_type=transaction_type)
+        tran.user = None
+        tran.payments[0].payment_code = code
+        tran.payments[0].deposit_amount = 1000.0
+        tran.sales.change_amount = change
+        return tran
+
+    async def _void(self, sale, *amounts):
+        svc, _ = self._armed()
+        code = sale.payments[0].payment_code
+        master = _payment_master(code)
+        svc.tranlog_repository.get_one_async = AsyncMock(return_value=None)
+        svc.payment_master_repo.get_payment_by_code_async = AsyncMock(return_value=master)
+        return await svc.void_async(sale, [{"payment_code": code, "amount": a} for a in amounts])
+
+    @staticmethod
+    def _recorded(tran):
+        return [(p.amount, p.deposit_amount) for p in tran.payments], tran.sales.change_amount
+
+    @pytest.mark.asyncio
+    async def test_a_void_takes_the_voucher_back_at_its_face_value(self):
+        assert self._recorded(await self._void(self._sale(), 172.0)) == ([(172.0, 1000.0)], 828.0)
+
+    @pytest.mark.asyncio
+    async def test_a_tender_voided_in_two_lines_reverses_its_change_once(self):
+        lines, change = self._recorded(await self._void(self._sale(), 100.0, 72.0))
+        assert change == 828.0
+        assert sum(deposit - amount for amount, deposit in lines if deposit) == 828.0
+
+    @pytest.mark.asyncio
+    async def test_an_excess_that_gave_no_change_is_not_reversed(self):
+        assert (await self._void(self._sale(change=0.0), 172.0)).sales.change_amount == 0
+
+    @pytest.mark.asyncio
+    async def test_the_change_of_cash_needs_no_reversal(self):
+        assert (await self._void(self._sale(code="01"), 172.0)).sales.change_amount == 0
+
+    async def _return(self, *payments):
+        svc, _ = self._armed()
+        masters = {code: _payment_master(code) for code in ("01", "21")}
+        svc.payment_master_repo.get_payment_by_code_async = AsyncMock(side_effect=lambda code: masters[code])
+        return await svc.return_async(self._sale(), [{"payment_code": c, "amount": a} for c, a in payments])
+
+    @pytest.mark.asyncio
+    async def test_a_return_of_the_voucher_brings_its_change_back(self):
+        assert self._recorded(await self._return(("21", 172.0))) == ([(172.0, 1000.0)], 828.0)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("payments", [[("01", 172.0)], [("21", 100.0), ("01", 72.0)]])
+    async def test_a_return_that_leaves_the_voucher_with_the_store_keeps_the_change(self, payments):
+        returned = await self._return(*payments)
+        assert returned.sales.change_amount == 0
+        assert all(not p.deposit_amount or p.deposit_amount == p.amount for p in returned.payments)
+
+    @pytest.mark.asyncio
+    async def test_the_void_of_such_a_return_reverses_the_change_again(self):
+        returned = await self._return(("21", 172.0))
+        assert self._recorded(await self._void(returned, 172.0)) == ([(172.0, 1000.0)], 828.0)

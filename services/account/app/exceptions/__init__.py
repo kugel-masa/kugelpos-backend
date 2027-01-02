@@ -15,6 +15,20 @@
 Account service exceptions
 """
 from .account_error_codes import AccountErrorCode, AccountErrorMessage
-from .account_exceptions import UsernameAlreadyExistsException
+from .account_exceptions import (
+    AccountNotFoundException,
+    CurrentPasswordIncorrectException,
+    LastActiveSuperuserException,
+    OwnPasswordResetException,
+    UsernameAlreadyExistsException,
+)
 
-__all__ = ["AccountErrorCode", "AccountErrorMessage", "UsernameAlreadyExistsException"]
+__all__ = [
+    "AccountErrorCode",
+    "AccountErrorMessage",
+    "AccountNotFoundException",
+    "CurrentPasswordIncorrectException",
+    "LastActiveSuperuserException",
+    "OwnPasswordResetException",
+    "UsernameAlreadyExistsException",
+]

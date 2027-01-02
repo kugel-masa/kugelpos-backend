@@ -36,6 +36,7 @@ class ExpectedCash(BaseDocumentModel):
     """The expected cash and its breakdown (app.services.expected_cash)."""
 
     cash_sales: float = 0.0
+    non_cash_change: float = 0.0  # Taken off the total (#358)
     cash_in: CashMovement = CashMovement()
     cash_out: CashMovement = CashMovement()
     total: float = 0.0

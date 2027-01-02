@@ -167,9 +167,9 @@ the one in the security credentials.
 
 | Parameter | Type | Required | Default | Description |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -543,9 +543,9 @@ the one in the security credentials.
 
 | Parameter | Type | Required | Default | Description |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -677,7 +677,9 @@ Retrieve an item book record by its ID.
 
 This endpoint retrieves the details of an item book identified by its unique ID.
 Authentication is required via token or API key. The tenant ID in the path must match
-the one in the security credentials.
+the one in the security credentials. A terminal credential reads its own
+store only: another store_code answers 403, and none means its own store (issue #334).
+A user JWT is not limited.
 
 **Path Parameters:**
 
@@ -1582,7 +1584,8 @@ Retrieve detailed information of an item book by its ID.
 
 This endpoint retrieves detailed information of an item book identified by its unique ID.
 Authentication is required via token or API key. The tenant ID in the path must match
-the one in the security credentials.
+the one in the security credentials. A terminal credential reads its own
+store only: another store_code answers 403 (issue #334). A user JWT is not limited.
 
 **Path Parameters:**
 
@@ -1661,9 +1664,9 @@ the one in the security credentials.
 
 | Parameter | Type | Required | Default | Description |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -2122,9 +2125,9 @@ the one in the security credentials.
 
 | Parameter | Type | Required | Default | Description |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -2847,7 +2850,8 @@ This endpoint returns a paginated list of all promotions for the specified tenan
 The results can be filtered by promotion type and active status.
 
 Authentication is required via token or API key. The tenant ID in the path must match
-the one in the security credentials.
+the one in the security credentials. A terminal credential lists the
+promotions for its own store or for all stores (issue #334). A user JWT is not limited.
 
 **Path Parameters:**
 
@@ -2859,11 +2863,11 @@ the one in the security credentials.
 
 | Parameter | Type | Required | Default | Description |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 20 | - |
-| `page` | integer | No | 1 | - |
+| `limit` | integer | No | 20 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
 | `promotionType` | string | No | - | - |
 | `isActive` | string | No | - | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -3055,7 +3059,9 @@ Optional filters:
 - categoryCode: Filter by category
 - promotionType: Filter by promotion type
 
-Authentication is required via token or API key.
+Authentication is required via token or API key. A terminal credential gets the
+promotions of its own store only: another storeCode answers 403, and none means
+its own store (issue #334). A user JWT is not limited.
 
 **Path Parameters:**
 
@@ -3140,7 +3146,8 @@ Retrieve a specific promotion by its code.
 This endpoint retrieves the details of a promotion identified by its unique code.
 
 Authentication is required via token or API key. The tenant ID in the path must match
-the one in the security credentials.
+the one in the security credentials. For a terminal credential, a promotion
+that is only for other stores answers 404 (issue #334). A user JWT is not limited.
 
 **Path Parameters:**
 
@@ -3392,7 +3399,9 @@ The results can be sorted and paginated as needed. This is typically used by
 administrative interfaces to view and manage all system settings.
 
 Authentication is required via token or API key. The tenant ID in the path must match
-the one in the security credentials.
+the one in the security credentials. For a terminal credential, values
+holds the values of its own store and those of no store; other stores' values are
+left out (issue #334). A user JWT gets them all.
 
 **Path Parameters:**
 
@@ -3404,9 +3413,9 @@ the one in the security credentials.
 
 | Parameter | Type | Required | Default | Description |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -3567,7 +3576,9 @@ It returns the complete setting information including default value and all spec
 values configured for different store/terminal combinations.
 
 Authentication is required via token or API key. The tenant ID in the path must match
-the one in the security credentials.
+the one in the security credentials. For a terminal credential, values
+holds the values of its own store and those of no store; other stores' values are
+left out (issue #334). A user JWT gets them all.
 
 **Path Parameters:**
 
@@ -3796,7 +3807,8 @@ This is typically used by the POS terminals to get their configuration values at
 or when refreshing settings.
 
 Authentication is required via token or API key. The tenant ID in the path must match
-the one in the security credentials.
+the one in the security credentials. A terminal credential reads its own
+store only: another store_code answers 403 (issue #334). A user JWT is not limited.
 
 **Path Parameters:**
 
@@ -3869,9 +3881,9 @@ the one in the security credentials.
 
 | Parameter | Type | Required | Default | Description |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -4022,9 +4034,9 @@ the one in the security credentials.
 
 | Parameter | Type | Required | Default | Description |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -4468,9 +4480,9 @@ the one in the security credentials.
 
 | Parameter | Type | Required | Default | Description |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 

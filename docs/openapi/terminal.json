@@ -106,7 +106,7 @@
     "/api/v1/tenants/{tenant_id}": {
       "get": {
         "summary": "Get Tenant",
-        "description": "Get tenant information\n\nThis endpoint retrieves detailed information about a specific tenant.\nThis operation can be authenticated using either:\n- OAuth2 token, or\n- Terminal ID + API key combination\n\nArgs:\n    tenant_id: ID of the tenant to retrieve\n    tenant_id_by_auth: Tenant ID extracted from authentication\n\nReturns:\n    ApiResponse containing tenant information",
+        "description": "Get tenant information\n\nThis endpoint retrieves detailed information about a specific tenant.\nThe stores it carries are limited to a terminal credential's own store (issue #334);\na user JWT gets them all.\nThis operation can be authenticated using either:\n- OAuth2 token, or\n- Terminal ID + API key combination\n\nArgs:\n    request: The incoming request, for the store its credential is bound to\n    tenant_id: ID of the tenant to retrieve\n    tenant_id_by_auth: Tenant ID extracted from authentication\n\nReturns:\n    ApiResponse containing tenant information",
         "operationId": "get_tenant_api_v1_tenants__tenant_id__get",
         "security": [
           {
@@ -592,7 +592,7 @@
       },
       "get": {
         "summary": "Get Stores",
-        "description": "Get a list of stores for a tenant\n\nThis endpoint retrieves a paginated list of stores for the specified tenant.\nThis operation can be authenticated using either:\n- OAuth2 token, or\n- Terminal ID + API key combination\n\nArgs:\n    tenant_id: ID of the tenant to get stores for\n    limit: Maximum number of results to return per page\n    page: Page number for pagination\n    sort: Sorting criteria\n    tenant_id_by_auth: Tenant ID extracted from authentication\n\nReturns:\n    ApiResponse containing list of store information",
+        "description": "Get a list of stores for a tenant\n\nThis endpoint retrieves a paginated list of stores for the specified tenant.\nA terminal credential gets its own store only (issue #334); a user JWT is not limited.\nThis operation can be authenticated using either:\n- OAuth2 token, or\n- Terminal ID + API key combination\n\nArgs:\n    request: The incoming request, for the store its credential is bound to\n    tenant_id: ID of the tenant to get stores for\n    limit: Maximum number of results to return per page\n    page: Page number for pagination\n    sort: Sorting criteria\n    tenant_id_by_auth: Tenant ID extracted from authentication\n\nReturns:\n    ApiResponse containing list of store information",
         "operationId": "get_stores_api_v1_tenants__tenant_id__stores_get",
         "security": [
           {
@@ -618,9 +618,13 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Records per page, 1 to 1000",
               "default": 100,
               "title": "Limit"
-            }
+            },
+            "description": "Records per page, 1 to 1000"
           },
           {
             "name": "page",
@@ -628,20 +632,31 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "minimum": 1,
+              "description": "Page number, from 1",
               "default": 1,
               "title": "Page"
-            }
+            },
+            "description": "Page number, from 1"
           },
           {
             "name": "sort",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "description": "?sort=field1:1,field2:-1",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: store_code, store_name, status, business_date, created_at, updated_at",
               "title": "Sort"
             },
-            "description": "?sort=field1:1,field2:-1"
+            "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: store_code, store_name, status, business_date, created_at, updated_at"
           },
           {
             "name": "terminal_id",
@@ -1236,7 +1251,7 @@
       },
       "get": {
         "summary": "Get Terminals",
-        "description": "Get a list of terminals\n\nThis endpoint retrieves a paginated list of terminals for the authenticated tenant.\nOptional filtering by store code is supported.\n\nArgs:\n    limit: Maximum number of results to return per page\n    page: Page number for pagination\n    sort: Sorting criteria\n    tenant_id: Tenant ID extracted from authentication\n    store_code: Optional filter to show only terminals from a specific store\n\nReturns:\n    ApiResponse containing list of terminal information",
+        "description": "Get a list of terminals\n\nThis endpoint retrieves a paginated list of terminals for the authenticated tenant.\nOptional filtering by store code is supported.\nA terminal credential lists its own store only: another store_code answers 403,\nand none means its own store (issue #334). A user JWT is not limited.\n\nArgs:\n    request: The incoming request, for the store its credential is bound to\n    limit: Maximum number of results to return per page\n    page: Page number for pagination\n    sort: Sorting criteria\n    tenant_id: Tenant ID extracted from authentication\n    store_code: Optional filter to show only terminals from a specific store\n\nReturns:\n    ApiResponse containing list of terminal information",
         "operationId": "get_terminals_api_v1_terminals_get",
         "security": [
           {
@@ -1253,11 +1268,13 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "description": "Limit the number of results",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Records per page, 1 to 1000",
               "default": 100,
               "title": "Limit"
             },
-            "description": "Limit the number of results"
+            "description": "Records per page, 1 to 1000"
           },
           {
             "name": "page",
@@ -1265,6 +1282,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "minimum": 1,
               "description": "Page number",
               "default": 1,
               "title": "Page"
@@ -1294,11 +1312,19 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "description": "?sort=field1:1,field2:-1",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: terminal_id, terminal_no, store_code, description, function_mode, status, business_date, open_counter, business_counter, created_at, updated_at",
               "title": "Sort"
             },
-            "description": "?sort=field1:1,field2:-1"
+            "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: terminal_id, terminal_no, store_code, description, function_mode, status, business_date, open_counter, business_counter, created_at, updated_at"
           },
           {
             "name": "terminal_id",

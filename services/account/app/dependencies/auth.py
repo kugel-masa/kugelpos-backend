@@ -148,6 +148,23 @@ async def get_user_collection(tenant_id: str) -> AsyncCollection:
     return db.get_collection(settings.DB_COLLECTION_USER_ACCOUNTS)
 
 
+def account_key(tenant_id: str, username: str) -> dict:
+    """
+    The filter for one account
+
+    A tenant has a database of its own, so the user name alone would find the
+    account too, but by reading every account: the index starts with tenant_id.
+
+    Args:
+        tenant_id: The tenant identifier
+        username: The user name
+
+    Returns:
+        dict: The MongoDB filter
+    """
+    return {"tenant_id": tenant_id, "username": username}
+
+
 async def authenticate_user(username: str, password: str, tenant_id: str):
     """
     Authenticate a user by username, password, and tenant_id
@@ -161,7 +178,7 @@ async def authenticate_user(username: str, password: str, tenant_id: str):
         UserAccountInDB or False: User object if authentication succeeds, False otherwise
     """
     users_collection = await get_user_collection(tenant_id)
-    user = await users_collection.find_one({"username": username})
+    user = await users_collection.find_one(account_key(tenant_id, username))
     if user is None:
         return False
     return_user = UserAccountInDB(**user)
@@ -184,7 +201,7 @@ async def authenticate_superuser(username: str, tenant_id: str):
         UserAccountInDB or False: User object if the user is a superuser, False otherwise
     """
     users_collection = await get_user_collection(tenant_id)
-    superuser_dict = await users_collection.find_one({"username": username})
+    superuser_dict = await users_collection.find_one(account_key(tenant_id, username))
     superuser_info = UserAccountInDB(**superuser_dict)
     if superuser_info is None:
         return False
@@ -207,7 +224,7 @@ async def get_current_user(token: str = Depends(oauth2_scheme)):
         UserAccountInDB: Current user information
 
     Raises:
-        HTTPException: If token is invalid or user not found
+        HTTPException: If token is invalid, or the user is not found or deactivated
     """
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -225,8 +242,12 @@ async def get_current_user(token: str = Depends(oauth2_scheme)):
         raise credentials_exception
 
     user_collection = await get_user_collection(tenant_id)
-    user = await user_collection.find_one({"username": username})
+    user = await user_collection.find_one(account_key(tenant_id, username))
     if user is None:
+        raise credentials_exception
+    # A token issued before the account was deactivated is still signed and
+    # unexpired (issue #356)
+    if user.get("is_active") is False:
         raise credentials_exception
     user.pop("is_superuser")
     return UserAccountInDB(**user, is_superuser=is_superuser)

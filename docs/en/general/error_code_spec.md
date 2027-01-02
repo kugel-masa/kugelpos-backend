@@ -81,6 +81,15 @@ A record that does not exist answers 404 with `100001`.
 |------|---------|------|-----------------|------------------|
 | 408001 | account | 409 | This user name is already taken | このユーザー名はすでに使われています |
 
+#### Account management (#356)
+
+| Code | Service | HTTP | English Message | Japanese Message |
+|------|---------|------|-----------------|------------------|
+| 408101 | account | 404 | The account was not found | アカウントが見つかりません |
+| 408102 | account | 409 | The last active superuser cannot be deactivated | 最後の有効なスーパーユーザーは停止できません |
+| 408103 | account | 400 | The current password is incorrect | 現在のパスワードが正しくありません |
+| 408104 | account | 400 | Change your own password by giving the current one | 自分のパスワードは、現在のパスワードを入力して変更してください |
+
 ### Database/Repository Errors (50XXXX)
 
 | Code | English Message | Japanese Message | Usage |

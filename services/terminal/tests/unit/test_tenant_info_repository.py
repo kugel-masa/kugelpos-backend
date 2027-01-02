@@ -166,7 +166,8 @@ class TestTenantInfoRepository:
         doc = _tenant_info_doc(stores=[s1, s2])
         with patch.object(repo, "get_one_async", new_callable=AsyncMock, return_value=doc):
             result = await repo.get_stores_async(limit=10, page=1, sort=[])
-            assert len(result) == 2
+            assert len(result.data) == 2
+            assert result.metadata.total == 2
 
     @pytest.mark.asyncio
     async def test_get_stores_sorted_asc(self):
@@ -176,8 +177,8 @@ class TestTenantInfoRepository:
         doc = _tenant_info_doc(stores=[s1, s2])
         with patch.object(repo, "get_one_async", new_callable=AsyncMock, return_value=doc):
             result = await repo.get_stores_async(limit=10, page=1, sort=[("store_name", 1)])
-            assert result[0].store_name == "A Store"
-            assert result[1].store_name == "B Store"
+            assert result.data[0].store_name == "A Store"
+            assert result.data[1].store_name == "B Store"
 
     @pytest.mark.asyncio
     async def test_get_stores_sorted_desc(self):
@@ -187,8 +188,41 @@ class TestTenantInfoRepository:
         doc = _tenant_info_doc(stores=[s1, s2])
         with patch.object(repo, "get_one_async", new_callable=AsyncMock, return_value=doc):
             result = await repo.get_stores_async(limit=10, page=1, sort=[("store_name", -1)])
-            assert result[0].store_name == "B Store"
-            assert result[1].store_name == "A Store"
+            assert result.data[0].store_name == "B Store"
+            assert result.data[1].store_name == "A Store"
+
+    @pytest.mark.asyncio
+    async def test_get_stores_page_by_page(self):
+        """limit and page were accepted and ignored (issue #305)."""
+        repo = self._make_repo("T1")
+        doc = _tenant_info_doc(stores=[_store_info(store_code=f"S{i}", store_name=None) for i in range(5)])
+        with patch.object(repo, "get_one_async", new_callable=AsyncMock, return_value=doc):
+            pages = [
+                await repo.get_stores_async(limit=2, page=page, sort=[("store_name", 1), ("store_code", -1)])
+                for page in (1, 2, 3, 4)
+            ]
+        assert [[s.store_code for s in page.data] for page in pages] == [["S4", "S3"], ["S2", "S1"], ["S0"], []]
+        assert {page.metadata.total for page in pages} == {5}
+        assert pages[1].metadata.sort == "store_name:1, store_code:-1"
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("store_code, expected", [("S2", ["S2"]), ("S9", []), (None, ["S1", "S2"])])
+    async def test_get_stores_of_one_store(self, store_code, expected):
+        repo = self._make_repo("T1")
+        doc = _tenant_info_doc(stores=[_store_info(store_code="S1"), _store_info(store_code="S2")])
+        with patch.object(repo, "get_one_async", new_callable=AsyncMock, return_value=doc):
+            result = await repo.get_stores_async(limit=10, page=1, sort=[], store_code=store_code)
+        assert [store.store_code for store in result.data] == expected
+        assert result.metadata.total == len(expected)
+
+    @pytest.mark.asyncio
+    async def test_the_store_is_picked_before_the_page_is_cut(self):
+        """A register's own store is on page 1, wherever it stands in the tenant's list."""
+        repo = self._make_repo("T1")
+        doc = _tenant_info_doc(stores=[_store_info(store_code=f"S{i}") for i in range(5)])
+        with patch.object(repo, "get_one_async", new_callable=AsyncMock, return_value=doc):
+            result = await repo.get_stores_async(limit=2, page=1, sort=[("store_code", 1)], store_code="S4")
+        assert [store.store_code for store in result.data] == ["S4"]
 
     @pytest.mark.asyncio
     async def test_get_stores_tenant_not_found(self):

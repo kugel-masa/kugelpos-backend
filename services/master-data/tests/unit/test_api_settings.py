@@ -2,7 +2,7 @@
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 from httpx import AsyncClient, ASGITransport
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from datetime import datetime
 
 from kugel_common.exceptions import DocumentAlreadyExistsException, DocumentNotFoundException
@@ -10,17 +10,23 @@ from kugel_common.exceptions import register_exception_handlers
 from kugel_common.security import get_tenant_id_with_security_by_query_optional, get_tenant_id_refusing_terminal
 
 from app.api.v1.settings_master import router as settings_router
-from app.dependencies.common import parse_sort
+from app.api.v1.settings_master import parse_sort
 
 TENANT_ID = "test_tenant"
 NOW = datetime(2025, 1, 1, 12, 0, 0)
+
+
+def _as_user(request: Request) -> str:
+    """Stands in for the auth dependency as a user JWT, which no store limits (issue #334)."""
+    request.state.store_caller = None
+    return TENANT_ID
 
 
 def make_app():
     app = FastAPI()
     app.include_router(settings_router, prefix="/api/v1")
     register_exception_handlers(app)
-    app.dependency_overrides[get_tenant_id_with_security_by_query_optional] = lambda: TENANT_ID
+    app.dependency_overrides[get_tenant_id_with_security_by_query_optional] = _as_user
     app.dependency_overrides[get_tenant_id_refusing_terminal] = lambda: TENANT_ID
     app.dependency_overrides[parse_sort] = lambda: [("name", 1)]
     return app

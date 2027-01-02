@@ -369,9 +369,9 @@ async def test_notify_delivery_status_error():
 
 def test_parse_sort_default():
     result = parse_sort(sort=None)
-    assert result == [("transaction_no", -1)]
+    assert result == [("transaction_no", -1), ("_id", 1)]
 
 
 def test_parse_sort_custom():
-    result = parse_sort(sort="field1:1,field2:-1")
-    assert result == [("field1", 1), ("field2", -1)]
+    result = parse_sort(sort="business_date:1,transaction_no:-1")
+    assert result == [("business_date", 1), ("transaction_no", -1), ("_id", 1)]

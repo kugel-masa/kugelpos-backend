@@ -281,7 +281,7 @@ class TerminalClosePreviewResponse(BaseSchemmaModel):
     """What closing now would settle, from report; nothing is stored (#343)."""
 
     expected_cash_total: Optional[float] = None
-    expected_cash: Optional[dict] = None  # {cashSales, cashIn, cashOut, total}
+    expected_cash: Optional[dict] = None  # {cashSales, nonCashChange, cashIn, cashOut, total}
     included_count: Optional[int] = None
     missing_count: Optional[int] = None
     missing_ranges: Optional[list[dict]] = None  # [{first, last}]

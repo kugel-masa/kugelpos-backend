@@ -12,7 +12,7 @@ from kugel_common.schemas.pagination import PaginatedResult
 from kugel_common.schemas.base_schemas import Metadata
 
 from app.api.v1.category_master import router as category_router
-from app.dependencies.common import parse_sort
+from app.api.v1.category_master import parse_sort
 
 TENANT_ID = "test_tenant"
 NOW = datetime(2025, 1, 1, 12, 0, 0)

@@ -1,5 +1,6 @@
 # Copyright 2025 masa@kugel  # # Licensed under the Apache License, Version 2.0 (the "License");  # you may not use this file except in compliance with the License.  # You may obtain a copy of the License at  # #     http://www.apache.org/licenses/LICENSE-2.0  # # Unless required by applicable law or agreed to in writing, software  # distributed under the License is distributed on an "AS IS" BASIS,  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  # See the License for the specific language governing permissions and  # limitations under the License.
 from datetime import datetime
+from typing import Optional
 from pymongo.asynchronous.database import AsyncDatabase
 from app.models.documents.promotion_master_document import PromotionMasterDocument
 from kugel_common.models.repositories.abstract_repository import AbstractRepository
@@ -58,18 +59,20 @@ class PromotionMasterRepository(AbstractRepository[PromotionMasterDocument]):
             raise Exception("Failed to create promotion")
 
     async def get_promotion_by_code_async(
-        self, promotion_code: str, include_deleted: bool = False
+        self, promotion_code: str, include_deleted: bool = False, store_code: Optional[str] = None
     ) -> PromotionMasterDocument:
         """
         Retrieve a promotion by its unique code.
 
         Args:
             promotion_code: Unique identifier for the promotion
+            store_code: Matches the promotion only if it is for this store or for all stores
 
         Returns:
             The matching promotion document, or None if not found
         """
-        return await self.get_one_async(alive(self.__make_query_filter(promotion_code), include_deleted))
+        query_filter = {**self.__make_query_filter(promotion_code), **self.__for_store(store_code)}
+        return await self.get_one_async(alive(query_filter, include_deleted))
 
     async def get_promotions_by_filter_async(
         self,
@@ -109,6 +112,7 @@ class PromotionMasterRepository(AbstractRepository[PromotionMasterDocument]):
         page: int,
         sort: list[tuple[str, int]],
         include_deleted: bool = False,
+        store_code: Optional[str] = None,
     ) -> PaginatedResult[PromotionMasterDocument]:
         """
         Retrieve promotions matching the specified filter with pagination metadata.
@@ -121,12 +125,15 @@ class PromotionMasterRepository(AbstractRepository[PromotionMasterDocument]):
             limit: Maximum number of promotions to return per page
             page: Page number (1-based) to retrieve
             sort: List of tuples containing field name and sort direction
+            store_code: Limits the result to promotions for this store or for all stores
 
         Returns:
             PaginatedResult containing promotion documents and metadata
         """
         # Live only unless asked; a document without the field is live (issue #324)
-        query_filter = alive({**query_filter, "tenant_id": self.tenant_id}, include_deleted)
+        query_filter = alive(
+            {**query_filter, **self.__for_store(store_code), "tenant_id": self.tenant_id}, include_deleted
+        )
         logger.debug(
             f"query_filter: {query_filter} limit: {limit} page: {page} sort: {sort}"
         )
@@ -196,7 +203,7 @@ class PromotionMasterRepository(AbstractRepository[PromotionMasterDocument]):
 
         This method returns promotions that either:
         - Have the store_code in target_store_codes, OR
-        - Have an empty target_store_codes list (applies to all stores)
+        - Have no target stores: an empty, null or missing list (applies to all stores)
 
         Args:
             store_code: The store code to filter by
@@ -214,10 +221,7 @@ class PromotionMasterRepository(AbstractRepository[PromotionMasterDocument]):
             **NOT_DELETED,
             "start_datetime": {"$lte": current_time},
             "end_datetime": {"$gte": current_time},
-            "$or": [
-                {"detail.target_store_codes": {"$size": 0}},
-                {"detail.target_store_codes": store_code},
-            ],
+            **self.__for_store(store_code),
         }
         return await self.get_list_async(query_filter)
 
@@ -268,6 +272,22 @@ class PromotionMasterRepository(AbstractRepository[PromotionMasterDocument]):
         document.created_at = get_app_time()
         document.is_deleted = False
         return await restore_async(self, self.__make_query_filter(document.promotion_code), document)
+
+    @staticmethod
+    def __for_store(store_code: Optional[str]) -> dict:
+        """
+        The condition for promotions a store may see (issue #334); none when store_code is None.
+
+        A promotion without target stores (an empty, null or missing list) is for all stores.
+        """
+        if store_code is None:
+            return {}
+        return {
+            "$or": [
+                {"detail.target_store_codes": {"$size": 0}},
+                {"detail.target_store_codes": {"$in": [None, store_code]}},
+            ]
+        }
 
     def __make_query_filter(self, promotion_code: str) -> dict:
         """

@@ -47,7 +47,8 @@ def verify_token(token: str):
         token: JWT token string to be verified
         
     Returns:
-        Dictionary containing username, tenant_id, is_superuser, and is_service_account extracted from the token
+        Dictionary containing username, tenant_id, is_superuser, is_service_account, service and exp
+        (None when the token has no expiry) extracted from the token
         
     Raises:
         HTTPException: If the token is invalid or cannot be properly decoded
@@ -81,7 +82,8 @@ def verify_token(token: str):
         "tenant_id": tenant_id, 
         "is_superuser": is_superuser,
         "is_service_account": is_service_account,
-        "service": service
+        "service": service,
+        "exp": payload.get("exp"),
     }
 
 def verify_tenant_id(tenant_id: str, tenant_id_in_token: str, logger: Logger) -> None:
@@ -312,6 +314,18 @@ def verify_path_binding(
         _refuse_path_binding(credential, "terminal_no", terminal_no, target_terminal_no)
 
 
+class _TerminalCaller(NamedTuple):
+    """The terminal credential a request carries, kept on request.state for bind_store_filter."""
+    store_code: Optional[str]
+    credential: str
+
+
+def _record_store_caller(request: Optional[Request], caller: Optional[_TerminalCaller]) -> None:
+    """Notes whose credential the request carries; None for a user or service JWT."""
+    if request is not None:
+        request.state.store_caller = caller
+
+
 def _refuse_path_binding(credential: str, field: str, own: object, target: object) -> None:
     audit_logger.warning(
         "Terminal credential used against another %s (credential=%s, own=%s, target=%s)",
@@ -324,6 +338,37 @@ def _refuse_path_binding(credential: str, field: str, own: object, target: objec
         status_code=status.HTTP_403_FORBIDDEN,
         detail=f"Terminal credential does not match the requested {field}",
     )
+
+
+def bind_store_filter(request: Request, store_code: Optional[str]) -> Optional[str]:
+    """
+    Limit a list that takes its store as a query filter, or takes none, to a terminal's own store (issue #334).
+
+    verify_path_binding sees only the store in the path. An endpoint without one
+    calls this with the filter it was given and lists by the value returned.
+    Call it behind one of the get_tenant_id_with_security dependencies, which
+    record on the request whose credential it carries.
+
+    Args:
+        request: The incoming request, already authenticated
+        store_code: The store the caller asked for; None when it named none
+
+    Returns:
+        The terminal's own store for a terminal credential; store_code unchanged
+        for a user or service JWT, which is not bound to a store
+
+    Raises:
+        HTTPException: 403 when a terminal names another store, or its credential names none
+    """
+    # No default on purpose: a request nobody authenticated must fail here, not
+    # be taken for a user's and listed without a limit.
+    caller = request.state.store_caller
+    if caller is None:
+        return store_code
+    own = caller.store_code
+    if not isinstance(own, str) or not own or (store_code is not None and store_code != own):
+        _refuse_path_binding(caller.credential, "store_code", own, store_code)
+    return own
 
 
 def terminal_claims_to_terminal_info(claims: dict) -> TerminalInfoDocument:
@@ -581,11 +626,13 @@ async def __get_tenant_id(
                 method,
                 "terminal_jwt",
             )
+            _record_store_caller(request, _TerminalCaller(terminal_claims.get("store_code"), "terminal_jwt"))
             return terminal_claims.get("tenant_id")
 
         # Priority 2: Try user JWT (existing OAuth2 flow)
         logger.debug("Token provided, trying user JWT")
         user_dict = await get_current_user(token)
+        _record_store_caller(request, None)
         return user_dict.get("tenant_id")
 
     # Priority 3: API key authentication (legacy flow)
@@ -593,6 +640,7 @@ async def __get_tenant_id(
         logger.debug(f"Terminal_id: {terminal_id}, and API-KEY provided")
         terminal_info = await get_terminal_info(terminal_id, api_key, is_terminal_service)
         verify_path_binding(terminal_info.store_code, terminal_info.terminal_no, path_params, method, "api_key")
+        _record_store_caller(request, _TerminalCaller(terminal_info.store_code, "api_key"))
         return terminal_info.tenant_id
 
     message = "Unauthorized access : No token or API-KEY provided"

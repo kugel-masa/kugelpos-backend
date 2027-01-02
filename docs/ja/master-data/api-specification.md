@@ -156,9 +156,9 @@ Get Categoriesの情報を取得します。
 
 | パラメータ | 型 | 必須 | デフォルト | 説明 |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -495,9 +495,9 @@ Delete Categoryを削除します。対象をシステムから削除します�
 
 | パラメータ | 型 | 必須 | デフォルト | 説明 |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -621,7 +621,7 @@ Delete Categoryを削除します。対象をシステムから削除します�
 
 **GET** `/api/v1/tenants/{tenant_id}/item_books/{item_book_id}`
 
-商品ブックを取得します。商品ブックの情報を返します。
+商品ブックを取得します。商品ブックの情報を返します。端末の認証情報（端末JWT、APIキー）で呼ぶと、ほかの店舗の store_code を指定したときは403です。省くと自分の店舗になります（issue #334）。ユーザーJWTは制限しません。
 
 **パスパラメータ:**
 
@@ -1478,7 +1478,7 @@ Delete Button From Tab In Category In Item Bookを削除します。対象をシ
 
 **GET** `/api/v1/tenants/{tenant_id}/item_books/{item_book_id}/detail`
 
-商品ブックを取得します。商品ブックの情報を返します。
+商品ブックを取得します。商品ブックの情報を返します。端末の認証情報（端末JWT、APIキー）で呼ぶと、自分の店舗の価格だけを読めます。ほかの店舗の store_code を指定すると403です（issue #334）。ユーザーJWTは制限しません。
 
 **パスパラメータ:**
 
@@ -1557,9 +1557,9 @@ the one in the security credentials.
 
 | パラメータ | 型 | 必須 | デフォルト | 説明 |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -1984,9 +1984,9 @@ Delete Item Master Asyncを削除します。対象をシステムから削除�
 
 | パラメータ | 型 | 必須 | デフォルト | 説明 |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -2674,7 +2674,8 @@ This endpoint returns a paginated list of all promotions for the specified tenan
 The results can be filtered by promotion type and active status.
 
 Authentication is required via token or API key. The tenant ID in the path must match
-the one in the security credentials.
+the one in the security credentials. A terminal credential lists the
+promotions for its own store or for all stores (issue #334). A user JWT is not limited.
 
 **パスパラメータ:**
 
@@ -2686,11 +2687,11 @@ the one in the security credentials.
 
 | パラメータ | 型 | 必須 | デフォルト | 説明 |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 20 | - |
-| `page` | integer | No | 1 | - |
+| `limit` | integer | No | 20 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
 | `promotionType` | string | No | - | - |
 | `isActive` | string | No | - | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -2882,7 +2883,9 @@ Optional filters:
 - categoryCode: Filter by category
 - promotionType: Filter by promotion type
 
-Authentication is required via token or API key.
+Authentication is required via token or API key. A terminal credential gets the
+promotions of its own store only: another storeCode answers 403, and none means
+its own store (issue #334). A user JWT is not limited.
 
 **パスパラメータ:**
 
@@ -2967,7 +2970,8 @@ Retrieve a specific promotion by its code.
 This endpoint retrieves the details of a promotion identified by its unique code.
 
 Authentication is required via token or API key. The tenant ID in the path must match
-the one in the security credentials.
+the one in the security credentials. For a terminal credential, a promotion
+that is only for other stores answers 404 (issue #334). A user JWT is not limited.
 
 **パスパラメータ:**
 
@@ -3212,7 +3216,7 @@ the one in the security credentials.
 
 **GET** `/api/v1/tenants/{tenant_id}/settings`
 
-設定を取得します。設定の値と構成を返します。
+設定を取得します。設定の値と構成を返します。端末の認証情報（端末JWT、APIキー）で呼ぶと、values には自分の店舗の値と店舗を指定していない値だけが入り、ほかの店舗の値は省きます（issue #334）。ユーザーJWTは制限しません。
 
 **パスパラメータ:**
 
@@ -3224,9 +3228,9 @@ the one in the security credentials.
 
 | パラメータ | 型 | 必須 | デフォルト | 説明 |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -3370,7 +3374,7 @@ the one in the security credentials.
 
 **GET** `/api/v1/tenants/{tenant_id}/settings/{name}`
 
-設定を取得します。設定の値と構成を返します。
+設定を取得します。設定の値と構成を返します。端末の認証情報（端末JWT、APIキー）で呼ぶと、values には自分の店舗の値と店舗を指定していない値だけが入り、ほかの店舗の値は省きます（issue #334）。ユーザーJWTは制限しません。
 
 **パスパラメータ:**
 
@@ -3575,7 +3579,7 @@ Delete Settings Master Asyncを削除します。対象をシステムから削�
 
 **GET** `/api/v1/tenants/{tenant_id}/settings/{name}/value`
 
-設定を取得します。設定の値と構成を返します。
+設定を取得します。設定の値と構成を返します。端末の認証情報（端末JWT、APIキー）で呼ぶと、自分の店舗の値だけを読めます。ほかの店舗の store_code を指定すると403です（issue #334）。ユーザーJWTは制限しません。
 
 **パスパラメータ:**
 
@@ -3641,9 +3645,9 @@ Delete Settings Master Asyncを削除します。対象をシステムから削�
 
 | パラメータ | 型 | 必須 | デフォルト | 説明 |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -3780,9 +3784,9 @@ Delete Settings Master Asyncを削除します。対象をシステムから削�
 
 | パラメータ | 型 | 必須 | デフォルト | 説明 |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 
@@ -4179,9 +4183,9 @@ Delete Item Store Master Asyncを削除します。対象をシステムから�
 
 | パラメータ | 型 | 必須 | デフォルト | 説明 |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | terminal_id should be provided by query  |
 | `is_terminal_service` | string | No | False | - |
 

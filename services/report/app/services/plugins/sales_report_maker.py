@@ -16,7 +16,7 @@ from app.models.documents.open_close_log import OpenCloseLog
 from app.enums.transaction_type import TransactionType
 from app.services.report_plugin_interface import IReportPlugin
 from app.services.plugins.sales_report_receipt_data import SalesReportReceiptData
-from app.services.expected_cash import cash_difference, cash_sales_of, expected_cash, summarize_cash_logs
+from app.services.expected_cash import CASH_PAYMENT_CODE, cash_difference, cash_sales_of, expected_cash, summarize_cash_logs
 from app.utils.payment_variant_breakdown import add_payment_with_variant, sort_variant_breakdown
 from app.services.plugins.report_scope import (
     cash_scope_of,
@@ -236,7 +236,9 @@ class SalesReportMaker(IReportPlugin):
             returns=returns,
             taxes=self._make_taxes(summarized_tran_result),
             payments=self._make_payments(summarized_tran_result),
-            cash=self._make_cash(cash_summary, open_close_summary, cash_payments),
+            cash=self._make_cash(
+                cash_summary, open_close_summary, cash_payments, summarized_tran_result["non_cash_change"]
+            ),
             generate_date_time=get_app_time_str(),
             staff=None,  # HACK: Staff information is not included in data model
         )
@@ -427,7 +429,44 @@ class SalesReportMaker(IReportPlugin):
         }
 
     @staticmethod
-    def _transaction_payments() -> dict[str, Any]:
+    def _non_cash_change(payment: str) -> dict[str, Any]:
+        """
+        The change a payment line other than cash gave (#358)
+
+        A deposit above the amount is change only when the transaction gave change:
+        a method that gives none keeps the excess on the line as deposit. The line
+        that covers the balance is the last, so no transaction has both.
+
+        Args:
+            payment: The payment line, as an aggregation variable
+
+        Returns:
+            Aggregation expression: deposit minus amount, or 0
+        """
+        return {
+            "$cond": [
+                {
+                    "$and": [
+                        {"$ne": [f"{payment}.payment_code", CASH_PAYMENT_CODE]},
+                        {"$gt": [{"$ifNull": ["$sales.change_amount", 0]}, 0]},
+                    ]
+                },
+                {
+                    "$max": [
+                        0,
+                        {
+                            "$subtract": [
+                                {"$ifNull": [f"{payment}.deposit_amount", 0]},
+                                {"$ifNull": [f"{payment}.amount", 0]},
+                            ]
+                        },
+                    ]
+                },
+                0,
+            ]
+        }
+
+    def _transaction_payments(self) -> dict[str, Any]:
         """
         A transaction's payment lines, each once
 
@@ -446,6 +485,7 @@ class SalesReportMaker(IReportPlugin):
                                     "payment_no": "$$payment.payment_no",
                                     "payment_code": "$$payment.payment_code",
                                     "amount": "$$payment.amount",
+                                    "non_cash_change": self._non_cash_change("$$payment"),
                                     "description": "$$payment.description",
                                     # Issue #311: the variant, the method's name at the time of the
                                     # sale, and when, so the newest name in the period is chosen
@@ -758,6 +798,7 @@ class SalesReportMaker(IReportPlugin):
                         "variant_code": "$payments.variant_code",
                     },
                     "amount": {"$sum": "$payments.amount"},
+                    "non_cash_change": {"$sum": "$payments.non_cash_change"},
                     "count": {"$sum": 1},
                     "variant_name": {"$first": "$payments.description"},
                     "description": {"$first": {"$ifNull": ["$payments.builtin_description", "$payments.description"]}},
@@ -775,6 +816,7 @@ class SalesReportMaker(IReportPlugin):
                             "variant_name": "$variant_name",
                             "latest_date_time": "$latest_date_time",
                             "amount": "$amount",
+                            "non_cash_change": "$non_cash_change",
                             "count": "$count",
                         }
                     },
@@ -825,6 +867,7 @@ class SalesReportMaker(IReportPlugin):
             "total_tax_amount": 0,
             "total_quantity": 0,
             "total_change_amount": 0,
+            "non_cash_change": 0,
             "total_discount_amount": 0,
             "total_transaction_count": 0,
             "total_line_items_discount_amount": 0,
@@ -896,6 +939,7 @@ class SalesReportMaker(IReportPlugin):
                 if payment_code is None:
                     continue
                 add_payment_with_variant(total["payments"], payment, factor)
+                total["non_cash_change"] += payment.get("non_cash_change", 0) * factor
             logger.debug(f"Summarize sales report: total -> {total}")
         return total
 
@@ -1171,7 +1215,11 @@ class SalesReportMaker(IReportPlugin):
         return return_list
 
     def _make_cash(
-        self, cash_summary: dict[str, Any], open_close_summary: dict[str, Any], payment_summary: dict[str, Any]
+        self,
+        cash_summary: dict[str, Any],
+        open_close_summary: dict[str, Any],
+        payment_summary: dict[str, Any],
+        non_cash_change: float = 0.0,
     ) -> dict[str, Any]:
         """
         Create cash information
@@ -1180,17 +1228,19 @@ class SalesReportMaker(IReportPlugin):
             cash_summary: Aggregated results of cash in/out logs
             open_close_summary: Aggregated results of open/close logs
             payment_summary: Aggregated results of payment methods
+            non_cash_change: Net change given by payment methods other than cash
 
         Returns:
             Cash information
         """
 
         # The one formula, shared with the settlement record (#343).
-        expected = expected_cash(payment_summary["cash"], cash_summary)
+        expected = expected_cash(payment_summary["cash"], cash_summary, non_cash_change)
         physical_amount = open_close_summary["physical_amount"]
 
         return {
             "logical_amount": expected["total"],
+            "non_cash_change": non_cash_change,
             "physical_amount": physical_amount,
             "difference_amount": cash_difference(physical_amount, expected["total"]),
             "cash_in": expected["cash_in"],

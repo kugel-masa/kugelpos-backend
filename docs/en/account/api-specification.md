@@ -75,7 +75,113 @@ Health check endpoint for monitoring service health.
 
 ### Account
 
-### 3. Register Super User
+### 3. List Accounts
+
+**GET** `/api/v1/accounts`
+
+List the accounts of the caller's tenant, in order of user name
+
+Only a superuser may call it. Deactivated accounts are included, and no
+password or hash is returned.
+
+**Query Parameters:**
+
+| Parameter | Type | Required | Default | Description |
+|------------|------|------|------------|------|
+| `limit` | integer | No | 100 | Number of accounts per page |
+| `page` | integer | No | 1 | Page number, from 1 |
+
+**Response:**
+
+**data Field:** `array[AccountSummary]`
+
+| Field | Type | Required | Description |
+|------------|------|------|------|
+| `username` | string | Yes | - |
+| `isSuperuser` | boolean | Yes | - |
+| `isActive` | boolean | Yes | - |
+| `createdAt` | string | Yes | - |
+| `lastLogin` | string | No | - |
+
+**Response Example:**
+```json
+{
+  "success": true,
+  "code": 200,
+  "message": "string",
+  "userError": {
+    "code": "string",
+    "message": "string"
+  },
+  "data": [
+    {
+      "username": "string",
+      "isSuperuser": true,
+      "isActive": true,
+      "createdAt": "2025-01-01T00:00:00Z",
+      "lastLogin": "2025-01-01T00:00:00Z"
+    }
+  ],
+  "metadata": {
+    "total": 0,
+    "page": 0,
+    "limit": 0,
+    "sort": "string",
+    "filter": {}
+  },
+  "operation": "string"
+}
+```
+
+### 4. Change Own Password
+
+**PUT** `/api/v1/accounts/password`
+
+Change the caller's own password
+
+The current password is required; a wrong one is refused with 400 and error
+code 408103. Tokens issued before the change stay valid until they expire.
+
+**Request Body:**
+
+| Field | Type | Required | Description |
+|------------|------|------|------|
+| `currentPassword` | string | Yes | - |
+| `newPassword` | string | Yes | - |
+
+**Request Example:**
+```json
+{
+  "currentPassword": "string",
+  "newPassword": "string"
+}
+```
+
+**Response:**
+
+**Response Example:**
+```json
+{
+  "success": true,
+  "code": 200,
+  "message": "string",
+  "userError": {
+    "code": "string",
+    "message": "string"
+  },
+  "data": null,
+  "metadata": {
+    "total": 0,
+    "page": 0,
+    "limit": 0,
+    "sort": "string",
+    "filter": {}
+  },
+  "operation": "string"
+}
+```
+
+### 5. Register Super User
 
 **POST** `/api/v1/accounts/register`
 
@@ -151,7 +257,7 @@ A user name the tenant already has is refused with 409 and error code 408001.
 }
 ```
 
-### 4. Register User By Superuser
+### 6. Register User By Superuser
 
 **POST** `/api/v1/accounts/register/user`
 
@@ -224,7 +330,7 @@ A user name the tenant already has is refused with 409 and error code 408001.
 }
 ```
 
-### 5. Login For Access Token
+### 7. Login For Access Token
 
 **POST** `/api/v1/accounts/token`
 
@@ -239,6 +345,132 @@ The client_id field in the form is used as the tenant_id for multi-tenant suppor
 {
   "access_token": "string",
   "token_type": "string"
+}
+```
+
+### 8. Reset Password
+
+**PUT** `/api/v1/accounts/{username}/password`
+
+Set the password of another account of the caller's tenant
+
+Only a superuser may call it. The caller's own account is refused with 400
+and error code 408104: their own password is changed with the current one. An
+unknown user name is refused with 404 and 408101. Tokens issued before the
+reset stay valid until they expire.
+
+**Path Parameters:**
+
+| Parameter | Type | Required | Description |
+|------------|------|------|------|
+| `username` | string | Yes | User name of the account |
+
+**Request Body:**
+
+| Field | Type | Required | Description |
+|------------|------|------|------|
+| `newPassword` | string | Yes | - |
+
+**Request Example:**
+```json
+{
+  "newPassword": "string"
+}
+```
+
+**Response:**
+
+**Response Example:**
+```json
+{
+  "success": true,
+  "code": 200,
+  "message": "string",
+  "userError": {
+    "code": "string",
+    "message": "string"
+  },
+  "data": null,
+  "metadata": {
+    "total": 0,
+    "page": 0,
+    "limit": 0,
+    "sort": "string",
+    "filter": {}
+  },
+  "operation": "string"
+}
+```
+
+### 9. Update Account Status
+
+**PATCH** `/api/v1/accounts/{username}/status`
+
+Deactivate or reactivate an account of the caller's tenant
+
+Only a superuser may call it. A deactivated account cannot sign in, and this
+service refuses the tokens it already holds. The other services check only a
+token's signature and expiry, so they accept one until it expires.
+
+The tenant's last active superuser is refused with 409 and error code 408102,
+an unknown user name with 404 and 408101.
+
+**Path Parameters:**
+
+| Parameter | Type | Required | Description |
+|------------|------|------|------|
+| `username` | string | Yes | User name of the account |
+
+**Request Body:**
+
+| Field | Type | Required | Description |
+|------------|------|------|------|
+| `isActive` | boolean | Yes | - |
+
+**Request Example:**
+```json
+{
+  "isActive": true
+}
+```
+
+**Response:**
+
+**data Field:** `AccountSummary`
+
+| Field | Type | Required | Description |
+|------------|------|------|------|
+| `username` | string | Yes | - |
+| `isSuperuser` | boolean | Yes | - |
+| `isActive` | boolean | Yes | - |
+| `createdAt` | string | Yes | - |
+| `lastLogin` | string | No | - |
+
+**Response Example:**
+```json
+{
+  "success": true,
+  "code": 200,
+  "message": "string",
+  "userError": {
+    "code": "string",
+    "message": "string"
+  },
+  "data": {
+    "username": "string",
+    "isSuperuser": true,
+    "isActive": true,
+    "createdAt": "2025-01-01T00:00:00Z",
+    "lastLogin": "2025-01-01T00:00:00Z"
+  },
+  "metadata": {
+    "total": 0,
+    "page": 0,
+    "limit": 0,
+    "sort": "string",
+    "filter": {}
+  },
+  "operation": "string"
 }
 ```
 

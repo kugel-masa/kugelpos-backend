@@ -159,7 +159,7 @@
 
 **GET** `/api/v1/tenants/{tenant_id}`
 
-テナント情報を取得します。テナントの設定を返します。
+テナント情報を取得します。テナントの設定を返します。端末の認証情報（端末JWT、APIキー）で呼ぶと、返事の stores は自分の店舗だけになります（issue #334）。
 
 **パスパラメータ:**
 
@@ -364,7 +364,7 @@ Delete Tenantを削除します。対象をシステムから削除します。
 
 **GET** `/api/v1/tenants/{tenant_id}/stores`
 
-店舗情報を取得します。店舗の詳細と設定を返します。
+店舗情報を取得します。店舗の詳細と設定を返します。端末の認証情報（端末JWT、APIキー）で呼ぶと、自分の店舗だけを返します（issue #334）。ユーザーJWTは制限しません。
 
 **パスパラメータ:**
 
@@ -376,9 +376,9 @@ Delete Tenantを削除します。対象をシステムから削除します。
 
 | パラメータ | 型 | 必須 | デフォルト | 説明 |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | - |
 
 **レスポンス:**
@@ -716,16 +716,16 @@ Delete Storeを削除します。対象をシステムから削除します。
 
 **GET** `/api/v1/terminals`
 
-端末情報を取得します。端末の詳細と現在の状態を返します。
+端末情報を取得します。端末の詳細と現在の状態を返します。端末の認証情報（端末JWT、APIキー）で呼ぶと、自分の店舗の端末だけを返します。ほかの店舗の store_code を指定すると403です（issue #334）。ユーザーJWTは制限しません。
 
 **クエリパラメータ:**
 
 | パラメータ | 型 | 必須 | デフォルト | 説明 |
 |------------|------|------|------------|------|
-| `limit` | integer | No | 100 | Limit the number of results |
-| `page` | integer | No | 1 | Page number |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
 | `store_code` | string | No | - | Filter by store code |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | - |
 
 **レスポンス:**

@@ -131,6 +131,7 @@ class SchemasTransformer:
             # Transform cash balance information
             cash=CashBalanceReportTemplate(
                 logical_amount=report_doc.cash.logical_amount,
+                non_cash_change=report_doc.cash.non_cash_change,
                 physical_amount=report_doc.cash.physical_amount,
                 difference_amount=report_doc.cash.difference_amount,
                 # Transform cash-in operations data
