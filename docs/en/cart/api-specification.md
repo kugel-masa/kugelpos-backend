@@ -350,6 +350,7 @@ it for receipt generation and storage.
 | `cartStatus` | string | Yes | - |
 | `subtotalAmount` | number | Yes | - |
 | `balanceAmount` | number | Yes | - |
+| `promotionFailures` | array[BasePromotionFailure] | No | - |
 | `signedSnapshot` | SnapshotEnvelope | No | - |
 
 **Response Example:**
@@ -450,6 +451,7 @@ Marks the cart as cancelled, preventing further modifications or processing.
 | `cartStatus` | string | Yes | - |
 | `subtotalAmount` | number | Yes | - |
 | `balanceAmount` | number | Yes | - |
+| `promotionFailures` | array[BasePromotionFailure] | No | - |
 | `signedSnapshot` | SnapshotEnvelope | No | - |
 
 **Response Example:**
@@ -552,6 +554,7 @@ Applies one or more discounts at the cart level, affecting the total price.
 | `cartStatus` | string | Yes | - |
 | `subtotalAmount` | number | Yes | - |
 | `balanceAmount` | number | Yes | - |
+| `promotionFailures` | array[BasePromotionFailure] | No | - |
 | `signedSnapshot` | SnapshotEnvelope | No | - |
 
 **Response Example:**
@@ -654,6 +657,7 @@ Adds one or more items to the specified cart.
 | `cartStatus` | string | Yes | - |
 | `subtotalAmount` | number | Yes | - |
 | `balanceAmount` | number | Yes | - |
+| `promotionFailures` | array[BasePromotionFailure] | No | - |
 | `signedSnapshot` | SnapshotEnvelope | No | - |
 
 **Response Example:**
@@ -744,6 +748,7 @@ Marks the specified line item as cancelled without removing it from the cart.
 | `cartStatus` | string | Yes | - |
 | `subtotalAmount` | number | Yes | - |
 | `balanceAmount` | number | Yes | - |
+| `promotionFailures` | array[BasePromotionFailure] | No | - |
 | `signedSnapshot` | SnapshotEnvelope | No | - |
 
 **Response Example:**
@@ -847,6 +852,7 @@ Applies one or more discounts to the specified item in the cart.
 | `cartStatus` | string | Yes | - |
 | `subtotalAmount` | number | Yes | - |
 | `balanceAmount` | number | Yes | - |
+| `promotionFailures` | array[BasePromotionFailure] | No | - |
 | `signedSnapshot` | SnapshotEnvelope | No | - |
 
 **Response Example:**
@@ -950,6 +956,7 @@ Changes the quantity of the specified item in the cart.
 | `cartStatus` | string | Yes | - |
 | `subtotalAmount` | number | Yes | - |
 | `balanceAmount` | number | Yes | - |
+| `promotionFailures` | array[BasePromotionFailure] | No | - |
 | `signedSnapshot` | SnapshotEnvelope | No | - |
 
 **Response Example:**
@@ -1053,6 +1060,7 @@ Changes the unit price of the specified item in the cart.
 | `cartStatus` | string | Yes | - |
 | `subtotalAmount` | number | Yes | - |
 | `balanceAmount` | number | Yes | - |
+| `promotionFailures` | array[BasePromotionFailure] | No | - |
 | `signedSnapshot` | SnapshotEnvelope | No | - |
 
 **Response Example:**
@@ -1159,6 +1167,7 @@ the whole request is refused with 400 and no payment is recorded.
 | `cartStatus` | string | Yes | - |
 | `subtotalAmount` | number | Yes | - |
 | `balanceAmount` | number | Yes | - |
+| `promotionFailures` | array[BasePromotionFailure] | No | - |
 | `signedSnapshot` | SnapshotEnvelope | No | - |
 
 **Response Example:**
@@ -1249,6 +1258,7 @@ clearing any payment information and allowing additional items to be added.
 | `cartStatus` | string | Yes | - |
 | `subtotalAmount` | number | Yes | - |
 | `balanceAmount` | number | Yes | - |
+| `promotionFailures` | array[BasePromotionFailure] | No | - |
 | `signedSnapshot` | SnapshotEnvelope | No | - |
 
 **Response Example:**
@@ -1338,6 +1348,7 @@ Updates the cart with calculated subtotals and tax information.
 | `cartStatus` | string | Yes | - |
 | `subtotalAmount` | number | Yes | - |
 | `balanceAmount` | number | Yes | - |
+| `promotionFailures` | array[BasePromotionFailure] | No | - |
 | `signedSnapshot` | SnapshotEnvelope | No | - |
 
 **Response Example:**

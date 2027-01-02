@@ -341,6 +341,7 @@ the terminal it was issued to.
 | `cartStatus` | string | Yes | - |
 | `subtotalAmount` | number | Yes | - |
 | `balanceAmount` | number | Yes | - |
+| `promotionFailures` | array[BasePromotionFailure] | No | - |
 | `signedSnapshot` | SnapshotEnvelope | No | - |
 
 **レスポンス例:**
@@ -439,6 +440,7 @@ the terminal it was issued to.
 | `cartStatus` | string | Yes | - |
 | `subtotalAmount` | number | Yes | - |
 | `balanceAmount` | number | Yes | - |
+| `promotionFailures` | array[BasePromotionFailure] | No | - |
 | `signedSnapshot` | SnapshotEnvelope | No | - |
 
 **レスポンス例:**
@@ -541,6 +543,7 @@ Applies one or more discounts at the cart level, affecting the total price.
 | `cartStatus` | string | Yes | - |
 | `subtotalAmount` | number | Yes | - |
 | `balanceAmount` | number | Yes | - |
+| `promotionFailures` | array[BasePromotionFailure] | No | - |
 | `signedSnapshot` | SnapshotEnvelope | No | - |
 
 **レスポンス例:**
@@ -641,6 +644,7 @@ Applies one or more discounts at the cart level, affecting the total price.
 | `cartStatus` | string | Yes | - |
 | `subtotalAmount` | number | Yes | - |
 | `balanceAmount` | number | Yes | - |
+| `promotionFailures` | array[BasePromotionFailure] | No | - |
 | `signedSnapshot` | SnapshotEnvelope | No | - |
 
 **レスポンス例:**
@@ -729,6 +733,7 @@ Applies one or more discounts at the cart level, affecting the total price.
 | `cartStatus` | string | Yes | - |
 | `subtotalAmount` | number | Yes | - |
 | `balanceAmount` | number | Yes | - |
+| `promotionFailures` | array[BasePromotionFailure] | No | - |
 | `signedSnapshot` | SnapshotEnvelope | No | - |
 
 **レスポンス例:**
@@ -830,6 +835,7 @@ Applies one or more discounts at the cart level, affecting the total price.
 | `cartStatus` | string | Yes | - |
 | `subtotalAmount` | number | Yes | - |
 | `balanceAmount` | number | Yes | - |
+| `promotionFailures` | array[BasePromotionFailure] | No | - |
 | `signedSnapshot` | SnapshotEnvelope | No | - |
 
 **レスポンス例:**
@@ -931,6 +937,7 @@ Applies one or more discounts at the cart level, affecting the total price.
 | `cartStatus` | string | Yes | - |
 | `subtotalAmount` | number | Yes | - |
 | `balanceAmount` | number | Yes | - |
+| `promotionFailures` | array[BasePromotionFailure] | No | - |
 | `signedSnapshot` | SnapshotEnvelope | No | - |
 
 **レスポンス例:**
@@ -1032,6 +1039,7 @@ Applies one or more discounts at the cart level, affecting the total price.
 | `cartStatus` | string | Yes | - |
 | `subtotalAmount` | number | Yes | - |
 | `balanceAmount` | number | Yes | - |
+| `promotionFailures` | array[BasePromotionFailure] | No | - |
 | `signedSnapshot` | SnapshotEnvelope | No | - |
 
 **レスポンス例:**
@@ -1138,6 +1146,7 @@ the whole request is refused with 400 and no payment is recorded.
 | `cartStatus` | string | Yes | - |
 | `subtotalAmount` | number | Yes | - |
 | `balanceAmount` | number | Yes | - |
+| `promotionFailures` | array[BasePromotionFailure] | No | - |
 | `signedSnapshot` | SnapshotEnvelope | No | - |
 
 **レスポンス例:**
@@ -1225,6 +1234,7 @@ the whole request is refused with 400 and no payment is recorded.
 | `cartStatus` | string | Yes | - |
 | `subtotalAmount` | number | Yes | - |
 | `balanceAmount` | number | Yes | - |
+| `promotionFailures` | array[BasePromotionFailure] | No | - |
 | `signedSnapshot` | SnapshotEnvelope | No | - |
 
 **レスポンス例:**
@@ -1312,6 +1322,7 @@ the whole request is refused with 400 and no payment is recorded.
 | `cartStatus` | string | Yes | - |
 | `subtotalAmount` | number | Yes | - |
 | `balanceAmount` | number | Yes | - |
+| `promotionFailures` | array[BasePromotionFailure] | No | - |
 | `signedSnapshot` | SnapshotEnvelope | No | - |
 
 **レスポンス例:**

@@ -1,6 +1,7 @@
 # Copyright 2025 masa@kugel  # # Licensed under the Apache License, Version 2.0 (the "License");  # you may not use this file except in compliance with the License.  # You may obtain a copy of the License at  # #     http://www.apache.org/licenses/LICENSE-2.0  # # Unless required by applicable law or agreed to in writing, software  # distributed under the License is distributed on an "AS IS" BASIS,  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  # See the License for the specific language governing permissions and  # limitations under the License.
 from typing import Any, Union
 from logging import getLogger
+import copy
 import math
 
 # Get logger instance
@@ -580,6 +581,11 @@ class CartService(ICartService):
         Iterates through all loaded sales promotion strategies and applies those
         whose execution_phase matches the given phase parameter.
 
+        A strategy that fails does not stop the sale. Whatever it had already
+        changed is undone, so its discount is never left on some of the lines
+        only, and the failure is added to promotion_failures, which the
+        response carries to the register (issue #408).
+
         Args:
             cart_doc: The cart document to apply promotions to
             phase: Execution phase to filter plugins ('line_item' or 'subtotal')
@@ -591,11 +597,20 @@ class CartService(ICartService):
         for sales_promo_strategy in self.sales_promo_strategies:
             if sales_promo_strategy.execution_phase != phase:
                 continue
+            before = copy.deepcopy({name: value for name, value in cart_doc if name != "masters"})
             try:
                 cart_doc = await sales_promo_strategy.apply(cart_doc, promotions=promotions)
             except Exception as e:
-                logger.warning(f"Failed to apply sales promotion strategy: {e}")
-                continue
+                for name, value in before.items():
+                    setattr(cart_doc, name, value)
+                cart_doc.promotion_failures.append(
+                    CartDocument.PromotionFailure(promotion_type=sales_promo_strategy.promotion_type)
+                )
+                logger.error(
+                    f"Sale continues without a promotion: {type(sales_promo_strategy).__name__} failed. "
+                    f"cart_id: {cart_doc.cart_id}, phase: {phase}, error: {describe_exception(e)}",
+                    exc_info=True,
+                )
         return cart_doc
 
     @staticmethod
@@ -863,6 +878,8 @@ class CartService(ICartService):
         Returns:
             CartDocument: The cart document with updated totals
         """
+        cart_doc.promotion_failures = []
+
         # Phase 1: line-item level promotions (e.g., category discounts)
         cart_doc = await self._apply_sales_promotions_async(cart_doc, phase="line_item")
         cart_doc = await calc_subtotal_logic.calc_subtotal_async(cart_doc, self.tax_master_repo)

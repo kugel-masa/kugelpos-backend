@@ -3999,6 +3999,35 @@
         "title": "BaseDiscount",
         "description": "Model representing a discount applied to an item or the cart.\nContains details about the discount type, value and resulting amount."
       },
+      "BasePromotionFailure": {
+        "properties": {
+          "promotionType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promotiontype"
+          },
+          "promotionCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promotioncode"
+          }
+        },
+        "type": "object",
+        "title": "BasePromotionFailure",
+        "description": "A promotion that could not be applied to the cart.\n\npromotion_code is null when the failure is not of one promotion alone."
+      },
       "BaseTranLineItem": {
         "properties": {
           "lineNo": {
@@ -4453,6 +4482,14 @@
           "balanceAmount": {
             "type": "number",
             "title": "Balanceamount"
+          },
+          "promotionFailures": {
+            "items": {
+              "$ref": "#/components/schemas/BasePromotionFailure"
+            },
+            "type": "array",
+            "title": "Promotionfailures",
+            "default": []
           },
           "signedSnapshot": {
             "anyOf": [
