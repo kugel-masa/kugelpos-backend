@@ -25,11 +25,24 @@ def ten_percent_off(mock_outbound):
     # The route the fixture registered answers first, so that one is changed
     (route,) = [r for r in mock_outbound.routes if "promotions/active" in str(r.pattern)]
     route.mock(
-        return_value=httpx.Response(200, json={"success": True, "code": 200, "data": [{
-            "promotionCode": "P10", "promotionType": "category_discount", "name": "10% off",
-            "startDatetime": "2020-01-01T00:00:00", "endDatetime": "2100-01-01T00:00:00", "isActive": True,
-            "detail": {"targetStoreCodes": [], "targetCategoryCodes": ["001"], "discountRate": 10.0},
-        }]})
+        return_value=httpx.Response(
+            200,
+            json={
+                "success": True,
+                "code": 200,
+                "data": [
+                    {
+                        "promotionCode": "P10",
+                        "promotionType": "category_discount",
+                        "name": "10% off",
+                        "startDatetime": "2020-01-01T00:00:00",
+                        "endDatetime": "2100-01-01T00:00:00",
+                        "isActive": True,
+                        "detail": {"targetStoreCodes": [], "targetCategoryCodes": ["001"], "discountRate": 10.0},
+                    }
+                ],
+            },
+        )
     )
 
 
@@ -42,7 +55,8 @@ class _Cart:
     async def send(self, path, payload):
         response = await self.client.post(
             f"/api/v1/carts/{self.id}/{path}?terminal_id={_terminal_id()}",
-            json={"signedSnapshot": self.snapshot, "payload": payload}, headers=_api_headers(),
+            json={"signedSnapshot": self.snapshot, "payload": payload},
+            headers=_api_headers(),
         )
         assert response.status_code == 200, response.text
         data = response.json()["data"]
@@ -53,7 +67,8 @@ class _Cart:
 async def _open_cart(client) -> _Cart:
     response = await client.post(
         f"/api/v1/carts?terminal_id={_terminal_id()}",
-        json={"carrySnapshot": True, "user_id": "99", "user_name": "Test User"}, headers=_api_headers(),
+        json={"carrySnapshot": True, "user_id": "99", "user_name": "Test User"},
+        headers=_api_headers(),
     )
     assert response.status_code == 201, response.text
     return _Cart(client, response.json()["data"])
@@ -89,9 +104,14 @@ async def test_the_sale_goes_through_and_every_answer_names_the_failure(ten_perc
         paid = await cart.send("payments", [{"paymentCode": "01", "amount": int(subtotalled["balanceAmount"])}])
         assert paid["promotionFailures"] == FAILED
 
-        billed = await cart.send("bill", {
-            "seq": 40801, "receiptCounter": 40801, "transactionDatetime": f"{TODAY}T10:00:00",
-        })
+        billed = await cart.send(
+            "bill",
+            {
+                "seq": 40801,
+                "receiptCounter": 40801,
+                "transactionDatetime": f"{TODAY}T10:00:00",
+            },
+        )
     assert billed["balanceAmount"] == 0
     assert billed["promotionFailures"] == FAILED
 
