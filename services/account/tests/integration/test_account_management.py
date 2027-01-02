@@ -185,3 +185,39 @@ async def test_an_unknown_user_name_is_not_found_and_one_with_a_slash_is_reached
     response = await _set_active(client, admin, "shop%2F1", False)
     assert response.status_code == 200, response.text
     assert response.json()["data"]["username"] == "shop/1"
+
+
+@pytest.mark.asyncio
+async def test_no_request_reads_every_account(client):
+    """Each query names the tenant, which the index starts with; by user name alone MongoDB reads them all."""
+    db = await db_helper.get_db_async(f"{settings.DB_NAME_PREFIX}_{TENANT_ID}")
+    await _add("second", is_superuser=True)
+    await db.command("profile", 2)
+    try:
+        admin = await _headers(client, "admin")
+        clerk = await _headers(client, "clerk")
+        responses = [
+            await client.get(ACCOUNTS, headers=admin),
+            await _set_active(client, admin, "second", False),
+            await _set_active(client, admin, "second", True),
+            await client.put(
+                f"{ACCOUNTS}/password",
+                headers=clerk,
+                json={"currentPassword": "clerk-pass", "newPassword": "changed"},
+            ),
+            await client.put(f"{ACCOUNTS}/clerk/password", headers=admin, json={"newPassword": "reset"}),
+            await client.post(
+                f"{ACCOUNTS}/register/user", headers=admin, json={"username": "third", "password": "third-pass"}
+            ),
+        ]
+    finally:
+        await db.command("profile", 0)
+    assert [r.status_code for r in responses] == [200, 200, 200, 200, 200, 201], [r.text for r in responses]
+    namespace = f"{db.name}.{settings.DB_COLLECTION_USER_ACCOUNTS}"
+    plans = [
+        (entry["op"], entry["planSummary"], entry.get("hasSortStage", False))
+        async for entry in db["system.profile"].find({"ns": namespace, "planSummary": {"$exists": True}})
+    ]
+    # Sign-in, token check, list, status and both password changes: reads and writes
+    assert {op for op, _, _ in plans} >= {"query", "command", "update"}
+    assert [plan for plan in plans if "COLLSCAN" in plan[1] or plan[2]] == []

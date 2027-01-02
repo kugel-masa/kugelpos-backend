@@ -46,6 +46,7 @@ from app.exceptions import (
 from app.dependencies.auth import (
     get_password_hash,
     create_access_token,
+    account_key,
     get_user_collection,
     authenticate_user,
     authenticate_superuser,
@@ -157,7 +158,7 @@ async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(
     try:
         users_collection = await get_user_collection(tenant_id)
         result = await users_collection.update_one(
-            {"username": user.username}, {"$set": {"last_login": get_app_time()}}
+            account_key(tenant_id, user.username), {"$set": {"last_login": get_app_time()}}
         )
         if result.modified_count == 0:
             raise Exception()
@@ -407,8 +408,10 @@ async def list_accounts(
     password or hash is returned.
     """
     users = await get_user_collection(superuser.tenant_id)
-    total = await users.count_documents({})
-    found = await users.find().sort("username", 1).skip((page - 1) * limit).limit(limit).to_list()
+    # Every account here is the tenant's; naming it lets the index give the order
+    accounts = {"tenant_id": superuser.tenant_id}
+    total = await users.count_documents(accounts)
+    found = await users.find(accounts).sort("username", 1).skip((page - 1) * limit).limit(limit).to_list()
     return ApiResponse(
         success=True,
         code=status.HTTP_200_OK,
@@ -450,27 +453,24 @@ async def update_account_status(
     an unknown user name with 404 and 408101.
     """
     users = await get_user_collection(superuser.tenant_id)
-    stored = await users.find_one({"username": username})
+    key = account_key(superuser.tenant_id, username)
+    stored = await users.find_one(key)
     if stored is None:
         raise AccountNotFoundException("Account not found", logger)
     account = UserAccountInDB(**stored)
 
     if account.is_active != request.is_active:
         # Not {"is_active": True}: an account stored without the field is active
-        active_superusers = {"is_superuser": True, "is_active": {"$ne": False}}
+        active_superusers = {"tenant_id": superuser.tenant_id, "is_superuser": True, "is_active": {"$ne": False}}
         stops_superuser = account.is_superuser and not request.is_active
         if stops_superuser and await users.count_documents(active_superusers) <= 1:
             raise LastActiveSuperuserException("The last active superuser cannot be deactivated", logger)
 
-        await users.update_one(
-            {"username": username}, {"$set": {"is_active": request.is_active, "updated_at": get_app_time()}}
-        )
+        await users.update_one(key, {"$set": {"is_active": request.is_active, "updated_at": get_app_time()}})
         # Two superusers deactivating each other at once both pass the count
         # above. Whoever then finds none left takes its own change back.
         if stops_superuser and await users.count_documents(active_superusers) == 0:
-            await users.update_one(
-                {"username": username}, {"$set": {"is_active": True, "updated_at": account.updated_at}}
-            )
+            await users.update_one(key, {"$set": {"is_active": True, "updated_at": account.updated_at}})
             raise LastActiveSuperuserException("The last active superuser cannot be deactivated", logger)
 
         audit_logger.info(
@@ -515,7 +515,10 @@ async def change_own_password(
     if verify_password(request.current_password, current_user.hashed_password):
         # Matching the hash that was checked: a reset in between must not be undone
         result = await users.update_one(
-            {"username": current_user.username, "hashed_password": current_user.hashed_password},
+            {
+                **account_key(current_user.tenant_id, current_user.username),
+                "hashed_password": current_user.hashed_password,
+            },
             {"$set": {"hashed_password": get_password_hash(request.new_password), "updated_at": get_app_time()}},
         )
         changed = result.matched_count == 1
@@ -566,7 +569,7 @@ async def reset_password(
 
     users = await get_user_collection(superuser.tenant_id)
     result = await users.update_one(
-        {"username": username},
+        account_key(superuser.tenant_id, username),
         {"$set": {"hashed_password": get_password_hash(request.new_password), "updated_at": get_app_time()}},
     )
     if result.matched_count == 0:
