@@ -144,7 +144,7 @@ class AbstractRepository(ABC, Generic[Tdocument]):
 
 **Features:**
 - Generic type support
-- Optimistic locking with retry
+- `update_one_async` retries on a MongoDB write conflict (code 112)
 - Pagination support
 
 ### 4. Circuit Breaker Pattern

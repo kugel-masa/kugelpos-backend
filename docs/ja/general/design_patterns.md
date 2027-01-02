@@ -64,7 +64,7 @@ initial → idle → entering_item → paying → completed
 **基底クラス:** `AbstractRepository[Tdocument]`
 - ジェネリック型サポート
 - CRUD操作の標準化
-- 楽観的ロック with リトライ
+- `update_one_async` は MongoDB の書き込み競合（コード 112）で再試行する
 - ページネーション対応
 - トランザクション管理
 

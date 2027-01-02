@@ -64,7 +64,7 @@ initial → idle → entering_item → paying → completed
 **Base Class:** `AbstractRepository[Tdocument]`
 - Generic type support
 - Standardized CRUD operations
-- Optimistic locking with retry
+- `update_one_async` retries on a MongoDB write conflict (code 112)
 - Pagination support
 - Transaction management
 
