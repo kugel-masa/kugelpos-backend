@@ -19,9 +19,12 @@ from kugel_common.utils.misc import get_app_time_str, get_app_time
 from kugel_common.enums import TransactionType
 from app.services.logics.stamp_duty_logic import apply_stamp_duty, clear_stamp_duty
 from app.services.logics.payment_variant_logic import (
+    change_returned,
     match_return_payments,
     match_void_payments,
+    non_cash_change_by_tender,
     resolve_sale_variant,
+    reverse_change,
 )
 from kugel_common.utils.slack_notifier import send_warning_notification
 from kugel_common.exceptions import DuplicateKeyException
@@ -862,6 +865,7 @@ class TranService:
         # A void reverses the sale: summed by payment code and variant (issue #311),
         # its payments must be exactly the sale's tenders, each for what it took.
         decisions = match_void_payments(tran.payments, add_payment_list)
+        original_change = non_cash_change_by_tender(tran.payments, tran.sales.change_amount)
 
         tran.payments = []
         for payment, decision in zip(add_payment_list, decisions):
@@ -912,7 +916,9 @@ class TranService:
             tran.receipt_counter,
         ) = await self._resolve_carried_finalize(finalize_envelope)
         tran.sales.reference_date_time = tran.generate_date_time
-        tran.sales.change_amount = 0  # change amount is not applicable for void transaction
+        # Cash needs no change here: its amount is already net of it. Change another
+        # method gave comes back with the void (issue #358).
+        tran.sales.change_amount = reverse_change(tran.payments, original_change)
         # Copied from the original sale: a void pays money out and issues no
         # receipt for money received, so it carries no revenue stamp.
         clear_stamp_duty(tran)
@@ -1170,6 +1176,7 @@ class TranService:
         # A return refunds by a tender of the sale, up to what the sale took by
         # it, or by cash (issue #311).
         decisions = match_return_payments(tran.payments, add_payment_list)
+        original_change = change_returned(tran.payments, tran.sales.change_amount, add_payment_list)
 
         tran.payments = []
         refund_masters = {}
@@ -1226,7 +1233,8 @@ class TranService:
             tran.receipt_counter,
         ) = await self._resolve_carried_finalize(finalize_envelope)
         tran.sales.reference_date_time = tran.generate_date_time
-        tran.sales.change_amount = 0  # change amount is not applicable for return transaction
+        # As for a void, when the return gives the tender that gave change back (issue #358)
+        tran.sales.change_amount = reverse_change(tran.payments, original_change)
         # Copied from the original sale: a return pays money out and issues no
         # receipt for money received, so it carries no revenue stamp.
         clear_stamp_duty(tran)

@@ -105,6 +105,7 @@ class CashBalanceReportTemplate(BaseSchemaModel):
     """
 
     logical_amount: float  # Expected cash amount based on transactions
+    non_cash_change: float = 0.0  # Change given by payments other than cash, taken off logical_amount
     physical_amount: Optional[float] = None  # Actual counted cash amount (if available)
     difference_amount: Optional[float] = None  # Difference between logical and physical amounts
     cash_in: CashInOutReportTemplate = None  # Cash added to drawer (float, paid-in)

@@ -58,6 +58,8 @@ def _tran(
     transaction_type: int = SALE,
     change: int = 0,
     cancelled: bool = False,
+    change_by: str = "01",
+    deposit_over: float = 0.0,
 ) -> BaseTransaction:
     """A transaction log as cart writes it: amounts positive, the type gives the sign."""
     total = round(total_with_tax / 1.1)
@@ -88,7 +90,7 @@ def _tran(
             # cart records the amount applied to the sale; with change, the
             # deposit is larger (abstract_payment.py: payment.amount = balance)
             {"payment_no": i + 1, "payment_code": code, "amount": amount,
-             "deposit_amount": amount + (change if code == "01" else 0), "description": code}
+             "deposit_amount": amount + (change if code == change_by else deposit_over if code != "01" else 0), "description": code}
             for i, (code, amount) in enumerate(payments)
         ],
         taxes=[{"tax_no": 1, "tax_code": "01", "tax_name": "10%", "tax_amount": tax, "target_amount": total, "target_quantity": 1}],
@@ -185,6 +187,51 @@ CASES = [
         # A cart cancelled before payment completed is not a sale
         [_tran(1100, [("01", 1100)]), _tran(500, [("01", 500)], cancelled=True)], [FLOAT], FLOAT + 1100, 1100,
         id="cancelled-cart",
+    ),
+    pytest.param(
+        # A 1,000 voucher for a 172 sale: 828 leaves the drawer in cash (#358)
+        [_tran(172, [("21", 172)], change=828, change_by="21")], [FLOAT], FLOAT - 828, 0,
+        id="voucher-with-change",
+    ),
+    pytest.param(
+        # The void brings the voucher's change back
+        [
+            _tran(172, [("21", 172)], change=828, change_by="21"),
+            _tran(172, [("21", 172)], change=828, change_by="21", transaction_type=VOID),
+        ],
+        [FLOAT], FLOAT, 0,
+        id="void-of-a-voucher-with-change",
+    ),
+    pytest.param(
+        # Returned to the voucher, whose change comes back; then that return is voided
+        [
+            _tran(172, [("21", 172)], change=828, change_by="21"),
+            _tran(172, [("21", 172)], change=828, change_by="21", transaction_type=RETURN),
+            _tran(172, [("21", 172)], change=828, change_by="21", transaction_type=VOID_RETURN),
+        ],
+        [FLOAT], FLOAT - 828, 0,
+        id="void-of-a-return-to-a-voucher",
+    ),
+    pytest.param(
+        # Returned in cash: the store keeps the voucher, and 828 + 172 have left the drawer
+        [_tran(172, [("21", 172)], change=828, change_by="21"), _tran(172, [("01", 172)], transaction_type=RETURN)],
+        [FLOAT], FLOAT - 1000, -172,
+        id="voucher-sale-returned-in-cash",
+    ),
+    pytest.param(
+        # 100 in cash, then a 1,000 voucher for the other 72
+        [_tran(172, [("01", 100), ("21", 72)], change=928, change_by="21")], [FLOAT], FLOAT + 100 - 928, 100,
+        id="cash-and-voucher-with-change",
+    ),
+    pytest.param(
+        # A voucher that gives no change keeps the excess: nothing leaves the drawer
+        [_tran(172, [("21", 172)], deposit_over=828)], [FLOAT], FLOAT, 0,
+        id="voucher-without-change",
+    ),
+    pytest.param(
+        # The change is the cash line's, not the card's
+        [_tran(500, [("11", 300), ("01", 200)], change=800)], [FLOAT], FLOAT + 200, 200,
+        id="card-and-cash-with-change",
     ),
     pytest.param(
         # Opened without a float: no cash-in log at open
