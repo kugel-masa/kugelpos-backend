@@ -1,0 +1,126 @@
+name: Tests
+
+# No path filter: a required check that is skipped stays pending forever.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request replaces its running checks; runs on main all finish.
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  PIPENV_VERSION: "2026.20.3"
+  HATCH_VERSION: "1.18.2"
+  RUFF_VERSION: "0.16.9"
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The commit and its parent, which the ratchet compares with
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install ruff
+        run: pip install "ruff==$RUFF_VERSION"
+
+      - name: No syntax errors or undefined names
+        run: ruff check . --select E9,F63,F7,F82
+
+      # On a pull request HEAD is its merge into the base branch, so HEAD^1 is the base
+      - name: No new findings
+        if: ${{ !cancelled() && github.event_name != 'workflow_dispatch' }}
+        run: python3 scripts/ci/ruff_ratchet.py --base HEAD^1
+
+      - name: Test the scripts
+        if: ${{ !cancelled() }}
+        run: python3 -m unittest discover -s scripts/tests
+
+  service:
+    name: Unit and integration (${{ matrix.service }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [commons, account, terminal, master-data, cart, journal, report, stock]
+    env:
+      PIPENV_VENV_IN_PROJECT: "1"
+      SERVICE: ${{ matrix.service }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      # cart and terminal format money and dates with it
+      - name: Add the Japanese locale
+        run: sudo locale-gen ja_JP.UTF-8
+
+      - name: Install pipenv and hatch
+        run: pip install "pipenv==$PIPENV_VERSION" "hatch==$HATCH_VERSION"
+
+      - name: Build kugel_common
+        run: ./scripts/run_build_common.sh
+
+      - name: The services lock this kugel_common
+        run: python3 scripts/ci/check_common_lock.py
+
+      - name: Install the service
+        id: install
+        run: |
+          ./scripts/run_copy_common.sh
+          cd "services/$SERVICE"
+          pipenv sync --dev
+
+      - name: Unit tests
+        run: ./scripts/run_unit_tests.sh "$SERVICE"
+
+      # Also after failed unit tests, so that one run shows everything
+      - name: Start MongoDB
+        id: mongodb
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bash scripts/ci/start-mongodb.sh
+
+      - name: Integration tests
+        if: ${{ !cancelled() && steps.mongodb.outcome == 'success' }}
+        run: ./scripts/run_integration_tests.sh "$SERVICE"
+
+  # The one check to require: its name stays when jobs are added or renamed
+  tests-passed:
+    name: Tests passed
+    if: ${{ always() }}
+    needs: [lint, service]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job succeeded
+        env:
+          LINT: ${{ needs.lint.result }}
+          SERVICE: ${{ needs.service.result }}
+        run: |
+          echo "lint: $LINT, service: $SERVICE"
+          [ "$LINT" = success ] && [ "$SERVICE" = success ]

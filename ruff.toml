@@ -1,0 +1,6 @@
+# For scripts/ and tests/. Each service keeps its own settings in its pyproject.toml.
+line-length = 120
+target-version = "py312"
+
+[lint]
+select = ["E4", "E7", "E9", "F"]

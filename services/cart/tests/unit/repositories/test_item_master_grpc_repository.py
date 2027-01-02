@@ -19,6 +19,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import grpc
 
 from kugel_common.exceptions import NotFoundException, RepositoryException
+from kugel_common.grpc.item_service_pb2 import ItemDetailResponse
 from kugel_common.models.documents.terminal_info_document import TerminalInfoDocument
 from kugel_common.utils.cache.in_memory_cache_backend import InMemoryCacheBackend
 
@@ -66,10 +67,10 @@ async def test_fetch_invokes_channel_helper_with_tenant_and_store(repository):
         new_callable=AsyncMock,
     ) as mock_get_stub:
         mock_stub = MagicMock()
-        mock_response = MagicMock(
+        mock_response = ItemDetailResponse(
             item_code="ITEM001",
             item_name="Test Item",
-            price=100.0,
+            price=100,
             tax_code="T1",
             category_code="CAT1",
             is_active=True,
@@ -87,6 +88,29 @@ async def test_fetch_invokes_channel_helper_with_tenant_and_store(repository):
         assert item.category_code == "CAT1"
 
 
+@pytest.mark.parametrize(
+    "prices,expected",
+    [
+        ({"price": 12, "exact_price": 12.34}, 12.34),
+        ({"price": 0, "exact_price": 0.0}, 0.0),
+        ({"price": 12}, 12.0),  # a master-data that predates exact_price
+    ],
+)
+@pytest.mark.asyncio
+async def test_the_price_keeps_its_decimals(repository, prices, expected):
+    """price is an int32, so 12.34 was sold at 12 (issue #412)."""
+    with patch(
+        "app.models.repositories.item_master_grpc_repository.get_master_data_grpc_stub",
+        new_callable=AsyncMock,
+    ) as mock_get_stub:
+        response = ItemDetailResponse(item_code="ITEM001", is_active=True, **prices)
+        mock_get_stub.return_value.GetItemDetail = AsyncMock(return_value=response)
+
+        item = await repository.get_item_by_code_async("ITEM001")
+
+    assert item.unit_price == expected
+
+
 @pytest.mark.asyncio
 async def test_fetch_constructs_request_with_terminal_id(repository):
     with patch(
@@ -94,8 +118,8 @@ async def test_fetch_constructs_request_with_terminal_id(repository):
         new_callable=AsyncMock,
     ) as mock_get_stub:
         mock_stub = MagicMock()
-        mock_response = MagicMock(
-            item_code="ITEM001", item_name="x", price=1.0,
+        mock_response = ItemDetailResponse(
+            item_code="ITEM001", item_name="x", price=1,
             tax_code="T", category_code="C", is_active=True,
         )
         mock_stub.GetItemDetail = AsyncMock(return_value=mock_response)
@@ -122,8 +146,8 @@ async def _sent_metadata(terminal_info: TerminalInfoDocument) -> list[tuple[str,
         new_callable=AsyncMock,
     ) as mock_get_stub:
         mock_stub = MagicMock()
-        mock_stub.GetItemDetail = AsyncMock(return_value=MagicMock(
-            item_code="ITEM001", item_name="x", price=1.0,
+        mock_stub.GetItemDetail = AsyncMock(return_value=ItemDetailResponse(
+            item_code="ITEM001", item_name="x", price=1,
             tax_code="T", category_code="C", is_active=True,
         ))
         mock_get_stub.return_value = mock_stub
@@ -160,7 +184,7 @@ async def test_empty_item_code_in_response_raises_not_found(repository):
         new_callable=AsyncMock,
     ) as mock_get_stub:
         mock_stub = MagicMock()
-        empty = MagicMock(item_code="", item_name="", price=0.0,
+        empty = ItemDetailResponse(item_code="", item_name="", price=0,
                           tax_code="", category_code="", is_active=False)
         mock_stub.GetItemDetail = AsyncMock(return_value=empty)
         mock_get_stub.return_value = mock_stub
