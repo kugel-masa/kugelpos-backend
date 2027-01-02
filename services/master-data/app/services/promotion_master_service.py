@@ -109,13 +109,14 @@ class PromotionMasterService:
         return await self.promotion_master_repo.create_promotion_async(promotion_doc)
 
     async def get_promotion_by_code_async(
-        self, promotion_code: str, include_deleted: bool = False
+        self, promotion_code: str, include_deleted: bool = False, store_code: Optional[str] = None
     ) -> PromotionMasterDocument:
         """
         Retrieve a promotion by its unique code.
 
         Args:
             promotion_code: Unique identifier for the promotion
+            store_code: Finds the promotion only if it is for this store or for all stores
 
         Returns:
             PromotionMasterDocument with the specified code
@@ -123,7 +124,9 @@ class PromotionMasterService:
         Raises:
             DocumentNotFoundException: If no promotion with the given code exists
         """
-        promotion = await self.promotion_master_repo.get_promotion_by_code_async(promotion_code, include_deleted)
+        promotion = await self.promotion_master_repo.get_promotion_by_code_async(
+            promotion_code, include_deleted, store_code
+        )
         if promotion is None:
             message = f"promotion with code {promotion_code} not found"
             raise DocumentNotFoundException(message, logger)
@@ -169,6 +172,7 @@ class PromotionMasterService:
         promotion_type: Optional[str] = None,
         is_active: Optional[bool] = None,
         include_deleted: bool = False,
+        store_code: Optional[str] = None,
     ):
         """
         Retrieve promotions with pagination metadata.
@@ -179,6 +183,7 @@ class PromotionMasterService:
             sort: List of tuples containing field name and sort direction
             promotion_type: Optional filter by promotion type
             is_active: Optional filter by active status
+            store_code: Limits the list to promotions for this store or for all stores
 
         Returns:
             PaginatedResult containing PromotionMasterDocument objects and metadata
@@ -190,7 +195,7 @@ class PromotionMasterService:
             query_filter["is_active"] = is_active
 
         return await self.promotion_master_repo.get_promotions_by_filter_paginated_async(
-            query_filter, limit, page, sort, include_deleted
+            query_filter, limit, page, sort, include_deleted, store_code
         )
 
     async def get_active_promotions_async(

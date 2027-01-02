@@ -9,10 +9,11 @@ from kugel_common.config.settings import settings
 from kugel_common.models.documents.terminal_info_document import TerminalInfoDocument
 from kugel_common.models.documents.staff_master_document import StaffMasterDocument
 from kugel_common.utils.terminal_auth import create_terminal_token
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from httpx import ASGITransport, AsyncClient
 
 from kugel_common.security import (
+    bind_store_filter,
     get_tenant_id_with_security,
     get_tenant_id_with_security_by_query,
     get_tenant_id_refusing_terminal,
@@ -398,6 +399,88 @@ class TestPathBinding:
         with pytest.raises(HTTPException) as exc:
             verify_path_binding("001", None, {"store_code": "001", "terminal_no": "1"}, "POST", "api_key")
         assert exc.value.status_code == 403
+
+
+def _store_filter_app() -> FastAPI:
+    app = FastAPI()
+
+    @app.get("/terminals")
+    async def terminals(
+        request: Request,
+        store_code: str | None = None,
+        tenant_id: str = Depends(get_tenant_id_with_security_by_query_optional),
+    ):
+        return {"store_code": bind_store_filter(request, store_code)}
+
+    @app.get("/unauthenticated")
+    async def unauthenticated(request: Request):
+        return {"store_code": bind_store_filter(request, None)}
+
+    return app
+
+
+async def _listed_store(headers: dict, **params):
+    """The status, and the store the list was limited to."""
+    transport = ASGITransport(app=_store_filter_app())
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.get("/terminals", params=params, headers=headers)
+    return resp.status_code, resp.json().get("store_code")
+
+
+class TestStoreFilter:
+    """A list without a store in its path is limited to a terminal's own store (issue #334)."""
+
+    @pytest.fixture(params=["terminal_jwt", "api_key"])
+    def terminal(self, request, monkeypatch):
+        """Headers and query of a terminal of store 001, for each way it can authenticate."""
+        info = _make_terminal_info()
+        if request.param == "terminal_jwt":
+            return {"Authorization": f"Bearer {create_terminal_token(info)}"}, {}
+
+        async def fake_get_terminal_info(terminal_id, api_key, is_terminal_service=False):
+            return info
+
+        monkeypatch.setattr("kugel_common.security.get_terminal_info", fake_get_terminal_info)
+        return {"X-API-KEY": "key"}, {"terminal_id": info.terminal_id}
+
+    @pytest.mark.asyncio
+    async def test_no_store_means_its_own(self, terminal):
+        headers, query = terminal
+        assert await _listed_store(headers, **query) == (200, "001")
+
+    @pytest.mark.asyncio
+    async def test_its_own_store_is_allowed(self, terminal):
+        headers, query = terminal
+        assert await _listed_store(headers, store_code="001", **query) == (200, "001")
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("other", ["002", ""])
+    async def test_another_store_is_forbidden(self, terminal, other):
+        headers, query = terminal
+        assert (await _listed_store(headers, store_code=other, **query))[0] == 403
+
+    @pytest.mark.asyncio
+    async def test_a_terminal_jwt_without_a_store_is_forbidden(self):
+        token = jwt.encode(
+            {"token_type": "terminal", "tenant_id": "T001", "terminal_id": "T001-001-01"},
+            settings.SECRET_KEY,
+            algorithm=settings.ALGORITHM,
+        )
+        assert (await _listed_store({"Authorization": f"Bearer {token}"}))[0] == 403
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("asked", [None, "002"])
+    async def test_a_user_jwt_is_not_limited(self, asked):
+        token = jwt.encode({"sub": "admin", "tenant_id": "T001"}, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+        query = {} if asked is None else {"store_code": asked}
+        assert await _listed_store({"Authorization": f"Bearer {token}"}, **query) == (200, asked)
+
+    @pytest.mark.asyncio
+    async def test_a_request_nobody_authenticated_is_not_taken_for_a_user(self):
+        transport = ASGITransport(app=_store_filter_app())
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            with pytest.raises(AttributeError):
+                await client.get("/unauthenticated")
 
 
 class TestRefusingTerminal:

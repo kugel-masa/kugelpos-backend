@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, patch, MagicMock
 from datetime import datetime
 import httpx
 from httpx import AsyncClient, ASGITransport
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, status, Request
 
 from app.api.v1.tenant import router
 from app.dependencies.get_tenant_service import (
@@ -18,6 +18,8 @@ from app.dependencies.get_tenant_service import (
     get_tenant_id_with_security_by_query_optional_wrapper,
     parse_sort_stores as parse_sort,
 )
+from kugel_common.schemas.base_schemas import Metadata
+from kugel_common.schemas.pagination import PaginatedResult
 from kugel_common.security import oauth2_scheme
 from app.models.documents.tenant_info_document import TenantInfoDocument, StoreInfo
 
@@ -52,13 +54,18 @@ def _make_tenant_doc(**overrides) -> TenantInfoDocument:
     defaults.update(overrides)
     return TenantInfoDocument(**defaults)
 
+def _as_user(request: Request) -> str:
+    """Stands in for the auth dependency as a user JWT, which no store limits (issue #334)."""
+    request.state.store_caller = None
+    return TENANT_ID
+
 
 def make_app():
     app = FastAPI()
     app.include_router(router, prefix="/api/v1")
     # Override auth dependencies
     app.dependency_overrides[get_tenant_id_with_token_wrapper] = lambda: TENANT_ID
-    app.dependency_overrides[get_tenant_id_with_security_by_query_optional_wrapper] = lambda: TENANT_ID
+    app.dependency_overrides[get_tenant_id_with_security_by_query_optional_wrapper] = _as_user
     app.dependency_overrides[oauth2_scheme] = lambda: "fake-token"
     app.dependency_overrides[parse_sort] = lambda: [("store_code", 1)]
     return app
@@ -459,13 +466,16 @@ class TestGetStores:
     async def test_success(self):
         app = make_app()
         mock_service = AsyncMock()
-        mock_service.get_stores_async.return_value = [_make_store_info()]
+        mock_service.get_stores_async.return_value = PaginatedResult(
+            metadata=Metadata(total=7, page=1, limit=100, sort="store_code:1", filter={}), data=[_make_store_info()]
+        )
 
         with patch("app.api.v1.tenant.get_tenant_service_async", return_value=mock_service):
             async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
                 resp = await client.get(f"/api/v1/tenants/{TENANT_ID}/stores")
         assert resp.status_code == 200
         assert len(resp.json()["data"]) == 1
+        assert resp.json()["metadata"]["total"] == 7
 
     @pytest.mark.asyncio
     async def test_tenant_id_mismatch(self):

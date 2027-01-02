@@ -450,7 +450,7 @@ class TestPromotionMasterRepository:
             or_clause = filter_arg["$or"]
             assert len(or_clause) == 2
             assert or_clause[0] == {"detail.target_store_codes": {"$size": 0}}
-            assert or_clause[1] == {"detail.target_store_codes": "S01"}
+            assert or_clause[1] == {"detail.target_store_codes": {"$in": [None, "S01"]}}
 
     @pytest.mark.asyncio
     async def test_get_active_promotions_by_store_uses_app_time_when_none(self):

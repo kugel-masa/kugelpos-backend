@@ -103,6 +103,8 @@ account には `TENANT_PROVISIONING_KEY` も必要です。テナントとその
 python -c 'import secrets; print(secrets.token_urlsafe(48))'
 ```
 
+ブラウザーからサービスを呼ぶときは、呼び出しを許すサイトを `CORS_ALLOW_ORIGINS` に書きます（例: `https://pos.example.com,https://admin.example.com:8443`）。値はサービスごとの環境変数から読みます（docker compose では `services/<サービス名>/.env`）。設定しないか空にすると、どのサイトからも呼べます。末尾のスラッシュやパスが付いた値は、どのブラウザーの送る値とも一致しないため、サービスは起動しません。ブラウザーでないクライアントには影響しません（issue #199）。
+
 ```bash
 # テスト用の.env.testファイルを準備してください（テナントIDのみ変更）
 cp .env.test.sample .env.test

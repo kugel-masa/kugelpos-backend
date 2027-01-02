@@ -1,7 +1,7 @@
 {
     "_meta": {
         "hash": {
-            "sha256": "0dd2d5892ae635e8f23defcb7b7b66a3a1ee58812c54dd4026741450a916242b"
+            "sha256": "a2774dc9eaadd0720beee02c6456cf26717a9ea1fb0dcc62995222e108d648af"
         },
         "pipfile-spec": 6,
         "requires": {
@@ -624,9 +624,9 @@
             "version": "==3.20"
         },
         "kugel-common": {
-            "file": "commons/dist/kugel_common-0.1.127-py3-none-any.whl",
+            "file": "commons/dist/kugel_common-0.1.129-py3-none-any.whl",
             "hashes": [
-                "sha256:917e1e262ba0aa92bf69894064f5f1f8b1c4d0ae3d094fc0276b49cc74d2eeeb"
+                "sha256:1487f395c6eca153f1c14aca681deb582895e4f4fdf7ef85ded8402242e400fe"
             ]
         },
         "multidict": {

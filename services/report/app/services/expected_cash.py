@@ -35,24 +35,30 @@ def cash_sales_of(payments: Iterable[dict]) -> float:
     return sum(p["amount"] for p in payments if p.get("payment_code") == CASH_PAYMENT_CODE)
 
 
-def expected_cash(cash_sales: float, cash_log_summary: dict) -> dict:
+def expected_cash(cash_sales: float, cash_log_summary: dict, non_cash_change: float = 0.0) -> dict:
     """
     The expected cash and its breakdown.
+
+    Change always leaves the drawer in cash. A cash payment's amount is already
+    net of its change; the change of any other method (a gift voucher worth more
+    than the sale) is not in its amount and is taken off here (issue #358).
 
     Args:
         cash_sales: Net cash payments of the transactions
         cash_log_summary: Output of summarize_cash_logs
+        non_cash_change: Net change given by payment methods other than cash
 
     Returns:
-        {cash_sales, cash_in {amount, count}, cash_out {amount, count}, total}
+        {cash_sales, non_cash_change, cash_in {amount, count}, cash_out {amount, count}, total}
     """
     cash_in_amount = cash_log_summary["cash_in_amount"]
     cash_out_amount = cash_log_summary["cash_out_amount"]
     return {
         "cash_sales": cash_sales,
+        "non_cash_change": non_cash_change,
         "cash_in": {"amount": cash_in_amount, "count": cash_log_summary["cash_in_count"]},
         "cash_out": {"amount": cash_out_amount, "count": cash_log_summary["cash_out_count"]},
-        "total": cash_sales + cash_in_amount + cash_out_amount,
+        "total": cash_sales - non_cash_change + cash_in_amount + cash_out_amount,
     }
 
 

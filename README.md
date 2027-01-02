@@ -104,6 +104,8 @@ account also needs `TENANT_PROVISIONING_KEY`. `POST /api/v1/accounts/register`, 
 python -c 'import secrets; print(secrets.token_urlsafe(48))'
 ```
 
+If browsers call the services, name the front ends in `CORS_ALLOW_ORIGINS`, for example `https://pos.example.com,https://admin.example.com:8443`. Each service reads it from its own environment (`services/<service>/.env` with docker compose). Unset or empty, pages from any origin may call it. An entry with a trailing slash or a path would match no browser, so the service does not start on one. Native clients are not affected (issue #199).
+
 ```bash
 # Prepare test environment file (only change tenant ID if needed)
 cp .env.test.sample .env.test

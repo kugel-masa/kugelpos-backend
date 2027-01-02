@@ -20,6 +20,7 @@ class CashMovementSchema(BaseSchemmaModel):
 
 class ExpectedCashSchema(BaseSchemmaModel):
     cash_sales: float = 0.0
+    non_cash_change: float = 0.0
     cash_in: CashMovementSchema = CashMovementSchema()
     cash_out: CashMovementSchema = CashMovementSchema()
     total: float = 0.0

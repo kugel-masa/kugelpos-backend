@@ -1,12 +1,19 @@
 # Copyright 2025 masa@kugel  # # Licensed under the Apache License, Version 2.0 (the "License");  # you may not use this file except in compliance with the License.  # You may obtain a copy of the License at  # #     http://www.apache.org/licenses/LICENSE-2.0  # # Unless required by applicable law or agreed to in writing, software  # distributed under the License is distributed on an "AS IS" BASIS,  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  # See the License for the specific language governing permissions and  # limitations under the License.
-from fastapi import APIRouter, status, HTTPException, Depends, Path, Query
+from fastapi import APIRouter, status, HTTPException, Depends, Path, Query, Request
 from logging import getLogger
 import inspect
 from typing import List, Optional
 import asyncio
 
+from kugel_common.utils.list_query import MAX_LIST_LIMIT, make_sort_parser
+from app.dependencies.common import DEFAULT_SORT
 from kugel_common.status_codes import StatusCodes
-from kugel_common.security import get_tenant_id_with_security_by_query_optional, verify_tenant_id, get_tenant_id_refusing_terminal
+from kugel_common.security import (
+    bind_store_filter,
+    get_tenant_id_refusing_terminal,
+    get_tenant_id_with_security_by_query_optional,
+    verify_tenant_id,
+)
 from kugel_common.schemas.api_response import ApiResponse
 from app.api.common.pagination import PaginationMetadata
 from kugel_common.exceptions import (
@@ -30,10 +37,22 @@ from app.api.v1.schemas import (
 )
 from app.api.v1.schemas_transformer import SchemasTransformerV1
 from app.dependencies.get_master_services import get_item_book_service_async
-from app.dependencies.common import parse_sort
 
 # Create a router instance for book item master endpoints
 router = APIRouter()
+
+# The fields the list can be sorted by (issue #305)
+parse_sort = make_sort_parser(
+    (
+        "item_book_id",
+        "title",
+        "is_deleted",
+        "created_at",
+        "updated_at",
+    ),
+    default=DEFAULT_SORT,
+    unique_field="item_book_id",
+)
 
 # Get a logger instance for this module
 logger = getLogger(__name__)
@@ -117,6 +136,7 @@ async def create_item_book(
     },
 )
 async def get_item_book_by_id(
+    request: Request,
     item_book_id: str = Path(...),
     tenant_id: str = Path(...),
     include_deleted: bool = Query(False, description="Include logically deleted records (issue #324)"),
@@ -128,7 +148,9 @@ async def get_item_book_by_id(
 
     This endpoint retrieves the details of an item book identified by its unique ID.
     Authentication is required via token or API key. The tenant ID in the path must match
-    the one in the security credentials.
+    the one in the security credentials. A terminal credential reads its own
+    store only: another store_code answers 403, and none means its own store (issue #334).
+    A user JWT is not limited.
 
     Args:
         item_book_id: The unique ID of the item book to retrieve
@@ -144,6 +166,7 @@ async def get_item_book_by_id(
     """
     logger.debug(f"get_item_book_by_id: item_book_id -> {item_book_id}, tenant_id -> {tenant_id}")
     verify_tenant_id(tenant_id, tenant_id_with_security, logger)
+    store_code = bind_store_filter(request, store_code)
     service = await get_item_book_service_async(tenant_id, store_code)
 
     try:
@@ -176,6 +199,7 @@ async def get_item_book_by_id(
     },
 )
 async def get_item_book_detail_by_id(
+    request: Request,
     item_book_id: str = Path(...),
     tenant_id: str = Path(...),
     store_code: str = Query(...),  # for store price
@@ -186,7 +210,8 @@ async def get_item_book_detail_by_id(
 
     This endpoint retrieves detailed information of an item book identified by its unique ID.
     Authentication is required via token or API key. The tenant ID in the path must match
-    the one in the security credentials.
+    the one in the security credentials. A terminal credential reads its own
+    store only: another store_code answers 403 (issue #334). A user JWT is not limited.
 
     Args:
         item_book_id: The unique ID of the item book to retrieve
@@ -202,6 +227,7 @@ async def get_item_book_detail_by_id(
     """
     logger.debug(f"get_item_book_detail_by_id: item_book_id -> {item_book_id}, tenant_id -> {tenant_id}")
     verify_tenant_id(tenant_id, tenant_id_with_security, logger)
+    store_code = bind_store_filter(request, store_code)
     service = await get_item_book_service_async(tenant_id, store_code)
 
     try:
@@ -236,8 +262,8 @@ async def get_item_book_detail_by_id(
 async def get_all_item_books(
     tenant_id: str = Path(...),
     include_deleted: bool = Query(False, description="Include logically deleted records (issue #324)"),
-    limit: int = Query(100),
-    page: int = Query(1),
+    limit: int = Query(100, ge=1, le=MAX_LIST_LIMIT, description="Records per page, 1 to 1000"),
+    page: int = Query(1, ge=1, description="Page number, from 1"),
     sort: list[tuple[str, int]] = Depends(parse_sort),
     tenant_id_with_security: str = Depends(get_tenant_id_with_security_by_query_optional),
 ):

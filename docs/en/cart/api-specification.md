@@ -1400,10 +1400,10 @@ The tenant ID in the path must match the tenant ID from the authentication token
 | `open_counter` | integer | No | - | - |
 | `transaction_type` | array | No | - | - |
 | `receipt_no` | integer | No | - | - |
-| `limit` | integer | No | 100 | - |
-| `page` | integer | No | 1 | - |
+| `limit` | integer | No | 100 | Records per page, 1 to 1000 |
+| `page` | integer | No | 1 | Page number, from 1 |
 | `include_cancelled` | boolean | No | False | - |
-| `sort` | string | No | - | ?sort=field1:1,field2:-1 |
+| `sort` | string | No | - | ?sort=field1:1,field2:-1 (1 asc/-1 desc) |
 | `terminal_id` | string | No | - | - |
 
 **Response:**

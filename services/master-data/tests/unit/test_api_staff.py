@@ -10,7 +10,7 @@ from kugel_common.exceptions import register_exception_handlers
 from kugel_common.security import get_tenant_id_with_security_by_query_optional, get_tenant_id_refusing_terminal
 
 from app.api.v1.staff_master import router as staff_router
-from app.dependencies.common import parse_sort
+from app.api.v1.staff_master import parse_sort
 
 TENANT_ID = "test_tenant"
 NOW = datetime(2025, 1, 1, 12, 0, 0)

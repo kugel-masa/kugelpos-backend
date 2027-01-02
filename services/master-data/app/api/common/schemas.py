@@ -392,7 +392,7 @@ class BaseSettingsMasterValue(BaseSchemaModel):
     Used for hierarchical settings resolution.
     """
 
-    store_code: str = None
+    store_code: Optional[str] = None  # None: the value applies to every store of the tenant (issue #414)
     terminal_no: Optional[int] = None
     value: str
 

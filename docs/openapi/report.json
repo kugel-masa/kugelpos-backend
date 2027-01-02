@@ -138,11 +138,13 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "description": "Limit of the number of records to return",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Records per page, 1 to 1000",
               "default": 100,
               "title": "Limit"
             },
-            "description": "Limit of the number of records to return"
+            "description": "Records per page, 1 to 1000"
           },
           {
             "name": "page",
@@ -150,6 +152,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "minimum": 1,
               "description": "Page number to return",
               "default": 1,
               "title": "Page"
@@ -178,11 +181,19 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "description": "?sort=field1:1,field2:-1",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: store_code, category_code, item_code, item_name, promotion_code, promotion_type, gross_amount, discount_amount, net_amount, quantity, discount_quantity, sales_transaction_count, return_transaction_count, transaction_count",
               "title": "Sort"
             },
-            "description": "?sort=field1:1,field2:-1"
+            "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: store_code, category_code, item_code, item_name, promotion_code, promotion_type, gross_amount, discount_amount, net_amount, quantity, discount_quantity, sales_transaction_count, return_transaction_count, transaction_count"
           }
         ],
         "responses": {
@@ -356,11 +367,13 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "description": "Limit of the number of records to return",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Records per page, 1 to 1000",
               "default": 100,
               "title": "Limit"
             },
-            "description": "Limit of the number of records to return"
+            "description": "Records per page, 1 to 1000"
           },
           {
             "name": "page",
@@ -368,6 +381,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "minimum": 1,
               "description": "Page number to return",
               "default": 1,
               "title": "Page"
@@ -396,11 +410,19 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "description": "?sort=field1:1,field2:-1",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: store_code, category_code, item_code, item_name, promotion_code, promotion_type, gross_amount, discount_amount, net_amount, quantity, discount_quantity, sales_transaction_count, return_transaction_count, transaction_count",
               "title": "Sort"
             },
-            "description": "?sort=field1:1,field2:-1"
+            "description": "?sort=field1:1,field2:-1 (1 asc/-1 desc). Sortable fields: store_code, category_code, item_code, item_name, promotion_code, promotion_type, gross_amount, discount_amount, net_amount, quantity, discount_quantity, sales_transaction_count, return_transaction_count, transaction_count"
           }
         ],
         "responses": {
@@ -2980,6 +3002,11 @@
           "cashSales": {
             "type": "number",
             "title": "Cashsales",
+            "default": 0.0
+          },
+          "nonCashChange": {
+            "type": "number",
+            "title": "Noncashchange",
             "default": 0.0
           },
           "cashIn": {

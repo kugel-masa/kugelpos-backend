@@ -5,6 +5,7 @@ from typing import Optional
 from logging import getLogger
 import inspect
 
+from kugel_common.utils.list_query import MAX_LIST_LIMIT, make_sort_parser
 from kugel_common.schemas.api_response import ApiResponse
 from kugel_common.security import get_tenant_id_with_security_by_query_optional, verify_tenant_id
 from kugel_common.status_codes import StatusCodes
@@ -64,28 +65,27 @@ def _validate_business_dates(**dates: Optional[str]) -> None:
 
 
 # parse sort query parameter
-def parse_sort(sort: str = Query(default=None, description="?sort=field1:1,field2:-1")) -> list[tuple[str, int]]:
-    """
-    Parse the sort query parameter into a list of field-order tuples.
-
-    Format example: ?sort=field1:1,field2:-1
-    Where 1 means ascending order and -1 means descending order.
-
-    Args:
-        sort: String representation of sort parameters
-
-    Returns:
-        list[tuple[str, int]]: List of tuples with field name and sort order
-    """
-    sort_list = []
-    if sort is None:
-        # Default sort by store_code in ascending order
-        sort_list = [("store_code", 1)]
-    else:
-        # Parse sort query parameter into list of tuples
-        sort_list = [tuple(item.split(":")) for item in sort.split(",")]
-        sort_list = [(field, int(order)) for field, order in sort_list]
-    return sort_list
+# The fields of the category, item and promotion reports' rows (issue #305). One
+# parameter serves every report type; a field the report's rows lack orders nothing.
+parse_sort = make_sort_parser(
+    (
+        "store_code",
+        "category_code",
+        "item_code",
+        "item_name",
+        "promotion_code",
+        "promotion_type",
+        "gross_amount",
+        "discount_amount",
+        "net_amount",
+        "quantity",
+        "discount_quantity",
+        "sales_transaction_count",
+        "return_transaction_count",
+        "transaction_count",
+    ),
+    default=[("store_code", 1)],
+)
 
 
 # API get report for store  #  token or (api_key and terminal_id) is required
@@ -113,8 +113,8 @@ async def get_report_for_store(
     business_date_to: str = Query(None, description="End date for date range (YYYYMMDD format)"),
     open_counter: int = Query(None, description="Open counter for flash and daily, None for total in business date"),
     business_counter: int = Query(None, description="Business counter for the report"),
-    limit: int = Query(100, description="Limit of the number of records to return"),
-    page: int = Query(1, description="Page number to return"),
+    limit: int = Query(100, ge=1, le=MAX_LIST_LIMIT, description="Records per page, 1 to 1000"),
+    page: int = Query(1, ge=1, description="Page number to return"),
     sort: list[tuple[str, int]] = Depends(parse_sort),
     report_service: ReportService = Depends(get_report_service),
     requesting_staff_id: Optional[str] = Depends(get_requesting_staff_id),
@@ -294,8 +294,8 @@ async def get_report_for_terminal(
     business_date_to: str = Query(None, description="End date for date range (YYYYMMDD format)"),
     open_counter: int = Query(None, description="Open counter for flash and daily, None for total in business date"),
     business_counter: int = Query(None, description="Business counter for the report"),
-    limit: int = Query(100, description="Limit of the number of records to return"),
-    page: int = Query(1, description="Page number to return"),
+    limit: int = Query(100, ge=1, le=MAX_LIST_LIMIT, description="Records per page, 1 to 1000"),
+    page: int = Query(1, ge=1, description="Page number to return"),
     sort: list[tuple[str, int]] = Depends(parse_sort),
     report_service: ReportService = Depends(get_report_service),
     requesting_staff_id: Optional[str] = Depends(get_requesting_staff_id),

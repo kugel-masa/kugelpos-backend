@@ -8,6 +8,7 @@ from starlette.background import BackgroundTask
 import inspect
 import asyncio
 import json
+import time
 
 from kugel_common.schemas.api_response import ApiResponse
 from kugel_common.utils.log_utils import describe_exception, mask_sensitive_data
@@ -1112,70 +1113,80 @@ async def websocket_endpoint(websocket: WebSocket, tenant_id: str, store_code: s
     # Accept the connection
     await connection_manager.connect(websocket, tenant_id, store_code)
 
+    # The token is good until its exp, and so is the connection it opened: a
+    # connection used to outlive it for as long as the client stayed (issue #334)
+    expires_at = payload.get("exp")
+    remaining = None if expires_at is None else int(expires_at) - time.time()
     try:
-        # Send initial connection confirmation
-        await websocket.send_text(
-            json.dumps(
-                {
-                    "type": "connection",
-                    "status": "connected",
-                    "tenant_id": tenant_id,
-                    "store_code": store_code,
-                    "message": "Connected to stock alert service",
-                }
-            )
-        )
-
-        # Get and send current alerts
-        db = await db_helper.get_db_async(f"{settings.DB_NAME_PREFIX}_{tenant_id}")
-        stock_service = StockService(db, alert_service)
-
-        # Get items below reorder point
-        reorder_alerts, _ = await stock_service.get_reorder_alerts_async(tenant_id, store_code)
-        for stock in reorder_alerts:
-            await alert_service.send_alert(
-                {
-                    "type": "stock_alert",
-                    "alert_type": "reorder_point",
-                    "tenant_id": stock.tenant_id,
-                    "store_code": stock.store_code,
-                    "item_code": stock.item_code,
-                    "current_quantity": stock.current_quantity,
-                    "reorder_point": stock.reorder_point,
-                    "reorder_quantity": stock.reorder_quantity,
-                    "timestamp": datetime.now(timezone.utc).isoformat(),
-                }
+        async with asyncio.timeout(remaining) as lifetime:
+            # Send initial connection confirmation
+            await websocket.send_text(
+                json.dumps(
+                    {
+                        "type": "connection",
+                        "status": "connected",
+                        "tenant_id": tenant_id,
+                        "store_code": store_code,
+                        "message": "Connected to stock alert service",
+                    }
+                )
             )
 
-        # Get items below minimum stock
-        low_stocks, _ = await stock_service.get_low_stocks_async(tenant_id, store_code)
-        for stock in low_stocks:
-            await alert_service.send_alert(
-                {
-                    "type": "stock_alert",
-                    "alert_type": "minimum_stock",
-                    "tenant_id": stock.tenant_id,
-                    "store_code": stock.store_code,
-                    "item_code": stock.item_code,
-                    "current_quantity": stock.current_quantity,
-                    "minimum_quantity": stock.minimum_quantity,
-                    "reorder_quantity": stock.reorder_quantity,
-                    "timestamp": datetime.now(timezone.utc).isoformat(),
-                }
-            )
+            # Get and send current alerts
+            db = await db_helper.get_db_async(f"{settings.DB_NAME_PREFIX}_{tenant_id}")
+            stock_service = StockService(db, alert_service)
 
-        # Keep connection alive and handle messages
-        while True:
-            # Wait for messages from client (ping/pong)
-            data = await websocket.receive_text()
+            # Get items below reorder point
+            reorder_alerts, _ = await stock_service.get_reorder_alerts_async(tenant_id, store_code)
+            for stock in reorder_alerts:
+                await alert_service.send_alert(
+                    {
+                        "type": "stock_alert",
+                        "alert_type": "reorder_point",
+                        "tenant_id": stock.tenant_id,
+                        "store_code": stock.store_code,
+                        "item_code": stock.item_code,
+                        "current_quantity": stock.current_quantity,
+                        "reorder_point": stock.reorder_point,
+                        "reorder_quantity": stock.reorder_quantity,
+                        "timestamp": datetime.now(timezone.utc).isoformat(),
+                    }
+                )
 
-            # Handle ping messages
-            if data == "ping":
-                await websocket.send_text("pong")
+            # Get items below minimum stock
+            low_stocks, _ = await stock_service.get_low_stocks_async(tenant_id, store_code)
+            for stock in low_stocks:
+                await alert_service.send_alert(
+                    {
+                        "type": "stock_alert",
+                        "alert_type": "minimum_stock",
+                        "tenant_id": stock.tenant_id,
+                        "store_code": stock.store_code,
+                        "item_code": stock.item_code,
+                        "current_quantity": stock.current_quantity,
+                        "minimum_quantity": stock.minimum_quantity,
+                        "reorder_quantity": stock.reorder_quantity,
+                        "timestamp": datetime.now(timezone.utc).isoformat(),
+                    }
+                )
+
+            # Keep connection alive and handle messages
+            while True:
+                # Wait for messages from client (ping/pong)
+                data = await websocket.receive_text()
+
+                # Handle ping messages
+                if data == "ping":
+                    await websocket.send_text("pong")
 
     except WebSocketDisconnect:
         await connection_manager.disconnect(websocket, tenant_id, store_code)
         logger.info(f"WebSocket disconnected for tenant {tenant_id}, store {store_code}")
     except Exception as e:
-        logger.error(f"WebSocket error: {e}")
+        # Out of the registry first, so no alert is sent on a closing connection
         await connection_manager.disconnect(websocket, tenant_id, store_code)
+        if isinstance(e, TimeoutError) and lifetime.expired():
+            logger.info(f"WebSocket closed at token expiry for tenant {tenant_id}, store {store_code}")
+            await websocket.close(code=1008, reason="Token expired")
+        else:
+            logger.error(f"WebSocket error: {e}")

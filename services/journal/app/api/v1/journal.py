@@ -7,6 +7,7 @@ from pydantic import Field
 from logging import getLogger
 import inspect
 
+from kugel_common.utils.list_query import MAX_LIST_LIMIT, make_sort_parser
 from kugel_common.security import bind_body_identity, get_tenant_id_with_security_by_query_optional, verify_tenant_id
 from kugel_common.schemas.api_response import ApiResponse
 from kugel_common.status_codes import StatusCodes
@@ -33,28 +34,27 @@ router = APIRouter()
 logger = getLogger(__name__)
 
 
-def parse_sort(sort: str = Query(default=None, description="?sort=field1:1,field2:-1")) -> list[tuple[str, int]]:
-    """
-    Parse the sort query parameter into a list of field-order tuples.
-
-    Format example: ?sort=field1:1,field2:-1
-    Where 1 means ascending order and -1 means descending order.
-
-    Args:
-        sort: String representation of sort parameters
-
-    Returns:
-        list[tuple[str, int]]: List of tuples with field name and sort order
-    """
-    sort_list = []
-    if sort is None:
-        # Default sort by terminal number, business date, and receipt number
-        sort_list = [("terminal_no", 1), ("business_date", 1), ("receipt_no", 1)]
-    else:
-        # Parse sort query parameter into list of tuples
-        sort_list = [tuple(item.split(":")) for item in sort.split(",")]
-        sort_list = [(field, int(order)) for field, order in sort_list]
-    return sort_list
+# The fields the list can be sorted by (issue #305)
+parse_sort = make_sort_parser(
+    (
+        "terminal_no",
+        "transaction_no",
+        "transaction_type",
+        "business_date",
+        "open_counter",
+        "business_counter",
+        "receipt_no",
+        "amount",
+        "quantity",
+        "staff_id",
+        "user_id",
+        "generate_date_time",
+        "created_at",
+        "updated_at",
+    ),
+    # With the _id added to it, this is the order of an index (see create_journal_collection)
+    default=[("terminal_no", 1), ("business_date", 1), ("receipt_no", 1)],
+)
 
 
 def parse_generate_date_time_range(
@@ -194,8 +194,8 @@ async def get_journals(
             f"{MAX_KEYWORD_LENGTH} characters each, without NUL."
         ),
     ),
-    limit: int = Query(100),
-    page: int = Query(1),
+    limit: int = Query(100, ge=1, le=MAX_LIST_LIMIT, description="Records per page, 1 to 1000"),
+    page: int = Query(1, ge=1, description="Page number, from 1"),
     sort: list[tuple[str, int]] = Depends(parse_sort),
     journal_service: JournalService = Depends(get_journal_service),
 ):

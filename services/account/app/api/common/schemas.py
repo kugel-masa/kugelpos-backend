@@ -11,7 +11,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from typing import Optional, TypeVar
 from datetime import datetime
 
@@ -74,6 +74,44 @@ class BaseUserAccountResponse(BaseUserAccount):
     created_at: datetime  # When the account was created
     updated_at: Optional[datetime] = None  # When the account was last updated
     last_login: Optional[datetime] = None  # When the user last logged in
+
+
+class BaseAccountSummary(BaseSchemaModel):
+    """
+    Account as the management endpoints return it (issue #356).
+    Carries no password field at all, neither masked nor hashed.
+    """
+
+    username: str  # Username for authentication
+    is_superuser: bool  # Whether the user has administrative privileges
+    is_active: bool  # Whether the account may sign in
+    created_at: datetime  # When the account was created
+    last_login: Optional[datetime] = None  # When the user last logged in
+
+
+class BaseAccountStatusUpdateRequest(BaseSchemaModel):
+    """
+    Request to deactivate (false) or reactivate (true) an account.
+    """
+
+    is_active: bool
+
+
+class BasePasswordChangeRequest(BaseSchemaModel):
+    """
+    Request of a user to change their own password.
+    """
+
+    current_password: str  # Plain text, checked against the stored hash
+    new_password: str = Field(min_length=1)  # Plain text (will be hashed before storage)
+
+
+class BasePasswordResetRequest(BaseSchemaModel):
+    """
+    Request of a superuser to set another user's password.
+    """
+
+    new_password: str = Field(min_length=1)  # Plain text (will be hashed before storage)
 
 
 class BaseLoginResponse(BaseModel):  # Use BaseModel because no camelCase conversion needed
