@@ -547,6 +547,7 @@ The built-in plugins (cash, cashless, others) settle a payment by the payment ma
 ### Promotion Plugins
 - JSON-based configuration
 - Multiple promotions can be combined
+- A promotion that fails does not stop the sale. Everything the plugin had changed is undone, so its discount is never left on some of the lines only, and the response names it in `promotionFailures` (`promotionType`, and `promotionCode` when one promotion alone failed). The list is rebuilt whenever the totals are calculated and is empty when nothing failed; the register should show it to the clerk (issue #408)
 - Custom discount logic implementation possible
 
 ## Event-Driven Communication

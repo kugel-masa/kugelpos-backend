@@ -91,6 +91,19 @@ class TestCategoryPromoPluginApply:
         assert discount.discount_amount == 0.0  # actual amount is calculated by calc_line_item_logic
         assert discount.promotion_type == "category_discount"
 
+    @pytest.mark.parametrize("detail", [None, {"targetCategoryCodes": ["001"], "discountRate": "ten"}])
+    @pytest.mark.asyncio
+    async def test_an_unreadable_promotion_is_reported_and_the_others_apply(self, plugin, detail):
+        """Issue #408: it was skipped with a log line only."""
+        unreadable = make_promotion(promotion_code="BAD")
+        unreadable.detail = detail
+        cart = make_cart(line_items=[make_line_item(category_code="001")])
+
+        result = await plugin.apply(cart, promotions=[unreadable, make_promotion(promotion_code="GOOD")])
+
+        assert [d.promotion_code for d in result.line_items[0].discounts] == ["GOOD"]
+        assert [(f.promotion_type, f.promotion_code) for f in result.promotion_failures] == [("category_discount", "BAD")]
+
     @pytest.mark.asyncio
     async def test_no_discount_for_non_matching_category(self, plugin):
         """Item with non-matching category gets no discount."""

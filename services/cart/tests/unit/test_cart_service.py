@@ -10,6 +10,7 @@ from app.services import cart_service
 from app.services.cart_service import CartService
 from app.services.logics import calc_subtotal_logic
 from app.models.documents.cart_document import CartDocument
+from app.services.strategies.sales_promo.category_promo import CategoryPromoPlugin
 from app.enums.cart_status import CartStatus
 from app.enums.terminal_status import TerminalStatus
 from app.exceptions import (
@@ -911,6 +912,7 @@ class TestCartServiceApplySalesPromotions:
 
         bad_promo = MagicMock()
         bad_promo.execution_phase = "line_item"
+        bad_promo.promotion_type = "bad"
         bad_promo.apply = AsyncMock(side_effect=Exception("promo error"))
 
         good_promo = MagicMock()
@@ -922,6 +924,39 @@ class TestCartServiceApplySalesPromotions:
         result = await svc._apply_sales_promotions_async(cart, phase="line_item")
         good_promo.apply.assert_awaited_once()
         assert result is cart
+        assert [f.promotion_type for f in cart.promotion_failures] == ["bad"]
+
+    @pytest.mark.asyncio
+    async def test_a_promotion_that_fails_part_way_leaves_no_discount_behind(self):
+        """Issue #408: it failed on the second line, and the first kept its discount."""
+
+        class FailsOnTheSecondLine(CategoryPromoPlugin):
+            def _apply_promotion_to_line_item(self, line_item, promotion_info):
+                if line_item.line_no == 2:
+                    raise RuntimeError("broken")
+                super()._apply_promotion_to_line_item(line_item, promotion_info)
+
+        by_hand = CartDocument.DiscountInfo(seq_no=1, discount_type="DiscountAmount", discount_value=5.0)
+        cart = _make_cart_doc()
+        cart.line_items = [
+            CartDocument.CartLineItem(line_no=n, category_code="001", unit_price=100.0, quantity=1, discounts=discounts)
+            for n, discounts in ((1, [by_hand]), (2, []))
+        ]
+        cart.masters.promotions = [
+            PromotionMasterDocument(
+                promotion_code="P1",
+                promotion_type="category_discount",
+                name="P",
+                detail={"targetCategoryCodes": ["001"], "discountRate": 10.0},
+            )
+        ]
+        svc = _build_service(cart_doc=cart)
+        svc.sales_promo_strategies = [FailsOnTheSecondLine()]
+
+        result = await svc._apply_sales_promotions_async(cart, phase="line_item")
+
+        assert [[d.discount_value for d in line.discounts] for line in result.line_items] == [[5.0], []]
+        assert [(f.promotion_type, f.promotion_code) for f in result.promotion_failures] == [("category_discount", None)]
 
 
 class TestCartServicePromotionFetch:

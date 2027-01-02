@@ -214,6 +214,7 @@ async def test_category_promo_applied_to_cart(http_client):
         assert discount.get("promotionType") == "category_discount"
         assert discount.get("discountType") == "DiscountPercentage"
         assert discount.get("discountValue") == 10.0
+        assert res["data"]["promotionFailures"] == []
         print("Category promotion applied successfully!")
 
     finally:

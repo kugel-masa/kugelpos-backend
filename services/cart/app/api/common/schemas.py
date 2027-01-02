@@ -204,6 +204,17 @@ class SnapshotEnvelope(BaseSchemmaModel):
     signature: str
 
 
+class BasePromotionFailure(BaseSchemmaModel):
+    """
+    A promotion that could not be applied to the cart.
+
+    promotion_code is null when the failure is not of one promotion alone.
+    """
+
+    promotion_type: Optional[str] = None
+    promotion_code: Optional[str] = None
+
+
 class BaseCart(BaseTran):
     """
     Model representing a cart in the system, extending the base transaction.
@@ -214,6 +225,9 @@ class BaseCart(BaseTran):
     cart_status: str
     subtotal_amount: float
     balance_amount: float
+    # Promotions that could not be applied, so a discount may be missing from
+    # the totals (issue #408). Empty when every one was applied or did not match.
+    promotion_failures: list[BasePromotionFailure] = []
     # Signed snapshot of the cart after the mutation was applied (issue #148).
     # None when snapshot generation is degraded.
     signed_snapshot: Optional[SnapshotEnvelope] = None
