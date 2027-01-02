@@ -82,7 +82,8 @@ class ItemServiceImpl(item_service_pb2_grpc.ItemServiceServicer):
             response = item_service_pb2.ItemDetailResponse(
                 item_code=item.item_code,
                 item_name=item.description or "",
-                price=int(price) if price else 0,
+                price=int(price) if price else 0,  # Kept for a client that does not read exact_price
+                exact_price=price or 0,
                 tax_rate=int(item.tax_code) if item.tax_code else 0,
                 category_code=item.category_code or "",
                 barcode=item.item_code,  # Using item_code as barcode for now

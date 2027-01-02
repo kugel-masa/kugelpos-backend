@@ -56,13 +56,13 @@ class StockService:
         """Update stock quantity and record the update with atomic operations to prevent race conditions.
 
         When `terminal_no` and `transaction_no` are supplied, the resulting
-        StockUpdateDocument carries them too — the unique partial index on
-        `(tenant_id, store_code, terminal_no, transaction_no, item_code,
-        update_type)` then ensures Dapr cannot double-apply the same
-        transaction even if the state-store idempotency check misses
-        (issue #98). On `DuplicateKeyException`, the inventory $inc is
-        rolled back and the existing record is returned instead, keeping
-        stock balanced.
+        StockUpdateDocument carries them too. With `cart_id`, the record's
+        `_id` is derived from `(tenant_id, store_code, cart_id, item_code,
+        update_type)`, the key of the unique index, so Dapr cannot double-apply
+        the same transaction even if the state-store idempotency check misses
+        (issue #98), nor while the index does not exist (issue #413). On
+        `DuplicateKeyException`, the inventory $inc is rolled back and the
+        existing record is returned instead, keeping stock balanced.
         """
 
         # Use atomic update with upsert - this handles both existing and non-existing documents
@@ -281,17 +281,11 @@ class StockService:
         stock = await self._stock_repository.find_by_item_async(tenant_id, store_code, item_code)
 
         if stock is None:
-            # Create new stock record with minimum quantity
-            stock = StockDocument(
-                tenant_id=tenant_id,
-                store_code=store_code,
-                item_code=item_code,
-                current_quantity=0.0,
-                minimum_quantity=minimum_quantity,
-                reorder_point=0.0,
-                reorder_quantity=0.0,
+            # An upsert, so that a sale creating the row at the same moment does
+            # not leave two of them (issue #413)
+            await self._stock_repository.set_levels_async(
+                tenant_id, store_code, item_code, {"minimum_quantity": minimum_quantity}
             )
-            await self._stock_repository.create_async(stock)
             return True
         else:
             # Update existing stock
@@ -307,17 +301,12 @@ class StockService:
         stock = await self._stock_repository.find_by_item_async(tenant_id, store_code, item_code)
 
         if stock is None:
-            # Create new stock record with reorder parameters
-            stock = StockDocument(
-                tenant_id=tenant_id,
-                store_code=store_code,
-                item_code=item_code,
-                current_quantity=0.0,
-                minimum_quantity=0.0,
-                reorder_point=reorder_point,
-                reorder_quantity=reorder_quantity,
+            stock = await self._stock_repository.set_levels_async(
+                tenant_id,
+                store_code,
+                item_code,
+                {"reorder_point": reorder_point, "reorder_quantity": reorder_quantity},
             )
-            await self._stock_repository.create_async(stock)
 
             # Check if new stock triggers alerts
             if self._alert_service:

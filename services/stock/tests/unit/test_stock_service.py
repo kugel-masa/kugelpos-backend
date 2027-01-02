@@ -247,12 +247,12 @@ class TestSetMinimumQuantity:
         """When stock doesn't exist, creates a new record."""
         svc, stock_repo, _ = make_service()
         stock_repo.find_by_item_async.return_value = None
-        stock_repo.create_async.return_value = None
+        stock_repo.set_levels_async.return_value = make_stock()
 
         result = await svc.set_minimum_quantity_async("T001", "S001", "NEW-ITEM", 15.0)
 
         assert result is True
-        stock_repo.create_async.assert_called_once()
+        stock_repo.set_levels_async.assert_awaited_once()
 
     @pytest.mark.asyncio
     async def test_set_minimum_quantity_updates_existing(self):
@@ -277,12 +277,12 @@ class TestSetReorderParameters:
         """When stock doesn't exist, creates a new record."""
         svc, stock_repo, _ = make_service()
         stock_repo.find_by_item_async.return_value = None
-        stock_repo.create_async.return_value = None
+        stock_repo.set_levels_async.return_value = make_stock()
 
         result = await svc.set_reorder_parameters_async("T001", "S001", "NEW-ITEM", 25.0, 50.0)
 
         assert result is True
-        stock_repo.create_async.assert_called_once()
+        stock_repo.set_levels_async.assert_awaited_once()
 
     @pytest.mark.asyncio
     async def test_set_reorder_updates_existing(self):
@@ -599,10 +599,10 @@ class TestSetReorderParametersWithAlert:
 
         # Stock does not exist yet
         stock_repo.find_by_item_async.return_value = None
-        stock_repo.create_async.return_value = None
+        stock_repo.set_levels_async.return_value = make_stock()
 
         result = await svc.set_reorder_parameters_async("T001", "S001", "NEW-ITEM", 25.0, 50.0)
 
         assert result is True
-        stock_repo.create_async.assert_called_once()
+        stock_repo.set_levels_async.assert_awaited_once()
         mock_alert.check_and_send_alerts.assert_called_once()

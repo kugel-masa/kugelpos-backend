@@ -1,16 +1,57 @@
 # Copyright 2025 masa@kugel  # # Licensed under the Apache License, Version 2.0 (the "License");  # you may not use this file except in compliance with the License.  # You may obtain a copy of the License at  # #     http://www.apache.org/licenses/LICENSE-2.0  # # Unless required by applicable law or agreed to in writing, software  # distributed under the License is distributed on an "AS IS" BASIS,  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  # See the License for the specific language governing permissions and  # limitations under the License.
 from typing import List, Optional
 from datetime import datetime
+from logging import getLogger
 from pymongo.asynchronous.database import AsyncDatabase
+from pymongo.errors import DuplicateKeyError
+from kugel_common.exceptions import DuplicateKeyException, RepositoryException
 from kugel_common.models.repositories.abstract_repository import AbstractRepository
+from kugel_common.utils.log_utils import describe_exception
+from kugel_common.utils.misc import get_app_time
 from app.models.documents.stock_update_document import StockUpdateDocument
+from app.models.repositories.natural_key_id import natural_key_id
 from app.config.settings import settings
 from app.enums.update_type import UpdateType
+
+logger = getLogger(__name__)
 
 
 class StockUpdateRepository(AbstractRepository[StockUpdateDocument]):
     def __init__(self, database: AsyncDatabase):
         super().__init__(settings.DB_COLLECTION_NAME_STOCK_UPDATE, StockUpdateDocument, database)
+
+    async def create_async(self, document: StockUpdateDocument) -> bool:
+        """
+        Insert an update record, once per transaction and item.
+
+        The record of a transaction gets an ``_id`` derived from the same key as
+        the unique index, so a second one is refused with DuplicateKeyException
+        even while that index does not exist (issue #413). A manual adjustment
+        has no cart_id and is stored as before.
+        """
+        if document.cart_id is None:
+            return await super().create_async(document)
+        if self.dbcollection is None:
+            await self.initialize()
+        document.created_at = get_app_time()
+        record_id = natural_key_id(
+            {
+                "tenant_id": document.tenant_id,
+                "store_code": document.store_code,
+                "cart_id": document.cart_id,
+                "item_code": document.item_code,
+                "update_type": document.update_type.value,
+            }
+        )
+        try:
+            await self.dbcollection.insert_one({**document.model_dump(), "_id": record_id}, session=self.session)
+        except DuplicateKeyError as e:
+            message = f"Duplicate stock update: {describe_exception(e)}"
+            raise DuplicateKeyException(message, self.collection_name, record_id, logger) from e
+        except Exception as e:
+            message = f"Failed to save a stock update. cart_id: {document.cart_id}, item_code: {document.item_code}"
+            raise RepositoryException(message, self.collection_name, logger, e) from e
+        return True
 
     async def find_by_item_async(
         self, tenant_id: str, store_code: str, item_code: str, skip: int = 0, limit: int = 100
