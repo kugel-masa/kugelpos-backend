@@ -76,6 +76,9 @@ def user_header():
 @pytest.mark.asyncio
 async def test_a_failing_transaction_is_given_up_and_replayed_once(http_client, state_store, user_header):
     tran = _tranlog(_tenant(), 23090 + uuid.uuid4().int % 900).model_dump(mode="json")
+    # A journal is unique by terminal, type and time, not by transaction number. _tranlog takes
+    # the second from the number, so a random one could match a journal another test stored.
+    tran["generate_date_time"] = "2026-01-01T11:00:00"
     event_id = f"journal-dl-{uuid.uuid4().hex[:8]}"
     tran["event_id"] = event_id
     event = {"id": "cloud-1", "topic": "topic-tranlog", "data": tran}
