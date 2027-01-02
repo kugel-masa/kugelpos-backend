@@ -2,7 +2,7 @@
 from logging import getLogger
 from pymongo.asynchronous.database import AsyncDatabase
 
-from kugel_common.exceptions import RepositoryException, NotFoundException
+from kugel_common.exceptions import NotFoundException
 
 from app.config.settings import settings
 from kugel_common.models.repositories.abstract_repository import AbstractRepository

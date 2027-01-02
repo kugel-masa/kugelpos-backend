@@ -8,7 +8,7 @@ Issue #85
 
 import asyncio
 import os
-from datetime import datetime, timezone
+from datetime import datetime
 
 import pytest
 
@@ -16,7 +16,6 @@ from kugel_common.models.documents.base_tranlog import BaseTransaction
 from app.models.repositories.tranlog_repository import TranlogRepository
 from app.models.repositories.cash_in_out_log_repository import CashInOutLogRepository
 from app.models.repositories.open_close_log_repository import OpenCloseLogRepository
-from app.models.repositories.daily_info_document_repository import DailyInfoDocumentRepository
 from app.models.repositories.terminal_info_web_repository import TerminalInfoWebRepository
 
 
@@ -48,7 +47,6 @@ async def test_external_tax_with_discount_and_return(set_env_vars):
     tran_repo = TranlogRepository(db, tenant_id)
     cash_repo = CashInOutLogRepository(db, tenant_id)
     open_close_repo = OpenCloseLogRepository(db, tenant_id)
-    daily_info_repo = DailyInfoDocumentRepository(db, tenant_id)
     terminal_info_repo = TerminalInfoWebRepository(tenant_id, "TEST_STORE")
 
     collection = db[tran_repo.collection_name]
@@ -61,7 +59,6 @@ async def test_external_tax_with_discount_and_return(set_env_vars):
     })
 
     # Create sale transaction (external tax)
-    from datetime import datetime
 
     sale_transaction = BaseTransaction(
         tenant_id=tenant_id,
@@ -254,7 +251,7 @@ async def test_external_tax_with_discount_and_return(set_env_vars):
     # Verify the formula holds
     # 純売上 = 総売上 - 返品 - 明細値引 - 小計値引 - 税額
     # Since we don't have direct access to net_tax in the report, we verify via the result
-    print(f"\n✅ Formula verification:")
+    print("\n✅ Formula verification:")
     print(f"   純売上 ({sales_net_amount}) = 総売上 ({sales_gross_amount}) - 返品 ({returns_amount}) - 明細値引 ({discount_for_lineitems_amount}) - 小計値引 ({discount_for_subtotal_amount}) - 税額 (0)")
     print(f"   {sales_net_amount} = {sales_gross_amount} - {returns_amount} - {discount_for_lineitems_amount} - {discount_for_subtotal_amount} - 0")
     print(f"   {sales_net_amount} = {sales_gross_amount - returns_amount - discount_for_lineitems_amount - discount_for_subtotal_amount}")

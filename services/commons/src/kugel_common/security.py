@@ -17,7 +17,6 @@ import jwt
 from jwt.exceptions import PyJWTError as JWTError
 from logging import getLogger, Logger
 from typing import Iterable, Mapping, NamedTuple, Optional
-import json
 
 from kugel_common.config.settings import settings
 from kugel_common.database import database as db_helper

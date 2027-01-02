@@ -1,9 +1,13 @@
 # Copyright 2025 masa@kugel  # # Licensed under the Apache License, Version 2.0 (the "License");  # you may not use this file except in compliance with the License.  # You may obtain a copy of the License at  # #     http://www.apache.org/licenses/LICENSE-2.0  # # Unless required by applicable law or agreed to in writing, software  # distributed under the License is distributed on an "AS IS" BASIS,  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  # See the License for the specific language governing permissions and  # limitations under the License.  # setup logging
-import logging, logging.config
+# The environment and logging are set up before the other imports, which read them on import.
+# ruff: noqa: E402
+import logging
+import logging.config
 
 logging.config.fileConfig("app/logging.conf")
 
-import os, pytest
+import os
+import pytest
 
 # Module-level env bootstrap: must run BEFORE any test file imports the
 # service app so app.config.settings sees the correct DB_NAME_PREFIX /
@@ -23,7 +27,6 @@ os.environ.setdefault("STORE_CODE", "5678")
 os.environ.setdefault("TERMINAL_ID", f"{os.environ.get('TENANT_ID', 'T9999')}-5678-9")
 import pytest_asyncio
 from httpx import AsyncClient
-from datetime import datetime
 from kugel_common.utils.misc import get_app_time
 from dotenv import load_dotenv
 
@@ -157,12 +160,6 @@ async def setup_db(set_env_vars):
     await db_helper.close_client_async()
 
 
-@pytest.fixture
-def test_store_code():
-    """Test store code from environment"""
-    return os.getenv("STORE_CODE", "5678")
-
-
 @pytest_asyncio.fixture
 async def test_auth_headers(set_env_vars):
     """Test authentication headers"""
@@ -225,7 +222,6 @@ async def db_client(set_env_vars):
 
 
 # Export test constants for use in other test files  # Load .env.test to get values
-from dotenv import load_dotenv
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 dotenv_path = os.path.join(ROOT_DIR, ".env.test")
@@ -233,13 +229,11 @@ load_dotenv(dotenv_path=dotenv_path, override=True)
 
 # Test constants
 tenant_id = os.getenv("TENANT_ID", "J5578")
-test_store_code = "5678"  # Hardcoded as per convention in all services
 
 
-# Add back the test_store_code fixture that was previously defined
 @pytest.fixture
 def test_store_code():
-    """Test store code from environment"""
+    """Hardcoded as per convention in all services"""
     return "5678"
 
 

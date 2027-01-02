@@ -340,7 +340,6 @@ async def test_a_server_numbered_race_is_not_written_down(http_client, api_heade
     )
     opened = response.json()["data"]
     cart_id = opened["cartId"]
-    snapshot = opened["signedSnapshot"]
     carts_created.append(cart_id)
     await http_client.post(
         f"/api/v1/carts/{cart_id}/lineItems?terminal_id={opened_terminal_id}",

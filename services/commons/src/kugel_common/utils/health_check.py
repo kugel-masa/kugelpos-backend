@@ -18,7 +18,6 @@ import asyncio
 import time
 import uuid
 from logging import getLogger
-from typing import Optional, Tuple
 
 import httpx
 from pymongo import AsyncMongoClient

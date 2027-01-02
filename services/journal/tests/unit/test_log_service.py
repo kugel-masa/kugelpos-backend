@@ -1,18 +1,18 @@
 # Copyright 2025 masa@kugel  # # Licensed under the Apache License, Version 2.0 (the "License");  # you may not use this file except in compliance with the License.  # You may obtain a copy of the License at  # #     http://www.apache.org/licenses/LICENSE-2.0  # # Unless required by applicable law or agreed to in writing, software  # distributed under the License is distributed on an "AS IS" BASIS,  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  # See the License for the specific language governing permissions and  # limitations under the License.
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
-from datetime import datetime
+from unittest.mock import AsyncMock, patch
 
 from kugel_common.models.documents.base_tranlog import BaseTransaction
 from kugel_common.enums import TransactionType
 from kugel_common.models.documents.user_info_document import UserInfoDocument
 
 from app.services.log_service import LogService
-from app.models.documents.jornal_document import JournalDocument
 from app.models.repositories.tranlog_repository import TranlogRepository
 from app.models.repositories.cash_in_out_log_repository import CashInOutLogRepository
 from app.models.repositories.open_close_log_repository import OpenCloseLogRepository
 from app.services.journal_service import JournalService
+from app.models.documents.cash_in_out_log import CashInOutLog
+from app.models.documents.open_close_log import OpenCloseLog
 
 
 class TestLogService:
@@ -335,8 +335,6 @@ class TestLogService:
         assert journal_call_args["transaction_type"] == expected_type
 
 
-from app.models.documents.cash_in_out_log import CashInOutLog
-from app.models.documents.open_close_log import OpenCloseLog
 
 
 class TestLogServiceCashlog:

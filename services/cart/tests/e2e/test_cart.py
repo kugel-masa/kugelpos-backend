@@ -156,8 +156,6 @@ async def test_cart_operations(http_client):
 
     # Fetch terminal info (terminal_info is no longer cached; see #127)
     terminal_info = await get_terminal_info(tenant_id)
-    store_code = terminal_info["storeCode"]
-    terminal_no = terminal_info["terminalNo"]
     terminal_id = terminal_info["terminalId"]
 
     # Only run the open process if the terminal is not already Opened
@@ -424,7 +422,6 @@ async def test_payment_process(http_client):
     response = await http_client.post(f"/api/v1/carts/{cartId}/subtotal?terminal_id={terminal_id}", headers=header)
     assert response.status_code == status.HTTP_200_OK
     res = response.json()
-    total_amount = res.get("data").get("totalAmountWithTax")
 
     # Partial payment (balance still owed)
     response = await http_client.post(
@@ -531,8 +528,6 @@ async def test_stamp_duty(http_client):
     tenant_id = await create_tenant(http_client, token)
     terminal_info = await get_terminal_info(tenant_id)
     terminal_id = terminal_info["terminalId"]
-    store_code = terminal_info["storeCode"]
-    terminal_no = terminal_info["terminalNo"]
     api_key = os.environ.get("API_KEY")  # set in conftest from create-time response
     header = {"X-API-KEY": api_key}
 

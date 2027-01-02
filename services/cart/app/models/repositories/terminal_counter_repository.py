@@ -5,7 +5,7 @@ import sys
 from pymongo import ReturnDocument
 
 from kugel_common.models.repositories.abstract_repository import AbstractRepository
-from kugel_common.exceptions import CannotCreateException, UpdateNotWorkException, CannotDeleteException
+from kugel_common.exceptions import UpdateNotWorkException
 from kugel_common.models.documents.terminal_info_document import TerminalInfoDocument
 from app.models.documents.terminal_counter_document import TerminalCounterDocument
 from app.config.settings import settings

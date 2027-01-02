@@ -4,7 +4,6 @@ from kugel_common.enums import RoundMethod
 from app.models.documents.cart_document import CartDocument
 from app.models.repositories.tax_master_repository import TaxMasterRepository
 from decimal import Decimal, ROUND_FLOOR, ROUND_HALF_UP, ROUND_CEILING
-import math
 
 
 async def calc_tax_async(cart: CartDocument, tax_master_repo: TaxMasterRepository) -> CartDocument:

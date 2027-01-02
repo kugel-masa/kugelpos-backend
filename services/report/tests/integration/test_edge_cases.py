@@ -21,7 +21,6 @@ from app.models.repositories.tranlog_repository import TranlogRepository
 from app.models.repositories.cash_in_out_log_repository import CashInOutLogRepository
 from app.models.repositories.open_close_log_repository import OpenCloseLogRepository
 from app.services.report_service import ReportService
-from app.models.repositories.daily_info_document_repository import DailyInfoDocumentRepository
 from app.models.repositories.terminal_info_web_repository import TerminalInfoWebRepository
 
 
@@ -56,10 +55,8 @@ async def test_zero_amount_transaction(set_env_vars, clean_test_data):
     db = await local_db_helper.get_db_async(db_name)
 
     # Create repositories first to get correct collection name
-    from app.models.repositories.tranlog_repository import TranlogRepository
     from app.models.repositories.cash_in_out_log_repository import CashInOutLogRepository
     from app.models.repositories.open_close_log_repository import OpenCloseLogRepository
-    from app.models.repositories.daily_info_document_repository import DailyInfoDocumentRepository
     from app.models.repositories.terminal_info_web_repository import TerminalInfoWebRepository
 
     tran_repo = TranlogRepository(db, tenant_id)
@@ -153,7 +150,6 @@ async def test_zero_amount_transaction(set_env_vars, clean_test_data):
     cash_in_out_repo = CashInOutLogRepository(db, tenant_id)
     open_close_repo = OpenCloseLogRepository(db, tenant_id)
     terminal_info_repo = TerminalInfoWebRepository(tenant_id, "STORE001")
-    daily_info_repo = DailyInfoDocumentRepository(db, tenant_id)
 
     report_service = ReportService(
         tran_repo, cash_in_out_repo, open_close_repo, terminal_info_repository=terminal_info_repo
@@ -251,7 +247,6 @@ async def test_empty_taxes_array(set_env_vars, clean_test_data):
     db = await local_db_helper.get_db_async(db_name)
 
     # Create repositories first to get correct collection name
-    from app.models.repositories.tranlog_repository import TranlogRepository
 
     tran_repo = TranlogRepository(db, tenant_id)
 
@@ -322,7 +317,6 @@ async def test_empty_taxes_array(set_env_vars, clean_test_data):
     cash_in_out_repo = CashInOutLogRepository(db, tenant_id)
     open_close_repo = OpenCloseLogRepository(db, tenant_id)
     terminal_info_repo = TerminalInfoWebRepository(tenant_id, "STORE001")
-    daily_info_repo = DailyInfoDocumentRepository(db, tenant_id)
 
     report_service = ReportService(
         tran_repo, cash_in_out_repo, open_close_repo, terminal_info_repository=terminal_info_repo
@@ -405,7 +399,6 @@ async def test_rounding_one_yen_difference(set_env_vars, clean_test_data):
     db = await local_db_helper.get_db_async(db_name)
 
     # Create repositories first to get correct collection name
-    from app.models.repositories.tranlog_repository import TranlogRepository
 
     tran_repo = TranlogRepository(db, tenant_id)
 
@@ -485,7 +478,6 @@ async def test_rounding_one_yen_difference(set_env_vars, clean_test_data):
     cash_in_out_repo = CashInOutLogRepository(db, tenant_id)
     open_close_repo = OpenCloseLogRepository(db, tenant_id)
     terminal_info_repo = TerminalInfoWebRepository(tenant_id, "STORE001")
-    daily_info_repo = DailyInfoDocumentRepository(db, tenant_id)
 
     report_service = ReportService(
         tran_repo, cash_in_out_repo, open_close_repo, terminal_info_repository=terminal_info_repo
@@ -577,7 +569,6 @@ async def test_three_way_payment_split(set_env_vars, clean_test_data):
     db = await local_db_helper.get_db_async(db_name)
 
     # Create repositories first to get correct collection name
-    from app.models.repositories.tranlog_repository import TranlogRepository
 
     tran_repo = TranlogRepository(db, tenant_id)
 
@@ -663,7 +654,6 @@ async def test_three_way_payment_split(set_env_vars, clean_test_data):
     cash_in_out_repo = CashInOutLogRepository(db, tenant_id)
     open_close_repo = OpenCloseLogRepository(db, tenant_id)
     terminal_info_repo = TerminalInfoWebRepository(tenant_id, "STORE001")
-    daily_info_repo = DailyInfoDocumentRepository(db, tenant_id)
 
     report_service = ReportService(
         tran_repo, cash_in_out_repo, open_close_repo, terminal_info_repository=terminal_info_repo
@@ -767,7 +757,6 @@ async def test_five_way_payment_split(set_env_vars, clean_test_data):
     db = await local_db_helper.get_db_async(db_name)
 
     # Create repositories first to get correct collection name
-    from app.models.repositories.tranlog_repository import TranlogRepository
 
     tran_repo = TranlogRepository(db, tenant_id)
 
@@ -865,7 +854,6 @@ async def test_five_way_payment_split(set_env_vars, clean_test_data):
     cash_in_out_repo = CashInOutLogRepository(db, tenant_id)
     open_close_repo = OpenCloseLogRepository(db, tenant_id)
     terminal_info_repo = TerminalInfoWebRepository(tenant_id, "STORE001")
-    daily_info_repo = DailyInfoDocumentRepository(db, tenant_id)
 
     report_service = ReportService(
         tran_repo, cash_in_out_repo, open_close_repo, terminal_info_repository=terminal_info_repo

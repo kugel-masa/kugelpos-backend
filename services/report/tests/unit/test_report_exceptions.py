@@ -73,7 +73,7 @@ def test_exception_with_logger(class_name, expected_code, expected_status):
 
     exc_class = getattr(mod, class_name)
     mock_logger = MagicMock()
-    exc = exc_class("log this", logger=mock_logger)
+    exc_class("log this", logger=mock_logger)
 
     mock_logger.log.assert_called_once()
 

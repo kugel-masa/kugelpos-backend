@@ -3,7 +3,6 @@ Unit tests for CartService.
 All external dependencies (repos, tran_service, strategies) are mocked.
 """
 import pytest
-import pytest_asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from app.services import cart_service
@@ -26,7 +25,7 @@ from app.exceptions import (
     StrategyPluginException,
     BadRequestBodyException,
 )
-from kugel_common.exceptions import EventBadSequenceException, NotFoundException, ServiceException
+from kugel_common.exceptions import NotFoundException, ServiceException
 from app.models.documents.promotion_master_document import PromotionMasterDocument
 
 

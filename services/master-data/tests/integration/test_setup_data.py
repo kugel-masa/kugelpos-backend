@@ -43,7 +43,7 @@ async def setup_db(set_env_vars):
     category_service_repo = CategoryMasterRepository(db, os.environ.get("TENANT_ID"))
     category_service = CategoryMasterService(category_service_repo)
 
-    category = await category_service.create_category_async(
+    await category_service.create_category_async(
         category_code="001", description="Category1", description_short="Cat1", tax_code="01"
     )
 
@@ -103,7 +103,7 @@ async def setup_db(set_env_vars):
     payment_service = PaymentMasterService(payment_service_repo)
 
     # cash payment
-    payment = await payment_service.create_payment_async(
+    await payment_service.create_payment_async(
         payment_code="01",
         description="Cash",
         limit_amount=0.0,
@@ -114,7 +114,7 @@ async def setup_db(set_env_vars):
     )
 
     # cashless payment
-    payment = await payment_service.create_payment_async(
+    await payment_service.create_payment_async(
         payment_code="11",
         description="Cashless",
         limit_amount=100000.0,
@@ -125,7 +125,7 @@ async def setup_db(set_env_vars):
     )
 
     # others payment
-    payment = await payment_service.create_payment_async(
+    await payment_service.create_payment_async(
         payment_code="12",
         description="Others",
         limit_amount=100000.0,
@@ -148,7 +148,7 @@ async def setup_db(set_env_vars):
         {"store_code": "5678", "terminal_no": 9, "value": "this value is for terminal 9"},
         {"store_code": "5678", "value": "this value is for store 5678"},
     ]
-    settings = await settings_service.create_settings_async("store_name", "default name", values)
+    await settings_service.create_settings_async("store_name", "default name", values)
 
     yield db
     print("Database setup completed")

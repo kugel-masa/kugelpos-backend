@@ -32,7 +32,6 @@ def http_client(carrying_client):
 
 async def get_jwt_header() -> dict:
     """Get JWT auth header for the test terminal."""
-    terminal_id = os.environ.get("TERMINAL_ID")
     api_key = os.environ.get("API_KEY")
 
     async with AsyncClient() as client:
@@ -66,7 +65,6 @@ async def test_jwt_cart_operations(http_client):
     """Cart CRUD with JWT: create, get, cancel."""
     await ensure_terminal_ready()
     header = await get_jwt_header()
-    tenant_id = os.environ.get("TENANT_ID")
 
     # Create cart
     response = await http_client.post(

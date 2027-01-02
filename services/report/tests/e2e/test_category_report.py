@@ -13,10 +13,8 @@
 # limitations under the License.
 import pytest
 import os
-import asyncio
 from fastapi import status
 from httpx import AsyncClient
-from datetime import datetime
 from kugel_common.utils.misc import get_app_time
 from tests.e2e.terminal_api_key import issue_terminal_api_key
 
@@ -125,10 +123,10 @@ async def test_category_report_operations(http_client):
     assert res.get("code") == status.HTTP_200_OK
     assert res.get("data") is not None
     
-    print(f"\n=== CATEGORY FLASH REPORT DATA (STORE) ===")
+    print("\n=== CATEGORY FLASH REPORT DATA (STORE) ===")
     print(f"Full data response: {res.get('data')}")
     print(f"Categories in response: {res.get('data', {}).get('categories', [])}")
-    print(f"===================================\n")
+    print("===================================\n")
     
     check_category_report_data(res.get("data"))
     print(f"category flash report for store receipt : \n {res.get('data').get('receiptText')}")
@@ -331,7 +329,6 @@ async def test_category_report_format_verification(http_client):
     
     assert response.status_code == status.HTTP_200_OK
     res = response.json()
-    receipt_text = res.get("data").get("receiptText")
     
     # Verify receipt format
     journal_text = res.get("data").get("journalText")

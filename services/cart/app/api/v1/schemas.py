@@ -10,7 +10,6 @@ from app.api.common.schemas import (
     BaseItemQuantityUpdateRequest,
     BaseItemUnitPriceUpdateRequest,
     BasePaymentRequest,
-    BaseDiscount,
     BaseCartCreateRequest,
     BaseCartCreateResponse,
     BaseCartDeleteResponse,

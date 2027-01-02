@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, patch, MagicMock
 from datetime import datetime
 import httpx
 from httpx import AsyncClient, ASGITransport
-from fastapi import FastAPI, HTTPException, status, Request
+from fastapi import FastAPI, HTTPException, Request
 
 from app.api.v1.tenant import router
 from app.dependencies.get_tenant_service import (

@@ -3,29 +3,13 @@
 Imports / helpers preserved from the original.
 """
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 from app.services.terminal_service import TerminalService
 from app.models.documents.terminal_info_document import TerminalInfoDocument
 from app.enums.terminal_status import TerminalStatus
-from app.enums.function_mode import FunctionMode
 from app.exceptions import (
-    NotFoundException,
-    AlreadyExistException,
-    TerminalNotFoundException,
-    TerminalAlreadyExistsException,
-    TerminalAlreadySignedInException,
-    TerminalStatusException,
-    SignInOutException,
     StoreNotFoundException,
-    InternalErrorException,
-)
-from app.models.documents.terminallog_delivery_status_document import TerminallogDeliveryStatus
-from app.exceptions import (
-    TerminalNotSignedInException,
-    CashInOutException,
-    TerminalOpenException,
-    TerminalCloseException,
 )
 
 
@@ -218,7 +202,7 @@ class TestTerminalServiceList:
         svc, repos = make_service()
         repos["terminal_info_repo"].get_terminal_info_list_async.return_value = [make_terminal()]
 
-        result = await svc.get_terminal_info_list_async(limit=10, page=1, sort=[], store_code="S001")
+        await svc.get_terminal_info_list_async(limit=10, page=1, sort=[], store_code="S001")
 
         repos["terminal_info_repo"].get_terminal_info_list_async.assert_called_once_with(
             limit=10, page=1, sort=[], store_code="S001"

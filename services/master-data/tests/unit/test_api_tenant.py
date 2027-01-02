@@ -1,6 +1,6 @@
 """Unit tests for tenant setup API endpoint."""
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 from httpx import AsyncClient, ASGITransport
 from fastapi import FastAPI
 

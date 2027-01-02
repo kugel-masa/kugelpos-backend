@@ -11,7 +11,6 @@
 
 import os
 import pytest
-from datetime import datetime
 
 from kugel_common.enums import TransactionType
 from kugel_common.models.documents.base_tranlog import BaseTransaction
@@ -19,7 +18,6 @@ from app.models.repositories.tranlog_repository import TranlogRepository
 from app.models.repositories.cash_in_out_log_repository import CashInOutLogRepository
 from app.models.repositories.open_close_log_repository import OpenCloseLogRepository
 from app.services.report_service import ReportService
-from app.models.repositories.daily_info_document_repository import DailyInfoDocumentRepository
 from app.models.repositories.terminal_info_web_repository import TerminalInfoWebRepository
 
 
@@ -58,7 +56,6 @@ async def test_store_wide_daily_integrity(set_env_vars):
     tran_repo = TranlogRepository(db, os.environ.get("TENANT_ID"))
     cash_repo = CashInOutLogRepository(db, os.environ.get("TENANT_ID"))
     open_close_repo = OpenCloseLogRepository(db, os.environ.get("TENANT_ID"))
-    daily_info_repo = DailyInfoDocumentRepository(db, os.environ.get("TENANT_ID"))
     terminal_info_repo = TerminalInfoWebRepository(db, os.environ.get("TENANT_ID"))
 
     collection = db[tran_repo.collection_name]
@@ -269,8 +266,8 @@ async def test_store_wide_daily_integrity(set_env_vars):
     sales_with_tax = sales_net + tax_total
 
     print("\n=== STORE-WIDE DAILY INTEGRITY TEST ===")
-    print(f"Terminals: 3 (T1: 2 trans, T2: 3 trans, T3: 2 trans [1 sale + 1 return])")
-    print(f"Total Transactions: 7 (6 NormalSales + 1 ReturnSales)")
+    print("Terminals: 3 (T1: 2 trans, T2: 3 trans, T3: 2 trans [1 sale + 1 return])")
+    print("Total Transactions: 7 (6 NormalSales + 1 ReturnSales)")
     print(f"Sales Net: {sales_net}")
     print(f"Tax Total: {tax_total}")
     print(f"Sales + Tax: {sales_with_tax}")

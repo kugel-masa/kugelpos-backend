@@ -10,7 +10,6 @@ import pytest
 import os
 from fastapi import status
 from httpx import AsyncClient
-from datetime import datetime
 from unittest.mock import patch
 from tests.log_maker import make_tran_log
 from kugel_common.utils.misc import get_app_time, get_app_time_str
@@ -295,7 +294,7 @@ async def test_terminal_id_filtering_with_multi_terminal_data(http_client, clean
 
     # Request TERMINAL-specific report with terminal_id parameter
     # This tests that terminal_id is correctly parsed and used for filtering
-    print(f"\n=== Testing terminal_id filtering ===")
+    print("\n=== Testing terminal_id filtering ===")
     print(f"Requesting terminal report for terminal {terminal_no_1} with terminal_id={terminal_id_1}")
 
     response = await http_client.get(
@@ -373,7 +372,7 @@ async def test_terminal_id_filtering_with_multi_terminal_data(http_client, clean
     expected_amount_2 = amount_terminal_2 * (1 + TAX_RATE)  # 2000 + 10% tax = 2200
     expected_count = 1  # Each terminal has 1 transaction
 
-    print(f"\n=== Verification Results ===")
+    print("\n=== Verification Results ===")
     print(f"Terminal {terminal_no_1}: {sales_count_1} transactions, total {sales_amount_1} yen (expected: {expected_count} transactions, {expected_amount_1} yen)")
     print(f"Terminal {terminal_no_2}: {sales_count_2} transactions, total {sales_amount_2} yen (expected: {expected_count} transactions, {expected_amount_2} yen)")
 
@@ -396,6 +395,6 @@ async def test_terminal_id_filtering_with_multi_terminal_data(http_client, clean
 
     print(f"✓ PASS: Terminal {terminal_no_1} has correct data ({sales_count_1} txn, {sales_amount_1} yen)")
     print(f"✓ PASS: Terminal {terminal_no_2} has correct data ({sales_count_2} txn, {sales_amount_2} yen)")
-    print(f"✓ PASS: Terminals have different amounts (filtering works correctly)")
+    print("✓ PASS: Terminals have different amounts (filtering works correctly)")
 
-    print(f"\n✓ Terminal ID filtering test completed successfully")
+    print("\n✓ Terminal ID filtering test completed successfully")

@@ -6,7 +6,6 @@ import asyncio
 import json
 from httpx import AsyncClient
 from fastapi import status
-from datetime import datetime
 import uuid
 
 # Import test constants from conftest

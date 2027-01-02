@@ -9,7 +9,6 @@ in either the repository or the cart state machine.
 """
 import os
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime
 
 import httpx
 import pytest

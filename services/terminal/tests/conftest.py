@@ -5,6 +5,9 @@
 # You may obtain a copy of the License at
 #
 #     http://www.apache.org/licenses/LICENSE-2.0
+
+# The environment and logging are set up before the other imports, which read them on import.
+# ruff: noqa: E402
 """
 Top-level conftest for terminal service tests.
 

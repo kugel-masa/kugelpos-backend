@@ -6,7 +6,6 @@ from pydantic import ValidationError
 from typing import Optional
 from logging import getLogger
 import json
-import aiohttp
 import inspect
 
 from kugel_common.database import database as db_helper
@@ -39,8 +38,6 @@ from app.models.documents.cash_in_out_log import CashInOutLog
 from app.models.repositories.cash_in_out_log_repository import CashInOutLogRepository
 from app.models.documents.open_close_log import OpenCloseLog
 from app.models.repositories.open_close_log_repository import OpenCloseLogRepository
-from app.config.settings import settings
-from asyncio import Lock
 from kugel_common.utils.log_utils import describe_exception
 from app.exceptions import (
     ExternalServiceException,

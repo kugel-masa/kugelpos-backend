@@ -1,7 +1,7 @@
 """The handler core and the subscription route of stock, apart (#230, R-3)."""
 import os
 from contextlib import ExitStack
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi import FastAPI

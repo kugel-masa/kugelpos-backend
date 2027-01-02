@@ -11,7 +11,6 @@ from app.models.repositories.tranlog_repository import TranlogRepository
 from app.models.repositories.cash_in_out_log_repository import CashInOutLogRepository
 from app.models.repositories.open_close_log_repository import OpenCloseLogRepository
 from app.services.report_service import ReportService
-from app.models.repositories.daily_info_document_repository import DailyInfoDocumentRepository
 from app.models.repositories.terminal_info_web_repository import TerminalInfoWebRepository
 
 
@@ -113,7 +112,6 @@ async def test_split_payment_count_bug(set_env_vars):
     await collection.insert_one(tran1.model_dump())
 
     # Initialize service
-    daily_info_repo = DailyInfoDocumentRepository(db, os.environ.get("TENANT_ID"))
     terminal_info_repo = TerminalInfoWebRepository(os.environ.get("TENANT_ID"), test_store)
     service = ReportService(
         tran_repository=tran_repo,
@@ -146,11 +144,11 @@ async def test_split_payment_count_bug(set_env_vars):
     # THIS IS THE BUG CHECK
     # Expected: count == 1 (one transaction with three split payments)
     # Actual (buggy): count == 3 (counts each payment separately)
-    print(f"\n=== BUG DEMONSTRATION ===")
+    print("\n=== BUG DEMONSTRATION ===")
     print(f"Transaction count: {credit_payment.count}")
-    print(f"Expected: 1 (one transaction)")
+    print("Expected: 1 (one transaction)")
     print(f"Actual: {credit_payment.count} (BUG: counting each split payment as a transaction)")
-    print(f"=======================\n")
+    print("=======================\n")
 
     assert credit_payment.count == 1, \
         f"Expected 1 transaction, but got {credit_payment.count}. " \
@@ -270,7 +268,6 @@ async def test_sales_report_amount_bug(set_env_vars):
     await collection.insert_one(tran1.model_dump())
 
     # Initialize service
-    daily_info_repo = DailyInfoDocumentRepository(db, os.environ.get("TENANT_ID"))
     terminal_info_repo = TerminalInfoWebRepository(os.environ.get("TENANT_ID"), test_store)
     service = ReportService(
         tran_repository=tran_repo,
@@ -297,12 +294,12 @@ async def test_sales_report_amount_bug(set_env_vars):
     # THIS IS THE BUG CHECK
     # Expected: amount == 1000 (total_amount from the single transaction)
     # Actual (buggy): amount == 4000 (1000 × 2 taxes × 2 payments = 4000)
-    print(f"\n=== BUG DEMONSTRATION ===")
+    print("\n=== BUG DEMONSTRATION ===")
     print(f"Sales amount: {sales_net.amount}")
-    print(f"Expected: 1000 (one transaction)")
+    print("Expected: 1000 (one transaction)")
     print(f"Actual: {sales_net.amount} (BUG: Cartesian product multiplication)")
-    print(f"Multiplier: 2 taxes × 2 payments = 4x")
-    print(f"=======================\n")
+    print("Multiplier: 2 taxes × 2 payments = 4x")
+    print("=======================\n")
 
     assert sales_net.amount == 1000, \
         f"Expected amount 1000, but got {sales_net.amount}. " \

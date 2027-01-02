@@ -1,6 +1,5 @@
 """Unit tests for app/services/report_plugin_manager.py"""
 import json
-import pytest
 from unittest.mock import patch, mock_open, MagicMock
 
 

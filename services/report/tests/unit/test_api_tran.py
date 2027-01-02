@@ -1,6 +1,6 @@
 """Unit tests for transaction/pub-sub API endpoints (app/api/v1/tran.py)."""
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 from httpx import AsyncClient, ASGITransport
 from fastapi import FastAPI
 

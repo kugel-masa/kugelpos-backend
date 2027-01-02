@@ -14,7 +14,6 @@ from kugel_common.models.documents.base_tranlog import BaseTransaction
 from app.models.repositories.tranlog_repository import TranlogRepository
 from app.models.repositories.cash_in_out_log_repository import CashInOutLogRepository
 from app.models.repositories.open_close_log_repository import OpenCloseLogRepository
-from app.models.repositories.daily_info_document_repository import DailyInfoDocumentRepository
 from app.models.repositories.terminal_info_web_repository import TerminalInfoWebRepository
 from app.services.report_service import ReportService
 
@@ -95,7 +94,6 @@ async def test_period_sales_report_aggregates_all_days(set_env_vars):
     tran_repo = TranlogRepository(db, tenant_id)
     cash_repo = CashInOutLogRepository(db, tenant_id)
     open_close_repo = OpenCloseLogRepository(db, tenant_id)
-    daily_info_repo = DailyInfoDocumentRepository(db, tenant_id)
     terminal_info_repo = TerminalInfoWebRepository(tenant_id, "STORE_CLA1")
 
     collection = db[tran_repo.collection_name]
@@ -199,7 +197,6 @@ async def test_item_report_excludes_cancelled_line_items(set_env_vars):
     tran_repo = TranlogRepository(db, tenant_id)
     cash_repo = CashInOutLogRepository(db, tenant_id)
     open_close_repo = OpenCloseLogRepository(db, tenant_id)
-    daily_info_repo = DailyInfoDocumentRepository(db, tenant_id)
     terminal_info_repo = TerminalInfoWebRepository(tenant_id, "STORE_CLA2")
 
     collection = db[tran_repo.collection_name]
@@ -360,7 +357,6 @@ async def test_sales_report_excludes_cancelled_line_item_discounts(set_env_vars)
     tran_repo = TranlogRepository(db, tenant_id)
     cash_repo = CashInOutLogRepository(db, tenant_id)
     open_close_repo = OpenCloseLogRepository(db, tenant_id)
-    daily_info_repo = DailyInfoDocumentRepository(db, tenant_id)
     terminal_info_repo = TerminalInfoWebRepository(tenant_id, "STORE_CLA3")
 
     collection = db[tran_repo.collection_name]
@@ -513,7 +509,6 @@ async def test_sales_report_excludes_cancelled_line_from_subtotal_discount_quant
     tran_repo = TranlogRepository(db, tenant_id)
     cash_repo = CashInOutLogRepository(db, tenant_id)
     open_close_repo = OpenCloseLogRepository(db, tenant_id)
-    daily_info_repo = DailyInfoDocumentRepository(db, tenant_id)
     terminal_info_repo = TerminalInfoWebRepository(tenant_id, "STORE_CLA4")
 
     collection = db[tran_repo.collection_name]
@@ -655,7 +650,6 @@ async def test_promotion_report_excludes_cancelled_line_items(set_env_vars):
     tran_repo = TranlogRepository(db, tenant_id)
     cash_repo = CashInOutLogRepository(db, tenant_id)
     open_close_repo = OpenCloseLogRepository(db, tenant_id)
-    daily_info_repo = DailyInfoDocumentRepository(db, tenant_id)
     terminal_info_repo = TerminalInfoWebRepository(tenant_id, "STORE_CLA5")
 
     collection = db[tran_repo.collection_name]

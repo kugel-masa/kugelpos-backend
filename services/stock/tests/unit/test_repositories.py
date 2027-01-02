@@ -18,7 +18,7 @@ Tests verify query construction, filter logic, pagination, atomic updates,
 and date-based operations using mocked MongoDB collections.
 """
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch, PropertyMock
+from unittest.mock import AsyncMock, MagicMock, patch
 from datetime import datetime, timedelta, timezone
 
 from kugel_common.exceptions import DuplicateKeyException, RepositoryException
@@ -29,7 +29,7 @@ from app.models.repositories.stock_repository import StockRepository
 from app.models.repositories.stock_snapshot_repository import StockSnapshotRepository
 from app.models.repositories.stock_update_repository import StockUpdateRepository
 from app.models.documents.stock_document import StockDocument
-from app.models.documents.stock_snapshot_document import StockSnapshotDocument, StockSnapshotItem
+from app.models.documents.stock_snapshot_document import StockSnapshotDocument
 from app.models.documents.stock_update_document import StockUpdateDocument
 from app.enums.update_type import UpdateType
 

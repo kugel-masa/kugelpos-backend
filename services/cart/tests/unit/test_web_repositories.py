@@ -8,19 +8,15 @@ Tests cover:
 - PromotionMasterWebRepository: success, error, parse failure
 """
 
-import time
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
 from kugel_common.models.documents.terminal_info_document import TerminalInfoDocument
 from kugel_common.models.documents.staff_master_document import StaffMasterDocument
 from kugel_common.exceptions import RepositoryException, NotFoundException
+from kugel_common.utils.cache.in_memory_cache_backend import InMemoryCacheBackend
 
-from app.models.documents.item_master_document import ItemMasterDocument
-from app.models.documents.payment_master_document import PaymentMasterDocument
-from app.models.documents.settings_master_document import SettingsMasterDocument
-from app.models.documents.promotion_master_document import PromotionMasterDocument
 
 from app.models.repositories.item_master_web_repository import ItemMasterWebRepository
 from app.models.repositories.payment_master_web_repository import PaymentMasterWebRepository
@@ -53,9 +49,6 @@ def _make_terminal_info(**overrides) -> TerminalInfoDocument:
 # and verified in test_abstract_master_data_repository.py. The tests below
 # focus on what the Web subclass is uniquely responsible for: building the
 # upstream URL/auth correctly and mapping responses & errors.
-
-from kugel_common.utils.cache.in_memory_cache_backend import InMemoryCacheBackend
-
 
 def _make_item_web_repo(**overrides):
     terminal = overrides.pop("terminal_info", _make_terminal_info())

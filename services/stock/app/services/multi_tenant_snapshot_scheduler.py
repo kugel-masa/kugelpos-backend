@@ -5,7 +5,6 @@ from typing import Dict, List, Optional
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from kugel_common.database.database import get_client_async
-from pymongo.asynchronous.database import AsyncDatabase
 
 from app.config.settings import settings
 from app.models.documents.snapshot_schedule_document import SnapshotScheduleDocument

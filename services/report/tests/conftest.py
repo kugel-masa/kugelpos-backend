@@ -1,9 +1,13 @@
 # Copyright 2025 masa@kugel  # # Licensed under the Apache License, Version 2.0 (the "License");  # you may not use this file except in compliance with the License.  # You may obtain a copy of the License at  # #     http://www.apache.org/licenses/LICENSE-2.0  # # Unless required by applicable law or agreed to in writing, software  # distributed under the License is distributed on an "AS IS" BASIS,  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  # See the License for the specific language governing permissions and  # limitations under the License.  # setup logging
-import logging, logging.config
+# The environment and logging are set up before the other imports, which read them on import.
+# ruff: noqa: E402
+import logging
+import logging.config
 
 logging.config.fileConfig("app/logging.conf")
 
-import os, pytest
+import os
+import pytest
 
 # Module-level env bootstrap: must run BEFORE any test file imports the
 # service app so app.config.settings sees the correct DB_NAME_PREFIX /
@@ -23,10 +27,8 @@ os.environ.setdefault("STORE_CODE", "5678")
 os.environ.setdefault("TERMINAL_ID", f"{os.environ.get('TENANT_ID', 'T9999')}-5678-9")
 import pytest_asyncio
 from httpx import AsyncClient, Client
-from datetime import datetime
 from kugel_common.utils.misc import get_app_time
 from dotenv import load_dotenv
-import locale
 from unittest.mock import patch
 from fastapi import status
 
@@ -140,7 +142,6 @@ def set_env_vars():
 
 @pytest_asyncio.fixture(scope="function")
 async def http_client(set_env_vars):
-    from httpx import AsyncClient
 
     print("Setting up http client")
     base_url = os.environ.get("BASE_URL_REPORT")

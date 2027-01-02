@@ -93,3 +93,5 @@ commands=["pytest tests"]
 # instruction could not be followed.
 line-length = 120
 target-version = "py312"
+# Written by protoc: an edit by hand is lost when they are generated again
+extend-exclude = ["src/kugel_common/grpc/*_pb2.py", "src/kugel_common/grpc/*_pb2_grpc.py"]

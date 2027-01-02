@@ -37,11 +37,9 @@ concerns (see ``kugel_common.utils.log_utils``):
 from fastapi import Request, Response
 from logging import getLogger
 from typing import Optional
-from pydantic import ValidationError
 import json
 import time
 
-from kugel_common.schemas.api_response import ApiResponse
 from kugel_common.security import (
     get_terminal_info,
     get_current_user,
@@ -118,7 +116,7 @@ def log_requests(service_name: str = "NO_SERVICE_NAME"):
 
         # Check if this is a WebSocket upgrade request
         if request.headers.get("upgrade", "").lower() == "websocket":
-            logger.debug(f"WebSocket upgrade request detected, bypassing logging middleware")
+            logger.debug("WebSocket upgrade request detected, bypassing logging middleware")
             # Pass through WebSocket requests without logging
             return await call_next(request)
 

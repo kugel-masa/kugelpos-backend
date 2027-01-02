@@ -42,11 +42,6 @@ async def test_cashless_payment_with_detailed_receipt_info(http_client, api_key)
     print(f"Created cart: {cart_id}")
     
     # Add an item to the cart
-    item_data = {
-        "item_code": "49-01",
-        "quantity": 1
-    }
-    
     response = await http_client.post(
         f"/api/v1/carts/{cart_id}/lineItems?terminal_id={terminal_id}",
         json=[{"itemCode": "49-01", "quantity": 1}],
@@ -188,11 +183,6 @@ async def test_cashless_payment_simple(http_client, api_key):
     cart_id = cart_response["data"]["cartId"]
     
     # Add an item
-    item_data = {
-        "item_code": "49-01",
-        "quantity": 1
-    }
-    
     response = await http_client.post(
         f"/api/v1/carts/{cart_id}/lineItems?terminal_id={terminal_id}",
         json=[{"itemCode": "49-01", "quantity": 1}],
@@ -257,11 +247,6 @@ async def test_cashless_payment_with_wrong_case(http_client, api_key):
     cart_id = cart_response["data"]["cartId"]
     
     # Add an item
-    item_data = {
-        "item_code": "49-01",
-        "quantity": 1
-    }
-    
     response = await http_client.post(
         f"/api/v1/carts/{cart_id}/lineItems?terminal_id={terminal_id}",
         json=[{"itemCode": "49-01", "quantity": 1}],

@@ -18,7 +18,6 @@ This module provides standardized Pydantic models for API responses, ensuring th
 all endpoints in the application return responses with a consistent structure.
 """
 from typing import Optional, Generic, TypeVar
-from kugel_common.utils.misc import to_lower_camel
 from kugel_common.schemas.base_schemas import BaseSchemmaModel, Metadata
 
 T = TypeVar("T")

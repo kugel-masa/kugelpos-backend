@@ -11,7 +11,6 @@ controls, and forges JWTs with the project's test SECRET_KEY for the
 expired / wrong-signature negatives.
 """
 import os
-import time
 from datetime import datetime, timedelta, timezone
 
 import httpx

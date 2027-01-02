@@ -82,7 +82,6 @@ class TestCashInOutReceiptData:
         page = Page()
         receipt.make_receipt_header(log, page)
 
-        text = "\n".join(str(line) for line in page.lines)
         assert len(page.lines) >= 5
         # Verify title is cash in
         assert any("入 金" in str(line) for line in page.lines)

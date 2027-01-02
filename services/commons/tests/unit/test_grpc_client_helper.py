@@ -41,7 +41,7 @@ class TestGetChannel:
     async def test_creates_channel_first_time(self):
         with patch("grpc.aio.insecure_channel", return_value=MagicMock()) as mock_create:
             helper = gch.GrpcClientHelper(target="server:1234")
-            channel = await helper.get_channel()
+            await helper.get_channel()
         mock_create.assert_called_once()
         assert "server:1234" in gch._grpc_client_pool
 

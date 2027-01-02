@@ -2,7 +2,6 @@
 import secrets
 from logging import getLogger
 from typing import Optional
-from typing import Any
 
 from kugel_common.exceptions import (
     DocumentNotFoundException,

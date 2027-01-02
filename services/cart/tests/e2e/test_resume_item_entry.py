@@ -8,12 +8,9 @@ back to EnteringItem state, clearing payment information.
 
 import pytest
 import os
-from decimal import Decimal
 from httpx import AsyncClient
-from fastapi import status
 
 from app.enums.cart_status import CartStatus
-from kugel_common.exceptions import EventBadSequenceException
 
 
 @pytest.fixture
@@ -181,7 +178,6 @@ async def test_resume_item_entry_preserves_line_items(
     assert response.status_code == 200
     original_cart = response.json()["data"]
     original_line_items = original_cart["lineItems"]
-    original_total = original_cart["totalAmount"]
 
     # Resume item entry
     response = await async_client.post(

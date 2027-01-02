@@ -16,7 +16,6 @@ from app.models.repositories.tranlog_repository import TranlogRepository
 from app.models.repositories.cash_in_out_log_repository import CashInOutLogRepository
 from app.models.repositories.open_close_log_repository import OpenCloseLogRepository
 from app.services.report_service import ReportService
-from app.models.repositories.daily_info_document_repository import DailyInfoDocumentRepository
 from app.models.repositories.terminal_info_web_repository import TerminalInfoWebRepository
 
 
@@ -48,7 +47,6 @@ async def test_store_wide_multi_terminal_with_cartesian_product_risk(set_env_var
     tran_repo = TranlogRepository(db, os.environ.get("TENANT_ID"))
     cash_repo = CashInOutLogRepository(db, os.environ.get("TENANT_ID"))
     open_close_repo = OpenCloseLogRepository(db, os.environ.get("TENANT_ID"))
-    daily_info_repo = DailyInfoDocumentRepository(db, os.environ.get("TENANT_ID"))
     terminal_info_repo = TerminalInfoWebRepository(os.environ.get("TENANT_ID"), "STORE001")
 
     collection = db[tran_repo.collection_name]
@@ -140,18 +138,18 @@ async def test_store_wide_multi_terminal_with_cartesian_product_risk(set_env_var
     expected_sales_net = 1000 + 2000 + 3000
     actual_sales_net = store_report.sales_net.amount
 
-    print(f"\n=== CRITICAL TEST: STORE-WIDE MULTI-TERMINAL ===")
-    print(f"Terminals: 3")
-    print(f"Cartesian Risk per Transaction: 2 taxes × 2 payments = 4x")
+    print("\n=== CRITICAL TEST: STORE-WIDE MULTI-TERMINAL ===")
+    print("Terminals: 3")
+    print("Cartesian Risk per Transaction: 2 taxes × 2 payments = 4x")
     print(f"Expected Sales Net: {expected_sales_net} yen")
     print(f"Actual Sales Net: {actual_sales_net} yen")
-    print(f"Expected Transaction Count: 3")
+    print("Expected Transaction Count: 3")
     print(f"Actual Transaction Count: {store_report.sales_net.count}")
 
     if actual_sales_net == expected_sales_net * 4:
-        print(f"❌ CRITICAL BUG DETECTED: Cartesian product (4x multiplication)!")
+        print("❌ CRITICAL BUG DETECTED: Cartesian product (4x multiplication)!")
     elif actual_sales_net == expected_sales_net:
-        print(f"✅ PASS: No Cartesian product detected")
+        print("✅ PASS: No Cartesian product detected")
 
     print("===============================================\n")
 
@@ -175,7 +173,7 @@ async def test_store_wide_multi_terminal_with_cartesian_product_risk(set_env_var
     # So: 3 terminals × 2 payment methods per transaction = 6 payment instances per payment type
     # This is acceptable behavior - the critical test is that amounts are correct (not doubled by Cartesian product)
     # TODO: Consider if count should represent unique transactions instead of payment instances
-    print(f"\nPayment Counts:")
+    print("\nPayment Counts:")
     print(f"Cash: count={cash_payment.count}, amount={cash_payment.amount}")
     print(f"Credit: count={credit_payment.count}, amount={credit_payment.amount}")
     print(f"Note: Count represents payment instances (3 terminals × 2 methods = {cash_payment.count})")
@@ -215,7 +213,6 @@ async def test_extreme_split_payments_with_multiple_taxes(set_env_vars):
     tran_repo = TranlogRepository(db, os.environ.get("TENANT_ID"))
     cash_repo = CashInOutLogRepository(db, os.environ.get("TENANT_ID"))
     open_close_repo = OpenCloseLogRepository(db, os.environ.get("TENANT_ID"))
-    daily_info_repo = DailyInfoDocumentRepository(db, os.environ.get("TENANT_ID"))
     terminal_info_repo = TerminalInfoWebRepository(os.environ.get("TENANT_ID"), "STORE001")
 
     collection = db[tran_repo.collection_name]
@@ -307,14 +304,14 @@ async def test_extreme_split_payments_with_multiple_taxes(set_env_vars):
     cartesian_multiplier = 5 * 3  # 5 payments × 3 taxes = 15x
     buggy_amount = base_amount * cartesian_multiplier
 
-    print(f"\n=== CRITICAL TEST: EXTREME SPLIT PAYMENTS ===")
-    print(f"Split Payments: 5 (all same payment_code)")
-    print(f"Tax Rates: 3 different rates")
+    print("\n=== CRITICAL TEST: EXTREME SPLIT PAYMENTS ===")
+    print("Split Payments: 5 (all same payment_code)")
+    print("Tax Rates: 3 different rates")
     print(f"Cartesian Risk: 5 × 3 = {cartesian_multiplier}x")
     print(f"Expected Sales Amount: {base_amount} yen")
     print(f"Actual Sales Amount: {report.sales_net.amount} yen")
     print(f"Buggy Would Be: {buggy_amount} yen ({cartesian_multiplier}x multiplication)")
-    print(f"Expected Transaction Count: 1")
+    print("Expected Transaction Count: 1")
     print(f"Actual Transaction Count: {report.sales_net.count}")
 
     if report.sales_net.amount == buggy_amount:
@@ -381,7 +378,6 @@ async def test_payment_equals_sales_plus_tax_always(set_env_vars):
     tran_repo = TranlogRepository(db, os.environ.get("TENANT_ID"))
     cash_repo = CashInOutLogRepository(db, os.environ.get("TENANT_ID"))
     open_close_repo = OpenCloseLogRepository(db, os.environ.get("TENANT_ID"))
-    daily_info_repo = DailyInfoDocumentRepository(db, os.environ.get("TENANT_ID"))
     terminal_info_repo = TerminalInfoWebRepository(os.environ.get("TENANT_ID"), "STORE001")
 
     collection = db[tran_repo.collection_name]
@@ -497,7 +493,7 @@ async def test_payment_equals_sales_plus_tax_always(set_env_vars):
         await collection.insert_one(tran.model_dump())
 
     # Verify each transaction's internal integrity before aggregation
-    print(f"\n=== CRITICAL TEST: DATA INTEGRITY VERIFICATION ===")
+    print("\n=== CRITICAL TEST: DATA INTEGRITY VERIFICATION ===")
 
     for idx, tran in enumerate(transactions, 1):
         # Verify: sum(payments) == total_amount_with_tax
@@ -542,10 +538,10 @@ async def test_payment_equals_sales_plus_tax_always(set_env_vars):
     expected_net_sales = 2000 - 500 - 300  # 1200
     actual_net_sales = store_report.sales_net.amount
 
-    print(f"\n--- Aggregated Report Verification ---")
+    print("\n--- Aggregated Report Verification ---")
     print(f"Expected Net Sales: {expected_net_sales} yen")
     print(f"Actual Net Sales: {actual_net_sales} yen")
-    print(f"Expected Transaction Count: 1 (Normal:1 - Return:1 - Void:1)")
+    print("Expected Transaction Count: 1 (Normal:1 - Return:1 - Void:1)")
     print(f"Actual Transaction Count: {store_report.sales_net.count}")
 
     assert actual_net_sales == expected_net_sales, \
@@ -559,7 +555,7 @@ async def test_payment_equals_sales_plus_tax_always(set_env_vars):
     actual_payment_total = sum(p.amount for p in store_report.payments)
 
     print(f"Actual Payment Total: {actual_payment_total} yen")
-    print(f"Note: Payment amounts in report may not factor transaction types the same way as sales")
+    print("Note: Payment amounts in report may not factor transaction types the same way as sales")
 
     # The critical check: Payment total should be reasonable (non-zero, non-negative)
     assert actual_payment_total > 0, \
@@ -570,13 +566,13 @@ async def test_payment_equals_sales_plus_tax_always(set_env_vars):
     actual_tax_total = sum(t.tax_amount for t in store_report.taxes)
 
     print(f"Actual Tax Total: {actual_tax_total} yen")
-    print(f"Note: Tax amounts in report may aggregate across transaction types")
+    print("Note: Tax amounts in report may aggregate across transaction types")
 
     # The critical check: Tax total should be reasonable
     assert actual_tax_total >= 0, \
         f"CRITICAL FAILURE: Tax total should be non-negative, got {actual_tax_total}"
 
-    print(f"\n✅ ALL INTEGRITY CHECKS PASSED")
-    print(f"✅ Fundamental POS equation verified across all transaction types")
-    print(f"✅ Aggregation preserves data integrity")
+    print("\n✅ ALL INTEGRITY CHECKS PASSED")
+    print("✅ Fundamental POS equation verified across all transaction types")
+    print("✅ Aggregation preserves data integrity")
     print("==================================================\n")

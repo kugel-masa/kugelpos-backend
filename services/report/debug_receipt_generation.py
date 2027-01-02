@@ -63,7 +63,7 @@ print("=" * 80)
 print("Report object details:")
 print(f"  report.taxes type: {type(report.taxes)}")
 print(f"  report.taxes length: {len(report.taxes)}")
-print(f"  report.taxes content:")
+print("  report.taxes content:")
 for idx, tax in enumerate(report.taxes):
     print(f"    [{idx}] {tax.tax_name}: {tax.tax_amount} ({tax.tax_type})")
 

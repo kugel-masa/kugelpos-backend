@@ -11,7 +11,6 @@ from app.models.repositories.tranlog_repository import TranlogRepository
 from app.models.repositories.cash_in_out_log_repository import CashInOutLogRepository
 from app.models.repositories.open_close_log_repository import OpenCloseLogRepository
 from app.services.report_service import ReportService
-from app.models.repositories.daily_info_document_repository import DailyInfoDocumentRepository
 from app.models.repositories.terminal_info_web_repository import TerminalInfoWebRepository
 
 
@@ -43,7 +42,6 @@ async def test_cancelled_flag_exclusion(set_env_vars):
     tran_repo = TranlogRepository(db, tenant_id)
     cash_repo = CashInOutLogRepository(db, tenant_id)
     open_close_repo = OpenCloseLogRepository(db, tenant_id)
-    daily_info_repo = DailyInfoDocumentRepository(db, tenant_id)
     terminal_info_repo = TerminalInfoWebRepository(db, tenant_id)
 
     collection = db[tran_repo.collection_name]
@@ -167,11 +165,11 @@ async def test_cancelled_flag_exclusion(set_env_vars):
     # Note: count might be 0 for store-level reports, so we check amount only
     
     print("\n=== CANCELLED TRANSACTION EXCLUSION TEST ===")
-    print(f"Transaction 1: 1000 yen (is_cancelled=False) ✓ Included")
-    print(f"Transaction 2: 2000 yen (is_cancelled=True)  ✗ Excluded")
-    print(f"Transaction 3: 3000 yen (is_cancelled=False) ✓ Included")
+    print("Transaction 1: 1000 yen (is_cancelled=False) ✓ Included")
+    print("Transaction 2: 2000 yen (is_cancelled=True)  ✗ Excluded")
+    print("Transaction 3: 3000 yen (is_cancelled=False) ✓ Included")
     print(f"Total Sales Net: {report.sales_net.amount} yen")
-    print(f"Expected: 1000 + 3000 = 4000 yen ✓")
+    print("Expected: 1000 + 3000 = 4000 yen ✓")
     print("✓ Cancelled transactions correctly excluded from report")
     print("============================================\n")
 
@@ -204,7 +202,6 @@ async def test_void_vs_cancelled_difference(set_env_vars):
     tran_repo = TranlogRepository(db, tenant_id)
     cash_repo = CashInOutLogRepository(db, tenant_id)
     open_close_repo = OpenCloseLogRepository(db, tenant_id)
-    daily_info_repo = DailyInfoDocumentRepository(db, tenant_id)
     terminal_info_repo = TerminalInfoWebRepository(db, tenant_id)
 
     collection = db[tran_repo.collection_name]
@@ -327,9 +324,9 @@ async def test_void_vs_cancelled_difference(set_env_vars):
         f"Expected net 500 (1000 - 500, excluding cancelled 2000), got {report.sales_net.amount}"
 
     print("\n=== VOID vs CANCELLED DIFFERENCE TEST ===")
-    print(f"Transaction 1: NormalSales 1000 yen")
-    print(f"Transaction 2: VoidSales 500 yen (factor=-1) → Included as -500")
-    print(f"Transaction 3: NormalSales 2000 yen (is_cancelled=True) → Excluded")
+    print("Transaction 1: NormalSales 1000 yen")
+    print("Transaction 2: VoidSales 500 yen (factor=-1) → Included as -500")
+    print("Transaction 3: NormalSales 2000 yen (is_cancelled=True) → Excluded")
     print(f"Net Sales: 1000 - 500 = {report.sales_net.amount} yen ✓")
     print("✓ VoidSales correctly included with factor=-1")
     print("✓ is_cancelled=True correctly excluded")

@@ -1,12 +1,8 @@
 # Copyright 2025 masa@kugel  # # Licensed under the Apache License, Version 2.0 (the "License");  # you may not use this file except in compliance with the License.  # You may obtain a copy of the License at  # #     http://www.apache.org/licenses/LICENSE-2.0  # # Unless required by applicable law or agreed to in writing, software  # distributed under the License is distributed on an "AS IS" BASIS,  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  # See the License for the specific language governing permissions and  # limitations under the License.  # report_service.py
 from typing import Any, Optional
-from collections import defaultdict
 from logging import getLogger
 
-logger = getLogger(__name__)
-
-from kugel_common.schemas.pagination import PaginatedResult
-from kugel_common.exceptions import ServiceException, CannotCreateException
+from kugel_common.exceptions import ServiceException
 from kugel_common.utils.misc import get_app_time_str
 from kugel_common.utils.http_client_helper import get_service_client, HttpClientError
 from kugel_common.utils.service_auth import create_service_token
@@ -23,13 +19,11 @@ from app.services.report_merge import MERGERS
 from app.services.report_plugin_manager import ReportPluginManager
 from app.exceptions import (
     ReportNotFoundException,
-    ReportValidationException,
     ReportGenerationException,
-    ReportTypeException,
-    ReportScopeException,
     ReportDateException,
-    ReportDataException,
 )
+
+logger = getLogger(__name__)
 
 
 def _refuse_half_date_range(business_date_from: str | None, business_date_to: str | None) -> None:
@@ -625,7 +619,7 @@ class ReportService:
             headers = {"Authorization": f"Bearer {service_token}"}
 
             async with get_service_client("journal") as client:
-                response = await client.post(endpoint, json=journal_data, headers=headers)
+                await client.post(endpoint, json=journal_data, headers=headers)
                 logger.info(
                     f"Report sent to journal successfully: {report_type} ({report_scope}) for {store_code}/{terminal_no or 'store'} (requested by terminal {journal_terminal_no})"
                 )

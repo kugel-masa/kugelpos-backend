@@ -31,7 +31,6 @@ Performance Impact:
 from typing import Optional
 import aiohttp
 from logging import getLogger
-from app.config.settings import settings
 
 logger = getLogger(__name__)
 
@@ -87,7 +86,7 @@ async def get_dapr_statestore_session() -> aiohttp.ClientSession:
 
         logger.info(
             "Created new aiohttp session for Dapr state store "
-            f"(limit=100, limit_per_host=50, timeout=10s)"
+            "(limit=100, limit_per_host=50, timeout=10s)"
         )
 
     return _session

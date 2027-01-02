@@ -1,10 +1,10 @@
 # Copyright 2025 masa@kugel  # # Licensed under the Apache License, Version 2.0 (the "License");  # you may not use this file except in compliance with the License.  # You may obtain a copy of the License at  # #     http://www.apache.org/licenses/LICENSE-2.0  # # Unless required by applicable law or agreed to in writing, software  # distributed under the License is distributed on an "AS IS" BASIS,  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  # See the License for the specific language governing permissions and  # limitations under the License.
+# Logging is configured before the other imports, so that what they log on import is kept.
+# ruff: noqa: E402
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, status, HTTPException
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from fastapi.exception_handlers import RequestValidationError
 from logging import getLogger
 import platform
 import os
@@ -24,7 +24,6 @@ from kugel_common.middleware.http_compression import add_gzip_response_middlewar
 from kugel_common.middleware.request_body_limit import add_request_body_limit_middleware
 from kugel_common.middleware.unhandled_error import add_unhandled_error_middleware
 from kugel_common.exceptions.error_codes import ErrorCode
-from kugel_common.schemas.api_response import ApiResponse
 from kugel_common.schemas.health import HealthCheckResponse, HealthStatus, ComponentHealth
 from kugel_common.utils.health_check import HealthChecker
 from kugel_common.exceptions import register_exception_handlers

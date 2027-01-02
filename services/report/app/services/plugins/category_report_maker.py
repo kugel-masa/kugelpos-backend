@@ -143,13 +143,13 @@ class CategoryReportMaker(IReportPlugin):
             # A settlement fetches the names once for all its reports (#343)
             category_names = kwargs.get("category_names")
             if category_names is None:
-                logger.info(f"Fetching category names from master data service...")
+                logger.info("Fetching category names from master data service...")
                 category_names = await self.category_repository.get_categories()
             logger.info(f"Successfully fetched {len(category_names)} categories: {category_names}")
         except Exception as e:
             logger.error(f"Failed to fetch category names: {e}", exc_info=True)
             logger.error(f"Error type: {type(e).__name__}")
-            logger.error(f"Will use category codes as names (fallback)")
+            logger.error("Will use category codes as names (fallback)")
             category_names = {}
         
         # Create category report items
@@ -217,7 +217,7 @@ class CategoryReportMaker(IReportPlugin):
             logger.error(f"Error creating receipt data: {e}", exc_info=True)
             raise
 
-        logger.info(f"Category report document created successfully")
+        logger.info("Category report document created successfully")
         return return_doc
 
     def _create_pipeline_for_category_report(

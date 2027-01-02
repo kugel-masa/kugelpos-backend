@@ -1,6 +1,5 @@
 # Copyright 2026 masa@kugel
 """Unit tests for kugel_common.exceptions.error_codes."""
-import pytest
 
 from kugel_common.exceptions.error_codes import ErrorCode, ErrorMessage
 

@@ -14,7 +14,6 @@ from app.models.repositories.tranlog_repository import TranlogRepository
 from app.models.repositories.cash_in_out_log_repository import CashInOutLogRepository
 from app.models.repositories.open_close_log_repository import OpenCloseLogRepository
 from app.services.report_service import ReportService
-from app.models.repositories.daily_info_document_repository import DailyInfoDocumentRepository
 from app.models.repositories.terminal_info_web_repository import TerminalInfoWebRepository
 
 
@@ -38,7 +37,6 @@ async def test_multi_store_multi_terminal_uniqueness(set_env_vars):
     tran_repo = TranlogRepository(db, os.environ.get("TENANT_ID"))
     cash_repo = CashInOutLogRepository(db, os.environ.get("TENANT_ID"))
     open_close_repo = OpenCloseLogRepository(db, os.environ.get("TENANT_ID"))
-    daily_info_repo = DailyInfoDocumentRepository(db, os.environ.get("TENANT_ID"))
     terminal_info_repo = TerminalInfoWebRepository(db, os.environ.get("TENANT_ID"))
 
     collection = db[tran_repo.collection_name]
@@ -191,7 +189,6 @@ async def test_return_transactions_aggregation(set_env_vars):
     tran_repo = TranlogRepository(db, os.environ.get("TENANT_ID"))
     cash_repo = CashInOutLogRepository(db, os.environ.get("TENANT_ID"))
     open_close_repo = OpenCloseLogRepository(db, os.environ.get("TENANT_ID"))
-    daily_info_repo = DailyInfoDocumentRepository(db, os.environ.get("TENANT_ID"))
     terminal_info_repo = TerminalInfoWebRepository(db, os.environ.get("TENANT_ID"))
 
     collection = db[tran_repo.collection_name]
@@ -336,7 +333,6 @@ async def test_multiple_tax_rates_no_cartesian_product(set_env_vars):
     tran_repo = TranlogRepository(db, os.environ.get("TENANT_ID"))
     cash_repo = CashInOutLogRepository(db, os.environ.get("TENANT_ID"))
     open_close_repo = OpenCloseLogRepository(db, os.environ.get("TENANT_ID"))
-    daily_info_repo = DailyInfoDocumentRepository(db, os.environ.get("TENANT_ID"))
     terminal_info_repo = TerminalInfoWebRepository(db, os.environ.get("TENANT_ID"))
 
     collection = db[tran_repo.collection_name]
@@ -424,12 +420,12 @@ async def test_multiple_tax_rates_no_cartesian_product(set_env_vars):
     assert credit is not None, "Credit payment should exist"
     assert credit.amount == 1090, f"Expected credit amount 1090, got {credit.amount}"
 
-    print(f"\n=== CARTESIAN PRODUCT TEST ===")
+    print("\n=== CARTESIAN PRODUCT TEST ===")
     print(f"Sales net: {sales_net.amount} (count: {sales_net.count})")
     print(f"Cash payment instances: {cash.count}, amount: {cash.amount}")
     print(f"Credit payment instances: {credit.count}, amount: {credit.amount}")
-    print(f"✓ No Cartesian product: amounts are correct despite 2 taxes × 2 payments")
-    print(f"✓ Key verification: sales_net.count = 1 (NOT 4)")
+    print("✓ No Cartesian product: amounts are correct despite 2 taxes × 2 payments")
+    print("✓ Key verification: sales_net.count = 1 (NOT 4)")
     print("==============================\n")
 
     # Verify tax breakdown
@@ -480,7 +476,6 @@ async def test_multiple_payment_methods_mixed(set_env_vars):
     tran_repo = TranlogRepository(db, os.environ.get("TENANT_ID"))
     cash_repo = CashInOutLogRepository(db, os.environ.get("TENANT_ID"))
     open_close_repo = OpenCloseLogRepository(db, os.environ.get("TENANT_ID"))
-    daily_info_repo = DailyInfoDocumentRepository(db, os.environ.get("TENANT_ID"))
     terminal_info_repo = TerminalInfoWebRepository(db, os.environ.get("TENANT_ID"))
 
     collection = db[tran_repo.collection_name]
@@ -634,7 +629,6 @@ async def test_multi_store_mixed_transactions(set_env_vars):
     tran_repo = TranlogRepository(db, tenant_id)
     cash_repo = CashInOutLogRepository(db, tenant_id)
     open_close_repo = OpenCloseLogRepository(db, tenant_id)
-    daily_info_repo = DailyInfoDocumentRepository(db, tenant_id)
     terminal_info_repo = TerminalInfoWebRepository(db, tenant_id)
 
     collection = db[tran_repo.collection_name]
@@ -907,15 +901,15 @@ async def test_multi_store_mixed_transactions(set_env_vars):
 
     print("\n=== MULTI-STORE MIXED TRANSACTIONS TEST ===")
     print(f"STORE001: Net sales = {report_s1.sales_net.amount} yen (4 transactions)")
-    print(f"  - NormalSales: 1000 + 2000 = 3000")
-    print(f"  - ReturnSales: -200")
-    print(f"  - VoidSales: -500")
-    print(f"  - Net: 3000 - 200 - 500 = 2300 ✓")
+    print("  - NormalSales: 1000 + 2000 = 3000")
+    print("  - ReturnSales: -200")
+    print("  - VoidSales: -500")
+    print("  - Net: 3000 - 200 - 500 = 2300 ✓")
     print(f"STORE002: Net sales = {report_s2.sales_net.amount} yen (4 transactions)")
-    print(f"  - NormalSales: 3000 + 4000 = 7000")
-    print(f"  - ReturnSales: -1000")
-    print(f"  - VoidSales: -500")
-    print(f"  - Net: 7000 - 1000 - 500 = 5500 ✓")
+    print("  - NormalSales: 3000 + 4000 = 7000")
+    print("  - ReturnSales: -1000")
+    print("  - VoidSales: -500")
+    print("  - Net: 7000 - 1000 - 500 = 5500 ✓")
     print("✓ Stores are properly isolated")
     print("✓ All transaction types correctly factored")
     print("✓ Composite key works across multiple stores")

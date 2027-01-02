@@ -240,7 +240,7 @@ def on_test_start(environment, **_kwargs):
         config_data = load_terminals_config()
         logger.info("=" * 80)
         logger.info("Performance Test Starting - Multi Terminal Mode")
-        logger.info(f"Configuration:")
+        logger.info("Configuration:")
         logger.info(f"  - Tenant ID: {config_data['tenant_id']}")
         logger.info(f"  - Store Code: {config_data['store_code']}")
         logger.info(f"  - Available Terminals: {len(TERMINAL_POOL)}")

@@ -19,7 +19,6 @@ from app.models.documents.settings_master_document import SettingsMasterDocument
 from app.models.documents.tax_master_document import TaxMasterDocument
 from app.models.documents.item_master_document import ItemMasterDocument
 from app.models.documents.promotion_master_document import PromotionMasterDocument
-from app.config.settings import settings
 from app.exceptions import (
     NotFoundException,
     CannotCreateException,

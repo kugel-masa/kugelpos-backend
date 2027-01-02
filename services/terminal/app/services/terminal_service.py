@@ -2,8 +2,6 @@
 from datetime import datetime, timedelta, timezone
 from collections.abc import Awaitable, Callable
 from typing import Any, Optional
-import aiohttp
-import json
 import uuid
 
 from kugel_common.utils.misc import get_app_time, get_app_time_str
@@ -32,7 +30,6 @@ from app.enums.terminal_status import TerminalStatus
 from app.utils.pubsub_manager import PubsubManager
 from app.exceptions import (
     # Basic exceptions
-    NotFoundException,
     CannotDeleteException,
     AlreadyExistException,
     # Terminal basic operation exceptions
@@ -53,7 +50,6 @@ from app.exceptions import (
     # others
     ExternalServiceException,
     InternalErrorException,
-    UnexpectedErrorException,
 )
 
 
@@ -263,7 +259,7 @@ class TerminalService:
             raise TerminalNotFoundException(message=message, logger=logger)
 
         update_dict = {"description": description}
-        result = await self.terminal_info_repo.update_terminal_info_async(self.terminal_id, update_dict)
+        await self.terminal_info_repo.update_terminal_info_async(self.terminal_id, update_dict)
         return await self.terminal_info_repo.get_terminal_info_by_id_async(self.terminal_id)
 
     async def update_terminal_function_mode_async(self, function_mode: str) -> TerminalInfoDocument:
@@ -289,12 +285,12 @@ class TerminalService:
 
         error_message = await self.__check_terminal_status(function_mode)
         logger.info(f"error_message: {error_message}")
-        if not error_message is None:
+        if error_message is not None:
             logger.info(f"check_terminal_status error_message: {error_message}")
             raise TerminalStatusException(message=error_message, logger=logger)
 
         update_dict = {"function_mode": function_mode}
-        result = await self.terminal_info_repo.update_terminal_info_async(self.terminal_id, update_dict)
+        await self.terminal_info_repo.update_terminal_info_async(self.terminal_id, update_dict)
         return await self.terminal_info_repo.get_terminal_info_by_id_async(self.terminal_id)
 
     async def __check_terminal_status(self, function_mode: str) -> str:
@@ -399,7 +395,7 @@ class TerminalService:
             ) from e
         terminal.staff = staff
 
-        result = await self.terminal_info_repo.replace_terminal_info_async(self.terminal_id, terminal)
+        await self.terminal_info_repo.replace_terminal_info_async(self.terminal_id, terminal)
         return await self.terminal_info_repo.get_terminal_info_by_id_async(self.terminal_id)
 
     async def sign_out_terminal_async(self) -> tuple[TerminalInfoDocument, Optional[str]]:
@@ -432,7 +428,7 @@ class TerminalService:
         # remove staff info
         terminal.staff = None
 
-        result = await self.terminal_info_repo.replace_terminal_info_async(self.terminal_id, terminal)
+        await self.terminal_info_repo.replace_terminal_info_async(self.terminal_id, terminal)
         updated = await self.terminal_info_repo.get_terminal_info_by_id_async(self.terminal_id)
         return updated, previous_staff_id
 

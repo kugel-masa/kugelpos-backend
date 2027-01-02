@@ -11,6 +11,9 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+
+# Logging is configured before the other imports, so that what they log on import is kept.
+# ruff: noqa: E402
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI

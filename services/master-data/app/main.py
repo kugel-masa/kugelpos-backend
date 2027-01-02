@@ -1,4 +1,6 @@
 # Copyright 2025 masa@kugel  # # Licensed under the Apache License, Version 2.0 (the "License");  # you may not use this file except in compliance with the License.  # You may obtain a copy of the License at  # #     http://www.apache.org/licenses/LICENSE-2.0  # # Unless required by applicable law or agreed to in writing, software  # distributed under the License is distributed on an "AS IS" BASIS,  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  # See the License for the specific language governing permissions and  # limitations under the License.
+# Logging is configured before the other imports, so that what they log on import is kept.
+# ruff: noqa: E402
 """
 KugelPOS Master-Data Service
 
@@ -23,10 +25,8 @@ ApiResponse object which includes success status, data, and error information wh
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, status, HTTPException
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from fastapi.exceptions import RequestValidationError
 from logging import getLogger
 import platform
 import os
@@ -41,8 +41,7 @@ logger.info("Application started - master_data service")
 
 # Import the required application modules after the logger is configured  # This ensures all imported modules use the configured logger
 from kugel_common.database import database as db_helper
-from kugel_common.schemas.api_response import ApiResponse
-from kugel_common.schemas.health import HealthCheckResponse, HealthStatus, ComponentHealth
+from kugel_common.schemas.health import HealthCheckResponse
 from kugel_common.utils.health_check import HealthChecker
 from kugel_common.exceptions import register_exception_handlers
 from kugel_common.middleware.log_requests import log_requests

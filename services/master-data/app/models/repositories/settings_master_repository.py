@@ -2,8 +2,7 @@
 from logging import getLogger
 from pymongo.asynchronous.database import AsyncDatabase
 
-from kugel_common.exceptions import RepositoryException
-from app.models.documents.settings_master_document import *
+from app.models.documents.settings_master_document import SettingsMasterDocument
 from kugel_common.models.repositories.abstract_repository import AbstractRepository
 from app.config.settings import settings
 from kugel_common.utils.misc import get_app_time

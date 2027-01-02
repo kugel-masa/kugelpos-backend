@@ -1,5 +1,5 @@
 # Copyright 2025 masa@kugel  # # Licensed under the Apache License, Version 2.0 (the "License");  # you may not use this file except in compliance with the License.  # You may obtain a copy of the License at  # #     http://www.apache.org/licenses/LICENSE-2.0  # # Unless required by applicable law or agreed to in writing, software  # distributed under the License is distributed on an "AS IS" BASIS,  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  # See the License for the specific language governing permissions and  # limitations under the License.
-from fastapi import APIRouter, status, HTTPException, Depends, Query, Path, Request, Response
+from fastapi import APIRouter, status, HTTPException, Depends, Query, Request, Response
 from logging import getLogger
 import inspect
 from typing import Optional
@@ -12,7 +12,23 @@ from kugel_common.status_codes import StatusCodes
 from kugel_common.utils.terminal_auth import create_terminal_token
 from kugel_common.utils.log_utils import mask_loggable
 from app.api.v1.schemas_transformer import SchemasTransformerV1
-from app.api.v1.schemas import *
+from app.api.v1.schemas import (
+    CashInOutRequest,
+    CashInOutResponse,
+    DeliveryStatusUpdateRequest,
+    DeliveryStatusUpdateResponse,
+    Terminal,
+    TerminalClosePreviewResponse,
+    TerminalCloseRequest,
+    TerminalCloseResponse,
+    TerminalCreateRequest,
+    TerminalDeleteResponse,
+    TerminalOpenRequest,
+    TerminalOpenResponse,
+    TerminalSignInRequest,
+    TerminalUpdateRequest,
+    UpdateFunctionModeRequest,
+)
 from app.dependencies.get_terminal_service import (
     get_terminal_service_async,
     parse_sort,

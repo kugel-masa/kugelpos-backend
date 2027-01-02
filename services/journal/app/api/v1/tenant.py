@@ -3,7 +3,6 @@ from fastapi import APIRouter, status, HTTPException, Depends
 from logging import getLogger
 import inspect
 
-from kugel_common.status_codes import StatusCodes
 from kugel_common.security import get_tenant_id_with_token
 from kugel_common.schemas.api_response import ApiResponse
 

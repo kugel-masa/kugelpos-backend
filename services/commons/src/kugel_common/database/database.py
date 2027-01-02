@@ -163,7 +163,7 @@ def with_connection_retry(func: Callable[..., T]) -> Callable[..., T]:
                         error_context += f" with args: {args[:2]}"  # Log first 2 args for context
                     message = f"Failed to execute {error_context} after {retry_count} retry attempt(s)"
                     raise DatabaseException(message, logger, e) from e
-            except Exception as e:
+            except Exception:
                 # Re-raise non-connection errors immediately
                 raise
 
@@ -1145,5 +1145,5 @@ async def get_collection_names_async(db: AsyncDatabase):
     try:
         return await db.list_collection_names()
     except Exception as e:
-        message = f"Failed to get collection names"
+        message = "Failed to get collection names"
         raise DatabaseException(message, logger, e) from e

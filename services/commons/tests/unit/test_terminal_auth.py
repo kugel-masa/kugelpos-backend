@@ -150,7 +150,6 @@ class TestVerifyTerminalToken:
         """A token signed with a wrong key raises HTTPException."""
         from fastapi import HTTPException
 
-        info = _make_terminal_info()
         # Create token with a different key
         claims = {
             "sub": "terminal:T001-001-01",

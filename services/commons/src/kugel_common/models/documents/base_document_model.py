@@ -18,7 +18,6 @@ This module provides the foundation for all document models used throughout the 
 establishing consistent patterns for database interaction and serialization.
 """
 from pydantic import BaseModel
-from datetime import datetime
 
 class BaseDocumentModel(BaseModel):
     """

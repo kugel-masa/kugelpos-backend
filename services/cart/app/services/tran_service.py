@@ -2,13 +2,11 @@
 import sys
 from typing import Any
 from logging import getLogger
-import aiohttp
 import uuid
 import json
 import ast
 from datetime import datetime, timedelta, timezone
 
-logger = getLogger(__name__)
 
 from kugel_common.models.documents.terminal_info_document import TerminalInfoDocument
 from kugel_common.models.repositories.store_info_web_repository import StoreInfoWebRepository
@@ -55,7 +53,6 @@ from app.exceptions import (
     DocumentNotFoundException,
     BadRequestBodyException,
     StrategyPluginException,
-    ExternalServiceException,
     InternalErrorException,
     AlreadyVoidedException,
     AlreadyRefundedException,
@@ -68,6 +65,8 @@ from app.exceptions import (
 )
 from app.config.settings import settings
 from app.utils.pubsub_manager import PubsubManager
+
+logger = getLogger(__name__)
 
 
 class TranService:

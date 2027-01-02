@@ -8,7 +8,6 @@ from app.models.documents import StockDocument, StockUpdateDocument
 from app.models.repositories import StockRepository, StockUpdateRepository
 from app.enums.update_type import UpdateType
 from app.exceptions.stock_exceptions import StockNotFoundError
-from app.config.settings import settings
 from app.services.alert_service import AlertService
 from kugel_common.exceptions import DuplicateKeyException
 

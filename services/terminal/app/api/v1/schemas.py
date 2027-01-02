@@ -16,9 +16,32 @@ Each class represents a specific data structure used in the API endpoints for:
 
 from typing import Optional
 
-from pydantic import Field
+from pydantic import BaseModel, Field
 
-from app.api.common.schemas import *
+from app.api.common.schemas import (
+    BaseCashInOutRequest,
+    BaseCashInOutResponse,
+    BaseSchemmaModel,
+    BaseStaff,
+    BaseStore,
+    BaseStoreCreateRequest,
+    BaseStoreDeleteResponse,
+    BaseStoreUpdateRequest,
+    BaseTenant,
+    BaseTenantCreateReqest,
+    BaseTenantDeleteResponse,
+    BaseTenantUpdateRequest,
+    BaseTerminal,
+    BaseTerminalCloseRequest,
+    BaseTerminalCloseResponse,
+    BaseTerminalCreateRequest,
+    BaseTerminalDeleteResponse,
+    BaseTerminalOpenRequest,
+    BaseTerminalOpenResponse,
+    BaseTerminalSignInRequest,
+    BaseTerminalUpdateRequest,
+    BaseUpdateFunctionModeRequest,
+)
 
 # Absolute ceiling for a client-carried counter (issue #156). The open-time
 # reconcile is a monotonic max(), so any accepted value is permanent — this

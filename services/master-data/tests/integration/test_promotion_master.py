@@ -3,7 +3,6 @@ import pytest
 import os
 from datetime import datetime, timedelta
 from fastapi import status
-from httpx import AsyncClient
 
 
 async def cleanup_test_promotions(tenant_id: str, promotion_codes: list[str]):

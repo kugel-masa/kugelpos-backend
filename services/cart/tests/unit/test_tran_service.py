@@ -6,7 +6,6 @@ import base64
 from types import SimpleNamespace
 
 import pytest
-import pytest_asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 from datetime import datetime
 

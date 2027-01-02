@@ -5,9 +5,8 @@ from starlette.background import BackgroundTask
 from pydantic import ValidationError
 from logging import getLogger
 import json
-import aiohttp
 import inspect
-from typing import Any, Dict, Optional
+from typing import Optional
 
 from kugel_common.database import database as db_helper
 from kugel_common.exceptions import DuplicateKeyException
@@ -30,7 +29,6 @@ from app.models.documents.cash_in_out_log import CashInOutLog
 from app.models.repositories.cash_in_out_log_repository import CashInOutLogRepository
 from app.models.documents.open_close_log import OpenCloseLog
 from app.models.repositories.open_close_log_repository import OpenCloseLogRepository
-from app.config.settings import settings
 from app.exceptions import ExternalServiceException
 from app.utils.state_store_manager import state_store_manager
 from kugel_common.utils.log_utils import describe_exception

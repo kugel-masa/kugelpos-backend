@@ -17,7 +17,6 @@ sales-report regression tests:
   GET    /tenants/{tid}/stores/{sc}/terminals/{tn}/reports
 """
 import os
-from datetime import datetime
 from kugel_common.utils.misc import get_app_time
 
 import pytest

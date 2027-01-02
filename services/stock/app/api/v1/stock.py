@@ -21,7 +21,6 @@ from kugel_common.dead_letter.unrecordable import notify_unrecordable
 from kugel_common.schemas.pagination import PaginatedResult
 from kugel_common.schemas.base_schemas import Metadata
 from kugel_common.security import get_tenant_id_with_security_by_query_optional, verify_tenant_id
-from kugel_common.status_codes import StatusCodes
 from kugel_common.utils.dapr_app_token import make_dapr_app_token_verifier
 from kugel_common.utils.http_client_helper import get_service_client
 from kugel_common.utils.service_auth import create_service_token

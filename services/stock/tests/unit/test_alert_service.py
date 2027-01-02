@@ -15,7 +15,7 @@ import asyncio
 import json
 import pytest
 from datetime import datetime, timezone, timedelta
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock
 
 from app.models.documents.stock_document import StockDocument
 from app.services.alert_service import AlertService

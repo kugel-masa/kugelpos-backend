@@ -11,7 +11,6 @@
 
 import os
 import pytest
-from datetime import datetime
 
 from kugel_common.enums import TransactionType
 from kugel_common.models.documents.base_tranlog import BaseTransaction
@@ -19,7 +18,6 @@ from app.models.repositories.tranlog_repository import TranlogRepository
 from app.models.repositories.cash_in_out_log_repository import CashInOutLogRepository
 from app.models.repositories.open_close_log_repository import OpenCloseLogRepository
 from app.services.report_service import ReportService
-from app.models.repositories.daily_info_document_repository import DailyInfoDocumentRepository
 from app.models.repositories.terminal_info_web_repository import TerminalInfoWebRepository
 
 
@@ -63,7 +61,6 @@ async def test_mixed_transaction_types_with_cartesian_risk(set_env_vars):
     tran_repo = TranlogRepository(db, os.environ.get("TENANT_ID"))
     cash_repo = CashInOutLogRepository(db, os.environ.get("TENANT_ID"))
     open_close_repo = OpenCloseLogRepository(db, os.environ.get("TENANT_ID"))
-    daily_info_repo = DailyInfoDocumentRepository(db, os.environ.get("TENANT_ID"))
     terminal_info_repo = TerminalInfoWebRepository(db, os.environ.get("TENANT_ID"))
 
     collection = db[tran_repo.collection_name]
@@ -339,14 +336,14 @@ async def test_mixed_transaction_types_with_cartesian_risk(set_env_vars):
     sales_with_tax = sales_net + tax_total
 
     print("\n=== MIXED TRANSACTION TYPES TEST ===")
-    print(f"Transaction Types:")
-    print(f"  - NormalSales: 4 transactions (T1: 2, T2: 1, T3: 1)")
-    print(f"  - ReturnSales: 1 transaction (T2: 1)")
-    print(f"  - VoidSales: 2 transactions (T2: 1, T3: 1)")
-    print(f"  - Total: 7 transactions")
-    print(f"Cartesian Product Risk:")
-    print(f"  - T3-1 (NormalSales): 2 payments × 2 taxes = 4x")
-    print(f"  - T3-2 (VoidSales): 2 payments × 2 taxes = 4x")
+    print("Transaction Types:")
+    print("  - NormalSales: 4 transactions (T1: 2, T2: 1, T3: 1)")
+    print("  - ReturnSales: 1 transaction (T2: 1)")
+    print("  - VoidSales: 2 transactions (T2: 1, T3: 1)")
+    print("  - Total: 7 transactions")
+    print("Cartesian Product Risk:")
+    print("  - T3-1 (NormalSales): 2 payments × 2 taxes = 4x")
+    print("  - T3-2 (VoidSales): 2 payments × 2 taxes = 4x")
     print(f"Sales Net: {sales_net}")
     print(f"Tax Total: {tax_total}")
     print(f"Sales + Tax: {sales_with_tax}")

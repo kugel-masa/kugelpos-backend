@@ -6,7 +6,6 @@
 #
 #     http://www.apache.org/licenses/LICENSE-2.0
 import os
-from datetime import datetime
 from kugel_common.utils.misc import get_app_time
 
 import pytest

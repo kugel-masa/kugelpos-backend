@@ -45,12 +45,12 @@ async def test_superuser_registration_with_tenant_id(init_test_database, http_cl
     assert response.status_code == status.HTTP_201_CREATED
     response_data = response.json()
     print(f"response_data: {response_data}")
-    assert response_data["success"] == True
+    assert response_data["success"] is True
     assert response_data["code"] == status.HTTP_201_CREATED
     assert response_data["message"] == "User registration successful"
     assert response_data["data"]["username"] == "admin"
-    assert response_data["data"]["isSuperuser"] == True
-    assert response_data["data"]["isActive"] == True
+    assert response_data["data"]["isSuperuser"] is True
+    assert response_data["data"]["isActive"] is True
     assert response_data["data"]["tenantId"] is not None
     assert response_data["data"]["createdAt"] is not None
     assert response_data["data"]["updatedAt"] is None
@@ -88,7 +88,7 @@ async def test_superuser_registration_with_existing_tenant_id(init_test_database
     assert response.status_code == status.HTTP_201_CREATED
     response_data = response.json()
     print(f"response_data: {response_data}")
-    assert response_data["success"] == True
+    assert response_data["success"] is True
     assert response_data["code"] == status.HTTP_201_CREATED
     new_tenant_id = response_data["data"]["tenantId"]
     assert new_tenant_id != tenant_id
@@ -114,7 +114,7 @@ async def test_superuser_registration_without_tenant_id(init_test_database, http
     assert response.status_code == status.HTTP_201_CREATED
     response_data = response.json()
     print(f"response_data: {response_data}")
-    assert response_data["success"] == True
+    assert response_data["success"] is True
     assert response_data["code"] == status.HTTP_201_CREATED
     new_tenant_id = response_data["data"]["tenantId"]
     assert new_tenant_id is not None
@@ -147,7 +147,7 @@ async def test_superuser_login(init_test_database, http_client):
 
     # Login
     response = await http_client.post(
-        f"/api/v1/accounts/token",
+        "/api/v1/accounts/token",
         data={
             "username": "admin",
             "password": "admin",
@@ -185,7 +185,7 @@ async def test_user_registration_by_superuser(init_test_database, http_client):
 
     # Login to get access token
     login_response = await http_client.post(
-        f"/api/v1/accounts/token",
+        "/api/v1/accounts/token",
         data={
             "username": "admin",
             "password": "admin",
@@ -206,11 +206,11 @@ async def test_user_registration_by_superuser(init_test_database, http_client):
     assert response.status_code == status.HTTP_201_CREATED
     response_data = response.json()
     print(f"response_data: {response_data}")
-    assert response_data["success"] == True
+    assert response_data["success"] is True
     assert response_data["code"] == status.HTTP_201_CREATED
     assert response_data["message"] == "User registration successful"
     assert response_data["data"]["username"] == "user"
-    assert response_data["data"]["isSuperuser"] == False
-    assert response_data["data"]["isActive"] == True
+    assert response_data["data"]["isSuperuser"] is False
+    assert response_data["data"]["isActive"] is True
     assert response_data["data"]["tenantId"] is not None
 

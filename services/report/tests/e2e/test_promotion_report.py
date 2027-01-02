@@ -92,7 +92,6 @@ async def test_promotion_report_operations(http_client):
 
     tenant_id: str = os.environ.get("TENANT_ID")
     store_code: str = os.environ.get("STORE_CODE")
-    terminal_no: int = int(os.environ.get("TERMINAL_NO"))
     business_date: str = get_app_time().strftime("%Y%m%d")
 
     # Get token from auth service
