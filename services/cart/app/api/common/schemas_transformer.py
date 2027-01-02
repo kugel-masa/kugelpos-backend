@@ -10,6 +10,7 @@ from app.api.common.schemas import (
     BaseTranTax,
     BaseCart,
     BaseDiscount,
+    BasePromotionFailure,
     BaseTranStaff,
     BaseTranStatus,
 )
@@ -170,6 +171,10 @@ class SchemasTransformer:
             change_amount=cart_doc.sales.change_amount,
             stamp_duty_amount=cart_doc.sales.stamp_duty_amount,
             balance_amount=cart_doc.balance_amount,
+            promotion_failures=[
+                BasePromotionFailure(promotion_type=failure.promotion_type, promotion_code=failure.promotion_code)
+                for failure in cart_doc.promotion_failures
+            ],
             receipt_no=cart_doc.receipt_no,
             transaction_no=cart_doc.transaction_no,
             transaction_type=cart_doc.transaction_type,

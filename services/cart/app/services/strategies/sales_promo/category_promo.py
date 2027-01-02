@@ -50,6 +50,10 @@ class CategoryPromoPlugin(AbstractSalesPromo):
         """Initialize the category promotion plugin."""
         super().__init__()
 
+    @property
+    def promotion_type(self) -> str:
+        return "category_discount"
+
     async def apply(self, cart_doc: CartDocument, promotions: list = None) -> CartDocument:
         """
         Apply category-based promotions to cart items.
@@ -75,7 +79,13 @@ class CategoryPromoPlugin(AbstractSalesPromo):
             return cart_doc
 
         # Build a mapping of category_code to best promotion (highest discount)
-        category_promotions = self._build_category_promotion_map(active_promotions)
+        unreadable: list[PromotionMasterDocument] = []
+        category_promotions = self._build_category_promotion_map(active_promotions, unreadable)
+        # The others still apply; the register is told about these (issue #408)
+        cart_doc.promotion_failures.extend(
+            CartDocument.PromotionFailure(promotion_type=promo.promotion_type, promotion_code=promo.promotion_code)
+            for promo in unreadable
+        )
 
         if not category_promotions:
             logger.debug("No category promotions applicable")
@@ -120,6 +130,7 @@ class CategoryPromoPlugin(AbstractSalesPromo):
             CategoryPromoDetail if parsing succeeds, None otherwise
         """
         if promo.detail is None:
+            logger.warning(f"Promotion {promo.promotion_code} has no detail")
             return None
         try:
             return CategoryPromoDetail(**promo.detail)
@@ -128,7 +139,7 @@ class CategoryPromoPlugin(AbstractSalesPromo):
             return None
 
     def _build_category_promotion_map(
-        self, promotions: list[PromotionMasterDocument]
+        self, promotions: list[PromotionMasterDocument], unreadable: Optional[list[PromotionMasterDocument]] = None
     ) -> dict[str, PromotionInfo]:
         """
         Build a mapping of category codes to their best promotion.
@@ -137,6 +148,7 @@ class CategoryPromoPlugin(AbstractSalesPromo):
 
         Args:
             promotions: List of PromotionMasterDocument objects
+            unreadable: Receives the promotions whose detail is missing or cannot be read
 
         Returns:
             dict[str, PromotionInfo]: Mapping of category_code to PromotionInfo
@@ -149,6 +161,8 @@ class CategoryPromoPlugin(AbstractSalesPromo):
 
             detail = self._parse_detail(promo)
             if detail is None:
+                if unreadable is not None:
+                    unreadable.append(promo)
                 continue
 
             discount_rate = detail.discount_rate

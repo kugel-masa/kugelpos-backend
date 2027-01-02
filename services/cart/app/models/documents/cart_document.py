@@ -40,12 +40,22 @@ class CartDocument(BaseTransaction):
         settings: Optional[list[SettingsMasterDocument]] = []  # System settings
         promotions: Optional[list[PromotionMasterDocument]] = []  # Promotion master data
 
+    class PromotionFailure(BaseDocumentModel):
+        """A promotion that could not be applied, so the cart may lack a discount (issue #408)."""
+
+        promotion_type: Optional[str] = None  # What kind of promotion failed; None if the plugin does not say
+        promotion_code: Optional[str] = None  # The promotion, when one alone is known to have failed
+
     cart_id: Optional[str] = None  # Unique identifier for the cart
     status: Optional[str] = None  # Current status of the cart (e.g., active, completed, abandoned)
     subtotal_amount: Optional[float] = 0.0  # Sum of line amounts, after line discounts, before subtotal discounts and tax
     balance_amount: Optional[float] = 0.0  # Final amount after all calculations
     line_items: Optional[list[CartLineItem]] = []  # Items in the cart
     masters: Optional[ReferenceMasters] = ReferenceMasters()  # References to master data
+    # Of the last calculation of the totals; each calculation starts it over.
+    # Kept on the cart so that the payment steps, which do not recalculate,
+    # still answer with it.
+    promotion_failures: list[PromotionFailure] = []
     # Client-carried cart phase 2 (issue #156). Carried in the snapshot so that
     # transaction numbering and time are deterministic across retries/backends.
     seq: Optional[int] = 0  # Per-open-session transaction sequence; 0 until first finalize

@@ -26,7 +26,7 @@ Collection storing current stock levels and reorder management information.
 
 ```json
 {
-  "_id": "ObjectId",
+  "_id": "string (hash of tenant_id, store_code, item_code; ObjectId on older rows)",
   "tenant_id": "string",
   "store_code": "string",
   "item_code": "string",
@@ -53,7 +53,7 @@ Collection storing complete history of stock updates.
 
 ```json
 {
-  "_id": "ObjectId",
+  "_id": "string (hash of tenant_id, store_code, cart_id, item_code, update_type; ObjectId for an update without a cart_id)",
   "tenant_id": "string",
   "store_code": "string",
   "item_code": "string",
@@ -69,6 +69,8 @@ Collection storing complete history of stock updates.
   "updated_at": "datetime"
 }
 ```
+
+The `_id` is the key of the collection's unique index, so a repeated delivery of a transaction is refused even while that index does not exist, as before tenant setup (issue #413). The same holds for `stock`.
 
 **Update Type Descriptions:**
 - `SALE`: Decrease due to sales

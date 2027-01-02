@@ -30,10 +30,24 @@ class AbstractSalesPromo(ABC):
         """
         return "line_item"
 
+    @property
+    def promotion_type(self) -> str | None:
+        """The promotion_type this plugin applies, named to the register when it fails.
+
+        Override in subclass. Default is None (not named).
+        """
+        return None
+
     @abstractmethod
     async def apply(self, cart_doc, promotions: list = None):
         """
         Apply the sales promotion to a cart.
+
+        Raising leaves the sale without this plugin's promotion: the caller puts
+        the cart back as it was before the call and reports the failure in
+        promotion_failures. A plugin that can go on without one promotion adds
+        that one to promotion_failures itself. cart_doc.masters is not put
+        back, so do not change it.
 
         Args:
             cart_doc: The cart document to apply the promotion to

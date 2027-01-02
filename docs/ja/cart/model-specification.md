@@ -533,6 +533,7 @@ snake_case の `model_dump(mode="json")` 表現に対して行うため、ワイ
 ### プロモーションプラグイン
 - JSONベースの設定
 - 複数プロモーションの組み合わせ可能
+- プロモーションが失敗しても会計は止めません。プラグインが途中まで行った変更はすべて元に戻すので、割引が一部の明細だけに残ることはありません。応答の `promotionFailures` に、失敗したプロモーションの `promotionType` と、1件だけの失敗と分かるときは `promotionCode` が入ります。合計を計算するたびに作り直し、失敗がなければ空です。レジはこれを店員に表示してください（issue #408）
 - カスタム割引ロジックの実装可能
 
 ## イベント駆動通信
@@ -602,5 +603,7 @@ snake_case の `model_dump(mode="json")` 表現に対して行うため、ワイ
 | MASTER_DATA_GRPC_URL | string | "master-data:50051" | gRPC サーバの URL |
 | MASTER_DATA_GRPC_APP_ID | string | "" | master-data の gRPC 用サイドカーの Dapr app-id。空なら MASTER_DATA_GRPC_URL へ直接つなぎ、設定するとローカルの Dapr サイドカー経由で呼ぶ |
 | DAPR_GRPC_PORT | integer | 50001 | ローカルの Dapr サイドカーの gRPC API ポート。MASTER_DATA_GRPC_APP_ID を設定したときだけ使う |
+
+gRPC の応答は、小数を含む価格を `exact_price` で返します。以前からある `price` は整数で、`exact_price` を読まないクライアントのために残しています。cart が `price` を使うのは、master-data が `exact_price` を返さないときだけです（issue #412）。
 
 gRPC の呼び出しは、REST がヘッダで送るのと同じ端末の認証情報を metadata で送ります。`authorization: Bearer <端末 JWT>`、JWT を持たない端末は `x-api-key` と `terminal-id` です。master-data は、有効な認証情報がなければ `UNAUTHENTICATED`、認証情報と違うテナントや店舗を要求されれば `PERMISSION_DENIED` を返します（issue #134）。ポートはホストに公開せず、cart は compose のネットワーク経由で呼びます。店舗内の配備は直接つなぐままにし、サイドカーが落ちても販売を止めません。`services/docker-compose.grpc-invoke.yaml` は、サービス間の呼び出しを Dapr 経由にする配備のための、任意で重ねるオーバーレイです。

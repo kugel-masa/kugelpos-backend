@@ -64,6 +64,8 @@
 | operator_id | string | - | 操作実行者ID |
 | note | string | - | 追加メモ |
 
+**`_id`:** 取引による更新（`cart_id` あり）では、ユニークインデックスと同じキー (tenant_id, store_code, cart_id, item_code, update_type) から作るハッシュです。テナントのセットアップ前などインデックスがまだ無い間も、同じ取引の再配信を1回だけ反映します（issue #413）。`stock` の `_id` も (tenant_id, store_code, item_code) から同じ方法で作ります。
+
 **UpdateType列挙値:**
 - `SALE`: 販売による減少
 - `RETURN`: 返品による増加
