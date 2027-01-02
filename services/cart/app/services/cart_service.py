@@ -6,7 +6,7 @@ import math
 
 from app.config.settings import settings
 from kugel_common.models.documents.terminal_info_document import TerminalInfoDocument
-from kugel_common.utils.log_utils import describe_exception
+from kugel_common.utils.log_utils import describe_exception, mask_sensitive_data
 from kugel_common.models.repositories.store_info_web_repository import StoreInfoWebRepository
 from kugel_common.utils.slack_notifier import send_warning_notification, send_fatal_error_notification
 
@@ -43,6 +43,12 @@ from app.exceptions import (
     BadRequestBodyException,
 )
 from app.models.repositories.cart_repository import CartRepository
+from app.utils.payment_terminal_result import (
+    SALE_TYPES,
+    check_result,
+    payments_not_yet_recorded,
+    record_result,
+)
 from app.models.repositories.cart_restore_log_repository import CartRestoreLogRepository
 from app.models.repositories.terminal_counter_repository import (
     TerminalCounterRepository,
@@ -517,7 +523,9 @@ class CartService(ICartService):
         exists to prevent - a basket that can be neither completed nor
         cancelled. It also keeps a cart that is somehow already over budget
         (opened before this guard, or after the ceiling was lowered) finishable
-        rather than stranded.
+        rather than stranded. The exception is a payment that brings a payment
+        terminal's result or its id (issue #207): refused, the same payment is
+        still accepted without them.
 
         What keeps those paths from growing without bound instead: a payment is
         refused once the balance reaches zero (BalanceZeroException), so the
@@ -817,9 +825,7 @@ class CartService(ICartService):
 
         # Each fixed discount is checked against the line on its own, so several
         # in one request (100 with 60 off twice) can still take it below zero.
-        line_amount_guard.assert_line_amounts_not_negative(
-            cart_doc, context=f"line discount: line_no: {line_no}"
-        )
+        line_amount_guard.assert_line_amounts_not_negative(cart_doc, context=f"line discount: line_no: {line_no}")
 
         # Same budget as the line-item path: a discount list is taken from the
         # request and appended, with nothing bounding its length or how many
@@ -947,9 +953,17 @@ class CartService(ICartService):
         # Check if the event can be accepted in the current state
         self.state_manager.check_event_sequence(self)
 
+        # A payment sent again is answered with the cart as it is, paid up or not
+        requested = add_payment_list
+        add_payment_list = payments_not_yet_recorded(cart_doc.payments, requested)
+        if requested and not add_payment_list:
+            logger.info(f"Every payment of the request is recorded already, cart_id: {self.cart_id}")
+            await self.__cache_cart_async(cart_doc=cart_doc, cart_status=CartStatus.NoUpdate)
+            return cart_doc
+
         # A cart with nothing left to pay is refused first, as before any lookup
         if cart_doc.balance_amount == 0:
-            message = f"The balance is equal to 0, cart_id: {self.cart_id}, balance: {cart_doc.balance_amount}, payments: {add_payment_list}"
+            message = f"The balance is equal to 0, cart_id: {self.cart_id}, balance: {cart_doc.balance_amount}, payments: {mask_sensitive_data(add_payment_list)}"
             raise BalanceZeroException(message, logger)
 
         # A sale's payment takes money in. An amount of zero or less would raise
@@ -963,6 +977,7 @@ class CartService(ICartService):
                     f"amount->{amount}"
                 )
                 raise BadRequestBodyException(message, logger)
+            check_result(add_payment, SALE_TYPES)
 
         # Find every payment's strategy and decide its variant (issue #311) before
         # any strategy runs: a refused variant then refuses the whole request with
@@ -988,7 +1003,7 @@ class CartService(ICartService):
         for add_payment, pay_strategy, decision in planned:
             # Check balance
             if cart_doc.balance_amount == 0:
-                message = f"The balance is equal to 0, cart_id: {self.cart_id}, balance: {cart_doc.balance_amount}, payments: {add_payment_list}, add_payment: {add_payment}"
+                message = f"The balance is equal to 0, cart_id: {self.cart_id}, balance: {cart_doc.balance_amount}, payments: {mask_sensitive_data(add_payment_list)}, add_payment: {mask_sensitive_data(add_payment)}"
                 raise BalanceZeroException(message, logger)
 
             logger.debug(f"AddPayment-> pay_strategy: {pay_strategy}")
@@ -1034,9 +1049,27 @@ class CartService(ICartService):
                 )
                 raise ServiceException(message, logger)
 
+            # Recorded here and not by the strategy, so every strategy supports it
+            if add_payment.get("external_payment_detail") is not None or add_payment.get("payment_txn_id"):
+                if len(added) != 1:
+                    message = (
+                        f"Payment strategy recorded {len(added)} lines for a payment of the payment terminal: "
+                        f"payment_code->{add_payment['payment_code']}, strategy->{type(pay_strategy).__name__}"
+                    )
+                    raise ServiceException(message, logger)
+                record_result(added[0], add_payment)
+
         # Calculate subtotal
         cart_doc = await self.__subtotal_async(cart_doc)
         logger.debug(f"AddPayment-> payments: {cart_doc.payments}")
+
+        # A terminal's result and its id are the client's, and can be large. Refused,
+        # the cart can still be paid without them.
+        if any(
+            payment.get("external_payment_detail") is not None or payment.get("payment_txn_id")
+            for payment in add_payment_list
+        ):
+            self.__check_snapshot_size_budget(cart_doc)
 
         # Save to cache
         await self.__cache_cart_async(cart_doc=cart_doc, cart_status=CartStatus.NoUpdate)

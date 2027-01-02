@@ -105,11 +105,11 @@
 | payment_code | string | ✓ | 決済方法コード |
 | payment_name | string | - | 支払行の名前。サブコードで記帳した行はサブコードの名前、それ以外は支払方法の名前 |
 | payment_amount | float | ✓ | 決済金額 |
-| payment_detail | string | - | 決済詳細 |
+| payment_detail | string | - | 決済詳細。要求の `detail`。無ければ決済端末の結果を JSON で返す。[決済端末の結果](#決済端末の結果)を参照 |
 | variant_code | string | - | 記帳したサブコード（派生）。無ければ null（issue #311） |
 | builtin_payment_name | string | - | 販売時点の支払方法の名前（issue #311） |
 
-保存されたカートと取引ログでは、行の名前は `description`、支払方法の名前は `builtin_description` に入る。
+保存されたカートと取引ログでは、行の名前は `description`、支払方法の名前は `builtin_description` に入る。決済端末の結果は `external_payment_detail`（JSON の文字列）、クライアントが付けた支払いの ID は `payment_txn_id` に入り、送られなかったものは null（issue #207）。応答では、結果があり、クライアントが `detail` を送っていないときに、両方を1つの JSON の文字列として `paymentDetail` で返す。
 
 **TaxDocumentサブドキュメント:**
 
@@ -403,12 +403,50 @@ snake_case の `model_dump(mode="json")` 表現に対して行うため、ワイ
 | amount | integer | ✓ | 決済金額（最小通貨単位） |
 | detail | string | - | 決済詳細情報 |
 | variantCode | string | - | 支払方法のサブコード（派生、issue #311） |
+| paymentTxnId | string | - | この支払いの決済端末での取引に、クライアントが付けた ID（issue #207） |
+| externalPaymentDetail | object | - | 決済端末が返した結果をそのまま渡す（issue #207） |
 
 `variantCode` の扱い（issue #311）:
 
 - **支払:** 指定したサブコードはその支払方法の有効なサブコードでなければならない（無い 403018・停止中 403019）。指定しないとき、有効なサブコードが 1 件ならそれ、2 件以上なら拒否（403020）、0 件ならサブコードなし。要求のすべての支払のサブコードを記帳の前に決めるので、1 件でも拒否されれば要求のどの支払も記帳されない。
 - **取消:** 支払方法とサブコード（省略は「サブコードなし」）ごとに合算して、売上時の支払種別とその金額にちょうど一致しなければならない（1 つの支払種別を複数行に分けるのは可）。取消・返品の金額は 0 より大きくなければならない。
 - **返品:** 各支払は売上時の支払種別（売上時の金額まで、超えると 403022）か現金（`01`）で返金する。それ以外の支払方法は拒否する（403021）。売上時のサブコードは、販売後に停止されていても受け付ける。
+
+#### 決済端末の結果
+
+決済端末（クレジットカードなど）で決済したクライアントは、その結果を支払・返品・取消の要求に付けて送る（issue #207）。レシートには、その支払いの控えが印字される。2つの項目はどちらも省略でき、送らなければ何も変わらない。
+
+`externalPaymentDetail` は項目を限らないオブジェクトである。読むのは次の項目で、ほかの項目は受け取ったまま保存する。
+
+| 項目 | 内容 |
+|------|------|
+| status | `Approved` でなければならない |
+| transactionType | 支払は `Sale`。返品と取消は `Refund` または `Void` |
+| amountTotal、amount | どちらか1つは必須。渡したものはすべて、支払いの `amount` と同じでなければならない |
+| trainingMode | `true` は拒否する |
+| physicalTerminalId、transactionDateTime | 端末番号と利用日時（ISO 8601） |
+| brand、subBrand | 使った決済手段。例: `Credit`、`UnionPay` |
+| maskedCardNumber | 伏せ字のカード番号 |
+| paymentMethod | `single`、`installment`、`bonus`、`bonusCombination`、`revolving`、または印字する文字列 |
+| paymentDetail | 先頭（カンマの前）が分割回数 |
+| slipNumber、originalSlipNumber、approvalCode、sequenceNo、transactionNumber | 端末の取引の伝票番号、元伝票番号、承認番号、処理通番、取引番号 |
+| eMoneyTransactionNumber | `transactionNumber` が無いとき、取引番号として印字する |
+| unionPayNumber、unionPaySendDateTime | 銀聯番号と銀聯送信日時 |
+| storeName、vendorExtras.phoneNo | 控えに印字する加盟店名と電話番号 |
+| receiptGuidanceText | 控えの最後に印字する文章 |
+
+- **拒否（400、403008）:** 結果が空、64,000 バイト超、または上の条件を満たさない。要求のどの支払も記帳されない。
+- **カード番号:** カード番号は、`rawResponse` の中も含めて送る側が伏せ、有効期限と磁気データは除いてから送る。サービスは、保存する内容を伏せない。全桁のカード番号が届いても、印字するのは下4桁だけで、リクエストログには結果の値を一切出さない。
+- **`rawResponse`:** 端末の応答そのもの。結果のほかの項目と一緒に受け取ったまま保存し、下の大きさの計算にも含める。レシートにもログにも出さない。控えに必要なものは上の項目で送る。
+- **渡る先:** 結果は取引データの一部なので、取引を受け取るサービス（report、journal、stock）にも渡り、カートの応答にも入る。
+- **支払いの送り直し:** カートにすでにある `paymentTxnId` の支払いは二重に記帳せず、今のカートを返す。同じ ID で内容の違う支払いは拒否する（409、403009）。1回の返品・取消では、同じ ID を2度使えない。
+- **大きさ:** クライアントが送り返せない大きさのカートになる結果や ID は、商品の追加と同じく拒否する（401516）。
+
+印字するもの:
+
+- ブランドが `Credit` または `UnionPay` の控えには、上の項目のうち結果にあるものを印字する。電子マネーを含むほかのブランドの控えには、共通の項目（ブランド、金額、利用日時、取引番号、番号の下4桁）だけを印字する。ブランドごとに必要な項目は、独自のレシートプラグインで印字する。
+- 売上と返品では、結果のある支払いごとに、レシートの続き（同じ紙）へ控えを印字する。電子ジャーナルにも入る。取消と取引中止では印字しない。
+- 設定 `RECEIPT_STORE_COPY_ENABLED` を `true` にすると、その取引の `receipts` に2件目の文書（type は `merchant`）が付き、すべての控えの店舗用が1枚に入る。既定は `false`。設定マスタ（テナント、店舗、レジごと）か、cart の環境変数で設定する。
 
 ### トランザクション表現スキーマ
 

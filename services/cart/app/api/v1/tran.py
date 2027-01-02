@@ -8,7 +8,7 @@ from typing import Optional
 from kugel_common.utils.list_query import MAX_LIST_LIMIT, make_sort_parser
 from kugel_common.database import database as db_helper
 from kugel_common.schemas.api_response import ApiResponse
-from kugel_common.utils.log_utils import mask_sensitive_data
+from kugel_common.utils.log_utils import mask_loggable, mask_sensitive_data
 from kugel_common.security import oauth2_scheme, verify_path_binding, verify_token
 from app.dependencies.terminal_info_dependency import get_terminal_info_with_jwt_or_apikey
 from kugel_common.status_codes import StatusCodes
@@ -735,7 +735,7 @@ async def return_transaction_by_transaction_no(
         operation=f"{inspect.currentframe().f_code.co_name}",
     )
 
-    logger.debug(f"return_transaction_by_transaction_no: response->{response}")
+    logger.debug(f"return_transaction_by_transaction_no: response->{mask_loggable(response)}")
     return response
 
 

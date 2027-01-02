@@ -5029,6 +5029,31 @@
               }
             ],
             "title": "Variantcode"
+          },
+          "paymentTxnId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paymenttxnid",
+            "description": "The client's id of this payment on the payment terminal. A payment added again with the same id is recorded once."
+          },
+          "externalPaymentDetail": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Externalpaymentdetail",
+            "description": "The payment terminal's result, as the terminal gave it. Its slip is printed on the receipt. It is stored as it came, rawResponse included: mask card numbers before sending it."
           }
         },
         "type": "object",

@@ -19,6 +19,7 @@ from typing import Any, Literal, Optional
 from kugel_common.models.documents.base_document_model import BaseDocumentModel
 
 CUSTOMER = "customer"
+MERCHANT = "merchant"  # The copy the store keeps
 
 
 class ReceiptDocument(BaseDocumentModel):

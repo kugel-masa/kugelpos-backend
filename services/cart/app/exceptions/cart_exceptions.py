@@ -789,6 +789,34 @@ class PaymentVariantInactiveException(ServiceException):
         )
 
 
+class ExternalPaymentDetailInvalidException(ServiceException):
+    """Raised when a payment terminal's result does not prove the payment it came with (issue #207)."""
+
+    def __init__(self, message, logger=None, original_exception=None):
+        super().__init__(
+            message,
+            logger,
+            original_exception,
+            CartErrorCode.EXTERNAL_PAYMENT_DETAIL_INVALID,
+            CartErrorMessage.get_message(CartErrorCode.EXTERNAL_PAYMENT_DETAIL_INVALID),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+
+class ExternalPaymentTxnConflictException(ServiceException):
+    """Raised when a paymentTxnId is in use for a different payment (issue #207)."""
+
+    def __init__(self, message, logger=None, original_exception=None):
+        super().__init__(
+            message,
+            logger,
+            original_exception,
+            CartErrorCode.EXTERNAL_PAYMENT_TXN_CONFLICT,
+            CartErrorMessage.get_message(CartErrorCode.EXTERNAL_PAYMENT_TXN_CONFLICT),
+            status_code=status.HTTP_409_CONFLICT,
+        )
+
+
 class PaymentVariantRequiredException(ServiceException):
     """Raised when a payment names no variant and the system cannot choose one (issue #311)."""
 

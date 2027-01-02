@@ -417,7 +417,8 @@ class RequestLogMiddleware:
    解ける資格情報そのものであってログに残してよいものではない。
 2. **`apiKey` は両端を残す**（`abcd...5678`）。`mask_dict_api_key` が既に
    確立した、調査用の形式に合わせる。
-3. **資格情報コンテナ**（`credentials` / `credential`）配下は、キー名に
+3. **資格情報コンテナ**（`credentials` / `credential` と、決済端末の結果の
+   `externalPaymentDetail` / `paymentDetail`）配下は、キー名に
    関わらずすべての値をマスクする。任意の文字列キーを受け付けるスキーマ
    では `cardN0` のような綴りで秘密を運べてしまい、名前による規則では
    捕まえられないため。
@@ -620,7 +621,7 @@ class ReceiptData(BaseModel):
 
 ### 印刷する文書の一覧 (`receipt_document.py`)
 
-取引は、印刷する文書の一覧を `receipts` に持ちます（issue #207）。現在はどの戦略も、お客様用の1件だけを返します。
+取引は、印刷する文書の一覧を `receipts` に持ちます（issue #207）。1件目はお客様用です。cart は2件目として、決済端末で支払った取引の店舗控え（`merchant`）を付けることがあります（[決済端末の結果](../cart/model-specification.md#決済端末の結果)を参照）。
 
 ```python
 class ReceiptDocument(BaseDocumentModel):

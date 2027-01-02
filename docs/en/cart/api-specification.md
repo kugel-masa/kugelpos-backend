@@ -1136,7 +1136,9 @@ the whole request is refused with 400 and no payment is recorded.
     "paymentCode": "string",
     "amount": 0,
     "detail": "string",
-    "variantCode": "string"
+    "variantCode": "string",
+    "paymentTxnId": "string",
+    "externalPaymentDetail": {}
   }
 ]
 ```
@@ -1706,7 +1708,9 @@ the return itself is booked against the terminal performing it.
     "paymentCode": "string",
     "amount": 0,
     "detail": "string",
-    "variantCode": "string"
+    "variantCode": "string",
+    "paymentTxnId": "string",
+    "externalPaymentDetail": {}
   }
 ]
 ```
@@ -1811,7 +1815,9 @@ The terminal making this request must match the terminal that created the transa
     "paymentCode": "string",
     "amount": 0,
     "detail": "string",
-    "variantCode": "string"
+    "variantCode": "string",
+    "paymentTxnId": "string",
+    "externalPaymentDetail": {}
   }
 ]
 ```

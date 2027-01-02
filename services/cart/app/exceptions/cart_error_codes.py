@@ -46,6 +46,8 @@ class CartErrorCode:
     DEPOSIT_OVER = "403004"  # 預かり金額が残高より多い
     ALREADY_VOIDED = "403005"  # 既に取消済み
     ALREADY_REFUNDED = "403006"  # 既に返品済み
+    EXTERNAL_PAYMENT_DETAIL_INVALID = "403008"  # the payment terminal's result does not prove the payment (issue #207)
+    EXTERNAL_PAYMENT_TXN_CONFLICT = "403009"  # the paymentTxnId is in use for a different payment (issue #207)
     REFUND_NOT_ALLOWED = "403014"  # the payment method cannot be used to refund (can_refund=false)
     REFUND_LIMIT_EXCEEDED = "403015"  # the refund by a payment method exceeds its limit_amount
     PAYMENT_LIMIT_EXCEEDED = "403017"  # the amount a payment method covers in the cart exceeds its limit_amount
@@ -109,6 +111,8 @@ class CartErrorMessage:
             CartErrorCode.DEPOSIT_OVER: "預かり金額が残高より多いです",
             CartErrorCode.ALREADY_VOIDED: "この取引は既に取消済みです",
             CartErrorCode.ALREADY_REFUNDED: "この取引は既に返品済みです",
+            CartErrorCode.EXTERNAL_PAYMENT_DETAIL_INVALID: "決済端末の結果が正しくないため、支払いを記録できません",
+            CartErrorCode.EXTERNAL_PAYMENT_TXN_CONFLICT: "この決済トランザクションIDは別の支払いで使用されています",
             CartErrorCode.REFUND_NOT_ALLOWED: "返金に使えない支払方法です",
             CartErrorCode.REFUND_LIMIT_EXCEEDED: "支払方法の返金上限額を超えています",
             CartErrorCode.PAYMENT_LIMIT_EXCEEDED: "この支払方法の上限額を超えています",
@@ -169,6 +173,8 @@ class CartErrorMessage:
             CartErrorCode.DEPOSIT_OVER: "Deposit amount is more than balance",
             CartErrorCode.ALREADY_VOIDED: "This transaction has already been voided",
             CartErrorCode.ALREADY_REFUNDED: "This transaction has already been refunded",
+            CartErrorCode.EXTERNAL_PAYMENT_DETAIL_INVALID: "The payment terminal's result does not prove this payment",
+            CartErrorCode.EXTERNAL_PAYMENT_TXN_CONFLICT: "The payment transaction id is in use for a different payment",
             CartErrorCode.REFUND_NOT_ALLOWED: "This payment method cannot be used to refund",
             CartErrorCode.REFUND_LIMIT_EXCEEDED: "The refund exceeds the limit configured for this payment method",
             CartErrorCode.PAYMENT_LIMIT_EXCEEDED: "The payment exceeds the limit configured for this payment method",

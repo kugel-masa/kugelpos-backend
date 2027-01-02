@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 from typing import Optional, Dict, Any
-from pydantic import ConfigDict
+from pydantic import ConfigDict, Field
 
 from kugel_common.models.documents.base_document_model import BaseDocumentModel
 from kugel_common.models.documents.abstract_document import AbstractDocument
@@ -68,6 +68,13 @@ class BaseTransaction(AbstractDocument):
         # The payment method's name at the time of the sale. ``description`` holds the
         # variant's name, so a total by payment method takes its name from here (issue #311).
         builtin_description: Optional[str] = None
+        # What the payment terminal answered, as a JSON object, stored as the client sent
+        # it. None when the client sent no result (issue #207). Out of the repr,
+        # so a log line that prints a cart or a transaction shows nothing of it.
+        external_payment_detail: Optional[str] = Field(default=None, repr=False)
+        # The client's id of the terminal transaction; a payment sent again with it
+        # is recorded once (issue #207).
+        payment_txn_id: Optional[str] = None
 
     class DiscountInfo(BaseDocumentModel):
         """
