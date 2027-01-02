@@ -203,7 +203,7 @@ class PromotionMasterRepository(AbstractRepository[PromotionMasterDocument]):
 
         This method returns promotions that either:
         - Have the store_code in target_store_codes, OR
-        - Have an empty target_store_codes list (applies to all stores)
+        - Have no target stores: an empty, null or missing list (applies to all stores)
 
         Args:
             store_code: The store code to filter by
@@ -221,10 +221,7 @@ class PromotionMasterRepository(AbstractRepository[PromotionMasterDocument]):
             **NOT_DELETED,
             "start_datetime": {"$lte": current_time},
             "end_datetime": {"$gte": current_time},
-            "$or": [
-                {"detail.target_store_codes": {"$size": 0}},
-                {"detail.target_store_codes": store_code},
-            ],
+            **self.__for_store(store_code),
         }
         return await self.get_list_async(query_filter)
 

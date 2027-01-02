@@ -113,6 +113,21 @@ async def test_promotions_are_limited_before_the_page_is_cut(http_client, admin_
 
 
 @pytest.mark.asyncio
+async def test_active_promotions_are_those_the_list_shows(http_client, admin_header, register, masters):
+    async def active(headers, **params):
+        resp = await http_client.get(
+            f"{_base()}/promotions/active", headers=headers, params={"promotionType": "limit_test", **params}
+        )
+        assert resp.status_code == 200, resp.text
+        return sorted(promotion["promotionCode"] for promotion in resp.json()["data"])
+
+    assert await active(register) == VISIBLE
+    assert await active(register, storeCode=OWN) == VISIBLE
+    assert await active(admin_header, storeCode=OWN) == VISIBLE
+    assert await active(admin_header) == list(TARGETS)
+
+
+@pytest.mark.asyncio
 async def test_a_promotion_only_for_other_stores_is_not_found(http_client, admin_header, register, masters):
     for code in TARGETS:
         resp = await http_client.get(f"{_base()}/promotions/{code}", headers=register)
